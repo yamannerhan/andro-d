@@ -69,6 +69,22 @@ jobs:
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
           $BT/apksigner verify --print-certs out/SARI-AI-MOBILE-PRO-1.0.$VERSION_CODE.apk
 
+      - name: Test ve lint ozeti
+        if: always()
+        run: |
+          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import glob, re
+          tot = fail = err = 0
+          for f in glob.glob("app/build/test-results/**/*.xml", recursive=True):
+              s = open(f, encoding="utf-8").read()
+              m = re.search(r'tests="(\d+)" skipped="(\d+)" failures="(\d+)" errors="(\d+)"', s)
+              if m:
+                  t, sk, fa, er = map(int, m.groups()); tot += t; fail += fa; err += er
+                  print(f"- {f.split('/')[-1].replace('TEST-','').replace('.xml','')}: {t} test, {fa} hata")
+          print(f"\n**Birim test: {tot} test, {fail} basarisiz, {err} hata**")
+          PY
+          f=$(ls app/build/reports/lint-results-release.txt 2>/dev/null) && tail -3 "$f" | tee -a "$GITHUB_STEP_SUMMARY" || true
+
       - uses: actions/upload-artifact@v4
         with:
           name: SARI-apk-1.0.${{ github.run_number }}

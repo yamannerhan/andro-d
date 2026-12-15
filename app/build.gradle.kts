@@ -61,6 +61,11 @@ android {
         resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "META-INF/versions/9/OSGI-INF/MANIFEST.MF")
     }
     testOptions { unitTests.isReturnDefaultValues = true }
+    lint {
+        textReport = true
+        abortOnError = true
+        checkReleaseBuilds = true
+    }
 }
 
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
