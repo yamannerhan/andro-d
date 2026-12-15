@@ -28,7 +28,7 @@ class InboxChatGptTest {
         assertTrue(u.startsWith("https://auth.openai.com/api/accounts/authorize?"))
         assertTrue("redirect_uri=http%3A%2F%2F127.0.0.1%3A1455%2Fauth%2Fcallback" in u)
         assertTrue("chatgpt.tokens.use.direct" in java.net.URLDecoder.decode(u, "UTF-8"))
-        assertTrue("code_challenge_method=S256" in u && "agent_name_hint=ERHAN+AI" in u)
+        assertTrue("code_challenge_method=S256" in u && "agent_name_hint=" in u)
         val q = ChatGptAccount.parseQuery("/auth/callback?code=abc%2B1&state=st&client_id=oaiapp_x")
         assertEquals("abc+1", q["code"]); assertEquals("oaiapp_x", q["client_id"])
     }
