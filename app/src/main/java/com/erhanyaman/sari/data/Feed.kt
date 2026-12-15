@@ -1,0 +1,109 @@
+package com.erhanyaman.sari.data
+
+import android.content.Context
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import com.erhanyaman.sari.BuildConfig
+import com.erhanyaman.sari.SariApp
+import com.erhanyaman.sari.update.Updater
+import com.erhanyaman.sari.util.Notifier
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.Request
+import org.json.JSONObject
+import java.util.concurrent.TimeUnit
+
+/**
+ * Yonetici duyurulari (lisans deposundaki messages.json) ve guncelleme denetimi.
+ * Uygulama aciksa her 45 sn'de, kapaliyken WorkManager ile ~15 dk'da bir bakilir.
+ */
+class Feed(private val app: SariApp) {
+    data class Msg(val id: String, val title: String, val body: String, val time: Long, val chip: String, val expires: Long)
+
+    /** Ana ekranda gosterilecek guncelleme teklifi. */
+    val updateOffer = MutableStateFlow<Updater.Release?>(null)
+    private var loop: Job? = null
+    private var lastUpdateCheck = 0L
+
+    fun onForeground() {
+        loop?.cancel()
+        loop = app.scope.launch {
+            while (isActive) {
+                runCatching { pollMessages(foreground = true) }
+                if (System.currentTimeMillis() - lastUpdateCheck > 5 * 60_000L) { lastUpdateCheck = System.currentTimeMillis(); runCatching { checkUpdate() } }
+                delay(45_000)
+            }
+        }
+    }
+
+    fun onBackground() { loop?.cancel(); loop = null }
+
+    suspend fun checkUpdate() {
+        if (!app.settings.autoUpdateCheck) return
+        val st = app.updater.check()
+        if (st is Updater.State.Available) {
+            val r = st.r
+            val first = app.settings.updateAnnounced != r.tag
+            if (first || app.updater.reminderDue()) {
+                app.settings.updateAnnounced = r.tag
+                app.updater.snooze()
+                updateOffer.value = r
+                val text = "ERHAN AI için yeni bir güncelleme geldi, sürüm ${r.tag.removePrefix("v")}. Ekrandaki Güncelle düğmesine basarsan hemen kurarım."
+                if (app.voice.active) app.voice.sayNotice(text) else app.voice.announce(text)
+            }
+        }
+    }
+
+    companion object {
+        fun parse(json: String): List<Msg> = runCatching {
+            val a = JSONObject(json).optJSONArray("messages") ?: return emptyList()
+            (0 until a.length()).mapNotNull { i ->
+                val o = a.optJSONObject(i) ?: return@mapNotNull null
+                val id = o.optString("id"); if (id.isBlank()) return@mapNotNull null
+                Msg(id, o.optString("title"), o.optString("body"), o.optLong("time"), o.optString("chip"), o.optLong("expires"))
+            }
+        }.getOrDefault(emptyList())
+
+        fun schedule(ctx: Context) {
+            val req = PeriodicWorkRequestBuilder<FeedWorker>(15, TimeUnit.MINUTES)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
+            WorkManager.getInstance(ctx).enqueueUniquePeriodicWork("erhan_feed", ExistingPeriodicWorkPolicy.UPDATE, req)
+        }
+    }
+
+    /** Yeni duyurulari mesaj kutusuna koyar; uygulama aciksa sesle de okur. */
+    suspend fun pollMessages(foreground: Boolean): Int = withContext(Dispatchers.IO) {
+        val repo = BuildConfig.LICENSE_REPO
+        val req = Request.Builder().url("https://raw.githubusercontent.com/$repo/main/messages.json?t=${System.currentTimeMillis() / 15_000}")
+            .header("User-Agent", "ERHAN-AI-Android").header("Cache-Control", "no-cache").build()
+        val body = app.http.newCall(req).execute().use { if (!it.isSuccessful) return@withContext 0; it.body?.string() ?: "" }
+        val now = System.currentTimeMillis()
+        var n = 0
+        parse(body).filter { (it.expires == 0L || it.expires > now) && !app.inbox.wasShown("msg:" + it.id) }.forEach { m ->
+            if (m.chip.isNotBlank() && m.chip != "*" && app.chips.byId(m.chip) == null) return@forEach
+            app.inbox.message("duyuru", m.title.ifBlank { "ERHAN AI duyurusu" }, m.body, key = "msg:" + m.id)
+            n++
+            if (!foreground) Notifier.show(app, 9100 + (m.id.hashCode() and 0xFF), m.title.ifBlank { "ERHAN AI" }, m.body, Notifier.CH_UPDATE)
+            else if (app.voice.active) app.voice.sayNotice("Yeni duyuru: ${m.title}. ${m.body}")
+        }
+        n
+    }
+}
+
+class FeedWorker(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
+    override suspend fun doWork(): Result {
+        val app = applicationContext as SariApp
+        runCatching { app.feed.pollMessages(foreground = app.inForeground) }
+        return Result.success()
+    }
+}

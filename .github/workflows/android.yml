@@ -43,14 +43,14 @@ jobs:
           fi
 
       - name: Birim testleri
-        run: ./gradlew --no-daemon testDebugUnitTest -PversionCode=$VERSION_CODE
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :admin:testReleaseUnitTest -PversionCode=$VERSION_CODE
 
       - name: Debug ve Release APK derle
         env:
           SARI_KEYSTORE_PASSWORD: ${{ secrets.SARI_KEYSTORE_PASSWORD }}
           SARI_KEY_ALIAS: ${{ secrets.SARI_KEY_ALIAS }}
           SARI_KEY_PASSWORD: ${{ secrets.SARI_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon assembleDebug assembleRelease lintRelease -PversionCode=$VERSION_CODE
+        run: ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease :app:lintRelease :admin:assembleRelease :admin:lintRelease -PversionCode=$VERSION_CODE
 
       - name: APK dosyalarini adlandir
         run: |
@@ -60,6 +60,7 @@ jobs:
             cp app/build/outputs/apk/release/app-release.apk out/SARI-AI-MOBILE-PRO-1.0.$VERSION_CODE.apk
           else
             cp app/build/outputs/apk/release/app-release-unsigned.apk out/SARI-AI-MOBILE-PRO-1.0.$VERSION_CODE-unsigned.apk
+            cp admin/build/outputs/apk/release/admin-release-unsigned.apk out/ERHAN-AI-YONETICI-1.0.$VERSION_CODE-unsigned.apk
           fi
           ls -la out
 
@@ -75,7 +76,7 @@ jobs:
           python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
           import glob, re
           tot = fail = err = 0
-          for f in glob.glob("app/build/test-results/**/*.xml", recursive=True):
+          for f in glob.glob("*/build/test-results/**/*.xml", recursive=True):
               s = open(f, encoding="utf-8").read()
               m = re.search(r'tests="(\d+)" skipped="(\d+)" failures="(\d+)" errors="(\d+)"', s)
               if m:

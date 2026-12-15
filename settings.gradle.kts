@@ -14,3 +14,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "SARI-AI-MOBILE-PRO"
 include(":app")
+include(":admin")

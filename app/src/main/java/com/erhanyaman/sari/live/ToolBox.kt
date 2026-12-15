@@ -288,7 +288,7 @@ class ToolBox(private val app: SariApp) {
         val cur = app.chips.active.value
         if (target.id == cur.id) return ok("Zaten bu karakterdesin.")
         if (!app.settings.expertRouting) return ok("Otomatik geçiş kapalı. Kullanıcıya ${target.name} karakterini Ses Profilleri ekranından seçebileceğini söyle.")
-        if (!com.erhanyaman.sari.premium.PremiumRules.canUse(target, app.license.status.value)) {
+        if (!app.canUse(target)) {
             premiumPrompt.value = target
             return ok("${target.name} Premium üyelik gerektiriyor ve kullanıcının Premium üyeliği yok. Bunu nazikçe söyle; ekranda Premium bilgisi gösterildi. Ücretsiz karakterler: ERHAN, LİNA, DEDE.")
         }

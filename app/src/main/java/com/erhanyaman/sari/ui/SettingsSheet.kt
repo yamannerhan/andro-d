@@ -257,6 +257,18 @@ fun SoundPage(vm: MainViewModel) {
         }
         Hint("Asistan konuşurken araya girmek yalnızca kulaklıkta olur; hoparlörde o konuşurken mikrofon dinlemez.")
     }
+    SectionLabel("Dinleme")
+    Panel {
+        SwitchLine("Otomatik dinle (bas-konuş yok)", remember(tick) { s.autoListen }) { s.autoListen = it }
+        Hint("Açıkken uygulama açılınca ERHAN AI kendiliğinden dinlemeye başlar; konuşman yeterli.")
+        Text("Mikrofon hassasiyeti", color = Color.White)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            val g = remember(tick) { s.micGain }
+            GoldSlider(g, { s.micGain = it }, Modifier.weight(1f).padding(horizontal = 10.dp), 1f..4f)
+            Text("x${"%.1f".format(g)}", color = TextDim, fontFamily = FontFamily.Monospace, fontSize = 18.sp)
+        }
+        Hint("Seni zor duyuyorsa artır; etraf gürültülüyse azalt. Bir sonraki konuşmada geçerli olur.")
+    }
     SectionLabel("Ortam sesi (ambiyans)")
     Panel {
         SwitchLine("Karaktere göre ortam sesi/müziği", remember(tick) { s.ambienceOn }) { s.ambienceOn = it; if (it) vm.app.ambience.playForChip(vm.app.chips.active.value.id) else vm.app.ambience.stop() }

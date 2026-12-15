@@ -145,7 +145,8 @@ private fun Splash(vm: MainViewModel, onDone: () -> Unit) {
         t.animateTo(1f, androidx.compose.animation.core.tween(2600, easing = androidx.compose.animation.core.LinearEasing))
         delay(150); onDone()
         // Acilista ERHAN kendini tanitir (ses acik ve anahtar varsa)
-        if (app.settings.startupGreeting) { delay(500); app.voice.welcome() }
+        if (app.settings.autoListen) app.voice.welcomeOnConnect = app.settings.startupGreeting
+        else if (app.settings.startupGreeting) { delay(500); app.voice.welcome() }
     }
     val v = t.value
     fun seg(a: Float, b: Float) = ((v - a) / (b - a)).coerceIn(0f, 1f)

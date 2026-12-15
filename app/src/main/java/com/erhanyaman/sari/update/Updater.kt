@@ -109,6 +109,12 @@ class Updater(private val context: Context, private val http: OkHttpClient) {
     /** updates dalindaki update.json: {versionCode, version, notes, apk, size, sha256} */
     private fun fetchManifest(): Release? {
         val base = "https://raw.githubusercontent.com/${BuildConfig.UPDATE_REPO}/updates/"
+        // Once onbellegi olmayan GitHub API (yeni surum aninda gorulur), olmazsa raw
+        runCatching {
+            val api = Request.Builder().url("https://api.github.com/repos/${BuildConfig.UPDATE_REPO}/contents/update.json?ref=updates")
+                .header("Accept", "application/vnd.github.raw+json").header("User-Agent", "ERHAN-AI-Android").build()
+            http.newCall(api).execute().use { r -> if (r.isSuccessful) parseManifest(r.body?.string() ?: "", base)?.let { return it } }
+        }
         val req = Request.Builder().url(base + "update.json?t=" + System.currentTimeMillis() / 60_000).header("User-Agent", "ERHAN-AI-Android")
             .header("Cache-Control", "no-cache").build()
         http.newCall(req).execute().use { r ->

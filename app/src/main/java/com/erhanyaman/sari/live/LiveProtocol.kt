@@ -29,12 +29,13 @@ object LiveProtocol {
         model: String,
         voice: String,
         system: String,
-        functionDeclarations: JSONArray,
+        functionDeclarations: JSONArray?,
         resumeHandle: String?,
         googleSearch: Boolean,
         vad: Boolean = false,
     ): JSONObject {
-        val tools = JSONArray().put(JSONObject().put("functionDeclarations", functionDeclarations))
+        val tools = JSONArray()
+        if (functionDeclarations != null && functionDeclarations.length() > 0) tools.put(JSONObject().put("functionDeclarations", functionDeclarations))
         if (googleSearch) tools.put(JSONObject().put("googleSearch", JSONObject()))
         val setup = JSONObject()
             .put("model", if (model.startsWith("models/")) model else "models/$model")
@@ -43,7 +44,7 @@ object LiveProtocol {
                 .put("speechConfig", JSONObject().put("voiceConfig", JSONObject()
                     .put("prebuiltVoiceConfig", JSONObject().put("voiceName", voice)))))
             .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system))))
-            .put("tools", tools)
+            .apply { if (tools.length() > 0) put("tools", tools) }
             .put("inputAudioTranscription", JSONObject())
             .put("outputAudioTranscription", JSONObject())
             .put("contextWindowCompression", JSONObject().put("slidingWindow", JSONObject()))
@@ -51,7 +52,7 @@ object LiveProtocol {
         if (vad) {
             // Hizli konusma algilama: konusma baslangicini hassas yakala, kisa sessizlikte cevaba gec
             setup.put("realtimeInputConfig", JSONObject().put("automaticActivityDetection", JSONObject()
-                .put("startOfSpeechSensitivity", "START_SENSITIVITY_LOW")
+                .put("startOfSpeechSensitivity", "START_SENSITIVITY_HIGH")
                 .put("endOfSpeechSensitivity", "END_SENSITIVITY_HIGH")
                 .put("prefixPaddingMs", 120)
                 .put("silenceDurationMs", 600)))

@@ -74,12 +74,21 @@ class LicenseManager(
         val c = code.trim()
         if (c.isBlank()) return@withContext "Kod boş."
         if (c.uppercase().startsWith("SARI-")) return@withContext activate(c).text
+        if (c.uppercase().startsWith("ERHN-")) return@withContext activatePass(c)
         val json = fetchPromos() ?: return@withContext "Kod doğrulanamadı: internet bağlantısını kontrol et."
         when (val r = PromoCodes.resolve(json, c, System.currentTimeMillis())) {
-            is PromoCodes.Result.Key -> activate(r.key).text.let { if (isValid) "Promosyon kodu kabul edildi. ${r.note}".trim() + "\n" + it else it }
+            is PromoCodes.Result.Key -> if (r.key.uppercase().startsWith("ERHN-")) "Promosyon kodu: " + activatePass(r.key) + (if (r.note.isNotBlank()) "\n" + r.note else "")
+                else activate(r.key).text.let { if (isValid) "Promosyon kodu kabul edildi. ${r.note}".trim() + "\n" + it else it }
             PromoCodes.Result.Expired -> "Bu promosyon kodunun süresi dolmuş."
             PromoCodes.Result.NotFound -> "Geçersiz promosyon kodu."
         }
+    }
+
+    /** Karakter/sureli kart etkinlestir (ERHN-). */
+    var passes: Passes? = null
+    suspend fun activatePass(key: String): String = withContext(Dispatchers.IO) {
+        val p = passes ?: return@withContext "Kart sistemi hazır değil."
+        p.activate(key, fetchRegistry(repo))
     }
 
     private fun fetchPromos(): String? {
@@ -100,12 +109,55 @@ object PromoCodes {
         object NotFound : Result()
     }
 
+    /** Kodun kendisi depoda gorunmez: sha256(tuz+KOD) ile bulunur, anahtar KOD'dan turetilen AES anahtariyla sifrelidir. */
+    fun hash(code: String, salt: String): String = java.security.MessageDigest.getInstance("SHA-256")
+        .digest((salt + code.trim().uppercase()).toByteArray()).joinToString("") { "%02x".format(it.toInt() and 0xFF) }
+
+    fun aesKey(code: String, salt: String): javax.crypto.spec.SecretKeySpec {
+        val f = javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+        val k = f.generateSecret(javax.crypto.spec.PBEKeySpec(code.trim().uppercase().toCharArray(), salt.toByteArray(), 20000, 256)).encoded
+        return javax.crypto.spec.SecretKeySpec(k, "AES")
+    }
+
+    fun decrypt(code: String, salt: String, data: String): String? = runCatching {
+        val all = java.util.Base64.getDecoder().decode(data)
+        val c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        c.init(javax.crypto.Cipher.DECRYPT_MODE, aesKey(code, salt), javax.crypto.spec.GCMParameterSpec(128, all, 0, 12))
+        String(c.doFinal(all, 12, all.size - 12), Charsets.UTF_8)
+    }.getOrNull()
+
+    fun encrypt(code: String, salt: String, plain: String): String {
+        val c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        val iv = ByteArray(12).also { java.security.SecureRandom().nextBytes(it) }
+        c.init(javax.crypto.Cipher.ENCRYPT_MODE, aesKey(code, salt), javax.crypto.spec.GCMParameterSpec(128, iv))
+        return java.util.Base64.getEncoder().encodeToString(iv + c.doFinal(plain.toByteArray(Charsets.UTF_8)))
+    }
+
+    private fun expired(exp: String, now: Long): Boolean {
+        if (exp.isBlank()) return false
+        val end = runCatching { java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).parse(exp)!!.time + 86_400_000L }.getOrNull() ?: return false
+        return now > end
+    }
+
     fun resolve(json: String, code: String, now: Long): Result {
-        val codes = runCatching { JSONObject(json).optJSONObject("codes") }.getOrNull() ?: return Result.NotFound
+        val root = runCatching { JSONObject(json) }.getOrNull() ?: return Result.NotFound
+        // Yeni bicim: {"promos":[{"h":..,"salt":..,"data":..,"expires":..,"note":..}]}
+        root.optJSONArray("promos")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val salt = o.optString("salt")
+                if (hash(code, salt) != o.optString("h")) continue
+                if (o.optString("status", "active") != "active") return Result.NotFound
+                if (expired(o.optString("expires"), now)) return Result.Expired
+                val key = decrypt(code, salt, o.optString("data")) ?: return Result.NotFound
+                return Result.Key(key, o.optString("note"))
+            }
+        }
+        val codes = root.optJSONObject("codes") ?: return Result.NotFound
         val name = codes.keys().asSequence().firstOrNull { it.equals(code.trim(), ignoreCase = true) } ?: return Result.NotFound
         val o = codes.optJSONObject(name) ?: return Result.NotFound
         val key = o.optString("key")
-        if (!key.uppercase().startsWith("SARI-")) return Result.NotFound
+        if (!key.uppercase().startsWith("SARI-") && !key.uppercase().startsWith("ERHN-")) return Result.NotFound
         val exp = o.optString("expires")
         if (exp.isNotBlank()) {
             val end = runCatching { java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).parse(exp)!!.time + 86_400_000L }.getOrNull()

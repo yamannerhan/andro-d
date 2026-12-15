@@ -33,6 +33,11 @@ class SariApp : Application() {
     lateinit var secure: SecureStore; private set
     val control by lazy { com.erhanyaman.sari.phone.AppControl(this) }
     val ambience by lazy { com.erhanyaman.sari.live.Ambience(this) }
+    val feed by lazy { com.erhanyaman.sari.data.Feed(this) }
+    /** Karakter kullanilabilir mi: Premium seri anahtar VEYA karakter/sureli kart. */
+    fun canUse(chip: com.erhanyaman.sari.live.Chip): Boolean =
+        com.erhanyaman.sari.premium.PremiumRules.canUse(chip, license.status.value) || passes.allows(chip.id)
+    val passes by lazy { com.erhanyaman.sari.license.Passes(secure, http, BuildConfig.LICENSE_REPO) }
     lateinit var logger: Logger; private set
     lateinit var http: OkHttpClient; private set
     lateinit var gemini: GeminiClient; private set
@@ -68,6 +73,7 @@ class SariApp : Application() {
             .build()
         gemini = GeminiClient(http, secure, settings, logger)
         license = LicenseManager(secure, http, BuildConfig.LICENSE_REPO)
+        license.passes = passes
         apps = AppRepository(this, db.dao())
         phone = PhoneCore(this)
         messaging = Messaging(this, db.dao())
@@ -83,6 +89,7 @@ class SariApp : Application() {
         brain = com.erhanyaman.sari.ai.Brain(this)
         Notifier.createChannels(this)
         Updater.schedule(this)
+        com.erhanyaman.sari.data.Feed.schedule(this)
         scope.launch {
             runCatching { license.refresh() }.onFailure { logger.log("lisans", "Kontrol hatası: ${it.message}") }
         }

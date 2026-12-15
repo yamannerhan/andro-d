@@ -17,6 +17,23 @@ import kotlin.math.sqrt
 
 /** Mikrofon: 16 kHz, 16-bit, mono PCM; yanki/gurultu bastirma acik. Her 100 ms'lik parca callback'e gider. */
 class Mic(private val onChunk: (ByteArray, Int, Float) -> Unit) {
+    /** Yazilim kazanci (mikrofon hassasiyeti). Yumusak kirpma ile bozulmadan yukseltir. */
+    @Volatile var gain = 1.8f
+    /** true: yanki giderici iletisim kaynagi (kulakliksiz cift yonlu konusma icin). */
+    @Volatile var useCommunication = false
+
+    private fun amplify(b: ByteArray, n: Int, g: Float) {
+        var i = 0
+        while (i + 1 < n) {
+            val v = ((b[i + 1].toInt() shl 8) or (b[i].toInt() and 0xFF)).toShort().toFloat() / 32768f
+            val x = v * g
+            val y = if (x > 0.7f) 0.7f + 0.3f * kotlin.math.tanh((x - 0.7f) / 0.3f) else if (x < -0.7f) -0.7f + 0.3f * kotlin.math.tanh((x + 0.7f) / 0.3f) else x
+            val o = (y * 32767f).toInt().coerceIn(-32768, 32767)
+            b[i] = (o and 0xFF).toByte(); b[i + 1] = ((o shr 8) and 0xFF).toByte()
+            i += 2
+        }
+    }
+
     private var rec: AudioRecord? = null
     private var thread: Thread? = null
     @Volatile private var running = false
@@ -28,11 +45,12 @@ class Mic(private val onChunk: (ByteArray, Int, Float) -> Unit) {
         val rate = 16000
         val min = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val r = try {
-            AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, 6400) * 2)
+            // VOICE_RECOGNITION: konusma tanima icin ayarli, daha hassas kaynak (hoparlorde yankiyi yari-cift yonlu calisma onler)
+            AudioRecord(if (useCommunication) MediaRecorder.AudioSource.VOICE_COMMUNICATION else MediaRecorder.AudioSource.VOICE_RECOGNITION, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, 6400) * 2)
         } catch (e: Exception) { return false }
         if (r.state != AudioRecord.STATE_INITIALIZED) { r.release(); return false }
         val sid = r.audioSessionId
-        if (AcousticEchoCanceler.isAvailable()) AcousticEchoCanceler.create(sid)?.let { it.enabled = true; effects += it }
+        if (useCommunication && AcousticEchoCanceler.isAvailable()) AcousticEchoCanceler.create(sid)?.let { it.enabled = true; effects += it }
         if (NoiseSuppressor.isAvailable()) NoiseSuppressor.create(sid)?.let { it.enabled = true; effects += it }
         if (AutomaticGainControl.isAvailable()) AutomaticGainControl.create(sid)?.let { it.enabled = true; effects += it }
         rec = r
@@ -42,7 +60,7 @@ class Mic(private val onChunk: (ByteArray, Int, Float) -> Unit) {
             val buf = ByteArray(3200) // 100 ms
             while (running) {
                 val n = r.read(buf, 0, buf.size)
-                if (n > 0) onChunk(buf, n, rms(buf, n))
+                if (n > 0) { if (gain != 1f) amplify(buf, n, gain); onChunk(buf, n, rms(buf, n)) }
             }
         }, "erhanai-mic").apply { start() }
         return true

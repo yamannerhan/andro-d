@@ -167,30 +167,21 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
     var input by rememberSaveable { mutableStateOf("") }
     val active = state != LiveState.OFF && state != LiveState.ERROR
     val ring = Color(chip.color)
-    var offer by remember { mutableStateOf<com.erhanyaman.sari.update.Updater.Release?>(null) }
+    // Bas-konus yok: ana ekran acilinca dinleme kendiliginden baslar
     LaunchedEffect(Unit) {
-        if (!app.settings.autoUpdateCheck) return@LaunchedEffect
-        val st = app.updater.check()
-        if (st is com.erhanyaman.sari.update.Updater.State.Available) {
-            val r = st.r
-            val first = app.settings.updateAnnounced != r.tag
-            if (first || app.updater.reminderDue()) {
-                kotlinx.coroutines.delay(1500)
-                offer = r
-                app.settings.updateAnnounced = r.tag
-                app.updater.snooze()
-                app.voice.announce("ERHAN AI için yeni bir güncelleme geldi, sürüm ${r.tag.removePrefix("v")}. Ekrandaki Güncelle düğmesine basarsan hemen kurabilirim.")
-            }
-        }
+        if (app.settings.autoListen && !app.voice.active && app.gemini.apiKey != null) { kotlinx.coroutines.delay(300); activity.startVoice() }
     }
+    val offerState by app.feed.updateOffer.collectAsState()
+    LaunchedEffect(Unit) { runCatching { app.feed.checkUpdate() } }
+    val offer = offerState
     offer?.let { r ->
         androidx.compose.material3.AlertDialog(
-            onDismissRequest = { app.updater.snooze(); offer = null },
+            onDismissRequest = { app.updater.snooze(); app.feed.updateOffer.value = null },
             containerColor = CardFill,
             title = { Text("Yeni güncelleme: ${r.tag.removePrefix("v")}", color = Color.White) },
             text = { Text((r.notes.ifBlank { "Hata düzeltmeleri ve iyileştirmeler." }).take(600), color = Color(0xFFDAD2D6)) },
-            confirmButton = { androidx.compose.material3.TextButton(onClick = { offer = null; nav.go("page:update"); scope.launch { app.updater.download(r) } }) { Text("Güncelle", color = Gold) } },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { app.updater.snooze(); offer = null }) { Text("Sonra hatırlat", color = TextDim) } },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { app.feed.updateOffer.value = null; nav.go("page:update"); scope.launch { app.updater.download(r) } }) { Text("Güncelle", color = Gold) } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { app.updater.snooze(); app.feed.updateOffer.value = null }) { Text("Sonra hatırlat", color = TextDim) } },
         )
     }
 
@@ -238,7 +229,7 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
                 // --- Ust cubuk ---
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RoundIcon(Icons.Filled.Menu, "Menü") { scope.launch { drawer.open() } }
+                    SmallTopIcon(Icons.Filled.Menu, "Menü", 0) { scope.launch { drawer.open() } }
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                         Crown(GoldWarm, Modifier.size(44.dp, 26.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -249,9 +240,9 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
                         }
                         Text("Kişisel Yapay Zeka Asistanın", color = Color.White, fontSize = 13.sp)
                     }
-                    BadgeIcon(Icons.Outlined.NotificationsNone, "Bildirimler", inbox.count { it.box == "bildirim" && !it.read }) { panel = "bildirim"; app.inbox.markRead("bildirim") }
-                    Spacer(Modifier.width(8.dp))
-                    BadgeIcon(Icons.Outlined.MailOutline, "Mesajlar", inbox.count { it.box == "mesaj" && !it.read }) { panel = "mesaj"; app.inbox.markRead("mesaj") }
+                    SmallTopIcon(Icons.Outlined.NotificationsNone, "Bildirimler", inbox.count { it.box == "bildirim" && !it.read }) { panel = "bildirim"; app.inbox.markRead("bildirim") }
+                    Spacer(Modifier.width(6.dp))
+                    SmallTopIcon(Icons.Outlined.MailOutline, "Mesajlar", inbox.count { it.box == "mesaj" && !it.read }) { panel = "mesaj"; app.inbox.markRead("mesaj") }
                 }
                 Spacer(Modifier.weight(1f))
                 // --- Isim plakasi + uzmanlik ---
@@ -331,9 +322,11 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
                     SmallIcon(Icons.Outlined.Image, "Fotoğraf") { gallery.launch("image/*") }
                     SmallIcon(Icons.Outlined.PhotoCamera, "Kamera") { camera.launch(null) }
                     if (com.erhanyaman.sari.util.FeatureFlags.FILE_TOOLS) SmallIcon(Icons.Outlined.Description, "Dosya") { filePick.launch("*/*") }
-                    Box(Modifier.size(44.dp).border(1.8.dp, GoldWarm, CircleShape).clip(CircleShape).clickable { send() }, contentAlignment = Alignment.Center) {
-                        Icon(Icons.AutoMirrored.Filled.Send, "Gönder", tint = GoldWarm, modifier = Modifier.size(22.dp))
+                    Box(Modifier.size(42.dp).border(1.6.dp, GoldWarm, CircleShape).clip(CircleShape).clickable { send() }, contentAlignment = Alignment.Center) {
+                        Icon(Icons.AutoMirrored.Filled.Send, "Gönder", tint = GoldWarm, modifier = Modifier.size(20.dp))
                     }
+                    Spacer(Modifier.width(4.dp))
+                    Icon(Icons.Outlined.Settings, "Ayarlar", tint = Color(0xFFDCD3C8), modifier = Modifier.size(38.dp).clip(CircleShape).clickable { nav.go("settings") }.padding(8.dp))
                 }
                 // --- Kontrol cubugu: Mikrofon / Konusma / Ses (bagimsiz) ---
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).height(100.dp)
@@ -353,16 +346,28 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
                                 else -> app.voice.stop()
                             }
                         }, onLongClick = { app.voice.stop() }), contentAlignment = Alignment.Center) {
-                        Icon(if (speaking) Icons.Filled.Stop else Icons.Filled.Mic, if (speaking) "Konuşmayı durdur" else "Konuşma", tint = GoldWarm, modifier = Modifier.size(40.dp))
+                        if (speaking) Icon(Icons.Filled.Stop, "Konuşmayı durdur", tint = GoldWarm, modifier = Modifier.size(38.dp))
+                        else if (active) Waveform(level.coerceAtLeast(0.25f), GoldWarm, Modifier.size(52.dp, 40.dp), bars = 7)
+                        else Icon(Icons.Filled.Mic, "Dinlemeyi başlat", tint = GoldWarm, modifier = Modifier.size(38.dp))
                     }
                     Waveform(if (speaking && soundOn) level else 0.08f, GoldWarm, Modifier.weight(1f).height(40.dp), bars = 15)
                     ToggleControl(if (soundOn) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff, "Ses", soundOn) { app.voice.setSound(!soundOn) }
                 }
-                Text(when { !active -> "Konuşmak için ortadaki düğmeye dokun"; speaking -> "Konuşuyor · durdurmak için dokun"; else -> "${state.label.lowercase().replaceFirstChar { it.uppercase() }} · bitirmek için dokun" },
+                Text(when { !active -> "Dinleme kapalı · başlatmak için dokun"; speaking -> "Konuşuyor · susturmak için dokun"; state == LiveState.CONNECTING -> "Bağlanıyor…"; else -> "Dinliyorum · konuşman yeterli" },
                     color = Color(0xFFB9AE9F), fontSize = 11.sp, modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp), textAlign = TextAlign.Center)
             }
             panel?.let { box -> InboxPanel(vm, box, nav) { panel = null } }
         }
+    }
+}
+
+@Composable
+private fun SmallTopIcon(icon: ImageVector, desc: String, count: Int, onClick: () -> Unit) {
+    Box {
+        Box(Modifier.size(38.dp).background(Color(0x66000000), CircleShape).border(0.8.dp, Color(0x55FFFFFF), CircleShape).clip(CircleShape).clickable(onClick = onClick),
+            contentAlignment = Alignment.Center) { Icon(icon, desc, tint = Color.White, modifier = Modifier.size(20.dp)) }
+        if (count > 0) Box(Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-2).dp).size(16.dp).background(Color(0xFFE5243B), CircleShape),
+            contentAlignment = Alignment.Center) { Text(if (count > 9) "9+" else "$count", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold) }
     }
 }
 

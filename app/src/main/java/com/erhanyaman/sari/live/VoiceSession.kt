@@ -37,7 +37,8 @@ class VoiceSession(private val app: SariApp) {
     val lines: StateFlow<List<Line>> = _lines
     private val _error = MutableStateFlow("")
     val error: StateFlow<String> = _error
-    val active: Boolean get() = wanted
+    /** Gercek (dinleyen) oturum acik mi? Tek seferlik tanitim/karsilama sayilmaz. */
+    val active: Boolean get() = wanted && introChip == null
 
     /** Karakter takma animasyonu icin: (eski, yeni). UI animasyonu bitirince null yapar. */
     val transition = MutableStateFlow<Pair<Chip, Chip>?>(null)
@@ -46,6 +47,8 @@ class VoiceSession(private val app: SariApp) {
     private var oneShotPrompt: String? = null
     private var oneShotMsg: String = "Kendini tanıt."
     private var greetOnConnect = false
+    /** Acilista ilk oturum "ERHAN AI hazir" diye selamlar. */
+    var welcomeOnConnect = false
     private var vadEnabled = true
     val introPlaying: Boolean get() = introChip != null
 
@@ -111,8 +114,7 @@ class VoiceSession(private val app: SariApp) {
 
     private val mic = Mic { buf, n, rms ->
         if (!client.setupDone) return@Mic
-        val busy = player.playing || player.pending || _state.value == LiveState.SPEAKING || _state.value == LiveState.THINKING
-        val muted = (speakerMute && (player.playing || player.pending)) || (narrating && busy)
+        val muted = (speakerMute || narrating) && (player.playing || player.pending)
         _level.value = if (muted) _level.value else maxOf(rms, _level.value * 0.6f)
         if (!muted) client.send(LiveProtocol.audio(buf, n))
     }
@@ -132,9 +134,10 @@ class VoiceSession(private val app: SariApp) {
 
     // ------------------------------------------------------------------ baslat / durdur
     fun start() {
+        if (introChip != null) stop(sound = false) // karsilama/tanitim caliyorsa kes, gercek oturumu ac
         if (wanted && client.isOpen) return
         val chip = app.chips.active.value
-        if (!com.erhanyaman.sari.premium.PremiumRules.canUse(chip, app.license.status.value)) {
+        if (!app.canUse(chip)) {
             _error.value = "${chip.name} Premium üyelik gerektiriyor. Ücretsiz karakterler: ERHAN, LİNA, DEDE."
             setState(LiveState.ERROR); return
         }
@@ -169,6 +172,12 @@ class VoiceSession(private val app: SariApp) {
         oneShot(erhan, "Sen ERHAN AI'sın; ERHAN YAMAN'ın tasarladığı kişisel yapay zekâ asistanı. Doğal, sıcak bir erkek sesiyle Türkçe, tek kısa cümleyle \"ERHAN AI hazır\" de ve kullanıcıyı \"$p\" diye selamla. Başka bir şey söyleme.", "Açılış selamı.")
     }
 
+    /** Acik oturumda kullaniciya duyuru okut (guncelleme, yonetici mesaji). */
+    fun sayNotice(text: String) {
+        if (!active || !client.setupDone) return
+        app.scope.launch { client.send(LiveProtocol.text("[Sistem: Kullanıcıya şu duyuruyu kendi tarzınla kısaca ilet: $text]")) }
+    }
+
     /** ERHAN'in sesiyle kisa duyuru (or. guncelleme). */
     fun announce(text: String) {
         if (wanted || !_soundOn.value) return
@@ -180,7 +189,7 @@ class VoiceSession(private val app: SariApp) {
     fun switchTo(target: Chip, handoffQuestion: String? = null) {
         val old = app.chips.active.value
         if (old.id == target.id) return
-        if (!com.erhanyaman.sari.premium.PremiumRules.canUse(target, app.license.status.value)) {
+        if (!app.canUse(target)) {
             _error.value = "${target.name} Premium üyelik gerektiriyor."; app.sfx.error(); return
         }
         transition.value = old to target
@@ -249,7 +258,7 @@ class VoiceSession(private val app: SariApp) {
                 when { introChip != null -> oneShotPrompt ?: introPrompt(chip); r != null -> relayPrompt(chip, r.title); else -> systemPrompt(chip) }
             }
             val tools = if (r != null) relayTools() else app.tools.declarations()
-            val setup = LiveProtocol.setup(currentModel, chip.voice, system, if (introChip != null) org.json.JSONArray() else tools, resumeHandle,
+            val setup = LiveProtocol.setup(currentModel, chip.voice, system, if (introChip != null) null else tools, resumeHandle,
                 searchEnabled && r == null && introChip == null, vad = vadEnabled)
             player.volume = if (_soundOn.value) app.settings.assistantVolume else 0f
             player.setVoiceParams(chip.pitch * app.settings.voicePitchAdj, chip.speed * app.settings.voiceSpeedAdj)
@@ -330,6 +339,8 @@ class VoiceSession(private val app: SariApp) {
                 app.logger.log("canli", "Bağlandı: $currentModel, ses ${app.chips.active.value.voice}, zeka: ${relay?.title ?: "Gemini"}")
                 if (retries == 0 && introChip == null) app.inbox.notify("baglanti", "Gemini ses bağlantısı başarılı", "Zeka motoru: ${relay?.title ?: "Gemini"}", key = "conn:first")
                 speakerMute = !AudioRoute.headsetConnected(app)
+                mic.gain = app.settings.micGain
+                mic.useCommunication = false
                 if (introChip == null && _micOn.value && !mic.start()) { _error.value = "Mikrofon açılamadı (izin veya başka uygulama kullanıyor)."; app.sfx.error(); stop(false); _state.value = LiveState.ERROR; return }
                 setState(LiveState.LISTENING)
                 if (introChip != null) {
@@ -339,6 +350,11 @@ class VoiceSession(private val app: SariApp) {
                 } else if (resumeNarration) {
                     resumeNarration = false
                     client.send(LiveProtocol.text(Narration.CONTINUE))
+                    setState(LiveState.THINKING)
+                } else if (welcomeOnConnect) {
+                    welcomeOnConnect = false
+                    lastReplyEnd = System.currentTimeMillis()
+                    client.send(LiveProtocol.text("[Sistem: Uygulama yeni açıldı. Tek kısa cümleyle \"ERHAN AI hazır\" de, kendini adınla tanıt ve kullanıcıyı selamla. Sonra dinlemeye geç.]"))
                     setState(LiveState.THINKING)
                 } else if (greetOnConnect) {
                     greetOnConnect = false

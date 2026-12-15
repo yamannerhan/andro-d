@@ -91,6 +91,8 @@ class Settings(context: Context) {
 
     var ambienceOn: Boolean get() = b("amb_on", true); set(v) = setB("amb_on", v)
     var ambienceVolume: Float get() = p.getFloat("amb_vol", 0.22f); set(v) { p.edit().putFloat("amb_vol", v).apply(); bump() }
+    var autoListen: Boolean get() = b("auto_listen", true); set(v) = setB("auto_listen", v)
+    var micGain: Float get() = p.getFloat("mic_gain", 1.8f); set(v) { p.edit().putFloat("mic_gain", v).apply(); bump() }
     var startupGreeting: Boolean get() = b("startup_greet", true); set(v) = setB("startup_greet", v)
     var greetOnSwitch: Boolean get() = b("greet_switch", true); set(v) = setB("greet_switch", v)
     var updateRemindHours: Int get() = p.getInt("upd_remind_h", 6); set(v) { p.edit().putInt("upd_remind_h", v).apply(); bump() }

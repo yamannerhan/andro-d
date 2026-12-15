@@ -332,7 +332,7 @@ fun PromoPage(vm: MainViewModel) {
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val st by app.license.status.collectAsState()
-    Hint("Sana verilen promosyon kodunu veya seri anahtarı buraya yaz. Kod geçerliyse Premium özellikler hemen açılır.")
+    Hint("Sana verilen promosyon kodunu, seri anahtarı (SARI-…) veya karakter kartını (ERHN-…) buraya yaz. Geçerliyse hemen açılır.")
     Panel {
         OutlinedTextField(code, { code = it.take(200) }, label = { Text("Promosyon kodu") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Gold, focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedLabelColor = Gold, unfocusedLabelColor = TextDim))
@@ -344,4 +344,14 @@ fun PromoPage(vm: MainViewModel) {
         if (msg.isNotBlank()) Text(msg, color = if (st.valid) Color(0xFF6BE38A) else Color(0xFFFF8A80))
     }
     Panel { Text("Lisans durumu", color = Gold, fontWeight = FontWeight.Bold); Text(st.text, color = Color(0xFFEDE9E1)) }
+    val passes by app.passes.list.collectAsState()
+    if (passes.isNotEmpty()) Panel {
+        Text("Karakter kartların", color = Gold, fontWeight = FontWeight.Bold)
+        val f = remember { SimpleDateFormat("d MMM yyyy HH:mm", Locale("tr")) }
+        passes.forEach { p ->
+            val now = System.currentTimeMillis()
+            Text(p.pass.label() + " · " + when { p.pass.unlimited -> "süresiz"; p.valid(now) -> "bitiş " + f.format(Date(p.expiresAt)); else -> "süresi doldu" },
+                color = if (p.valid(now)) Color(0xFF6BE38A) else TextDim, fontSize = 14.sp)
+        }
+    }
 }
