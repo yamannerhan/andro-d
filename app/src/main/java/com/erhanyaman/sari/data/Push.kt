@@ -102,7 +102,7 @@ class PushService : Service() {
         val nm = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel("push_bg", "Anlık bildirim bağlantısı", NotificationManager.IMPORTANCE_MIN).apply { setShowBadge(false) })
         val n: Notification = NotificationCompat.Builder(this, "push_bg").setSmallIcon(R.drawable.ic_mic)
-            .setContentTitle("ERHAN AI").setContentText("Duyurular anında alınıyor").setPriority(NotificationCompat.PRIORITY_MIN).setOngoing(true).build()
+            .setContentTitle("EROAİ").setContentText("Duyurular anında alınıyor").setPriority(NotificationCompat.PRIORITY_MIN).setOngoing(true).build()
         runCatching {
             if (Build.VERSION.SDK_INT >= 34) startForeground(7301, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(7301, n)
         }.onFailure { stopSelf(); return START_NOT_STICKY }

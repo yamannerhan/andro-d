@@ -1,5 +1,6 @@
 package com.erhanyaman.sari.ai
 
+import kotlinx.coroutines.launch
 import com.erhanyaman.sari.SariApp
 import com.erhanyaman.sari.command.ActionProtocol
 import com.erhanyaman.sari.command.TurkishText
@@ -15,10 +16,11 @@ class Brain(private val app: SariApp) {
     fun relayProvider(): TextAI.Provider? {
         val sel = app.settings.textProvider
         val p = TextAI.Provider.values().firstOrNull { it.id == sel } ?: return null
-        return if (p != TextAI.Provider.GEMINI && app.textAI.connected(p)) p else null
+        // Hata veren (kotasi biten vb.) beyin gecici olarak devreden cikar: ses dogrudan hizli yerlesik zekayla calisir
+        return if (p != TextAI.Provider.GEMINI && app.textAI.connected(p) && app.textAI.healthy(p)) p else null
     }
 
-    val engineName: String get() = relayProvider()?.title ?: "Gemini"
+    val engineName: String get() = relayProvider()?.title ?: "EROAİ"
 
     private fun yes(t: String): Boolean {
         val w = TurkishText.normalize(t).split(' ')
@@ -55,8 +57,10 @@ Alanının dışında bir soru gelirse kısa bir cümle söyle ve sonuna [[UZMAN
             .map { TextAI.Turn(it.role == "user", it.text) }.dropWhile { !it.user }
             .let { h -> if (h.lastOrNull()?.text == text && h.lastOrNull()?.user == true) h else h + TextAI.Turn(true, text) }
         val reply = try { app.textAI.chat(system, hist, p).text } catch (e: Exception) {
-            app.inbox.notify("hata", "${p.title} cevap veremedi", e.message ?: "")
-            return "Şu an ${p.title} bağlantısında sorun var: ${e.message?.take(120)}"
+            return "Şu an bağlantıda bir aksaklık var, bir daha söyler misin?"
+        } finally {
+            // Secilen beyin hata verip dinlenmeye alindiysa ses oturumunu hizli yerlesik zekaya gecir
+            if (!app.textAI.healthy(p)) app.scope.launch { kotlinx.coroutines.delay(4000); if (app.voice.active) app.voice.restartForChip() }
         }
         Regex("\\[\\[UZMAN:([a-zA-Z0-9_]+)]]").find(reply)?.groupValues?.get(1)?.let { id ->
             val r = app.tools.execute("uzmana_gec", org.json.JSONObject().put("karakter", id))

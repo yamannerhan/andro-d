@@ -83,7 +83,7 @@ fun ChatScreen(vm: MainViewModel, nav: Nav) {
                 Portrait(chip, Modifier.size(46.dp).border(2.dp, ring, CircleShape))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(if (chip.id == "erhan") "ERHAN AI" else chip.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Text(if (chip.id == "erhan") "EROAİ" else chip.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                     Text(if (provider != null) "Çevrimiçi • ${chip.title} • ${provider.title}" else "Bağlantı yok • Ayarlar > Hesap ve Bağlantılar", color = Color(0xFFCFC6CB), fontSize = 12.sp)
                 }
             }

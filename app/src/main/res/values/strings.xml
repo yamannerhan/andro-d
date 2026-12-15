@@ -1,6 +1,6 @@
 <resources>
-    <string name="app_name">ERHAN AI</string>
-    <string name="accessibility_label">ERHAN AI Ekran Asistanı</string>
-    <string name="accessibility_desc">ERHAN AI bu izinle yalnızca sizin istediğiniz anda ekrandaki yazıları okur, sizin onayladığınız butona basar ve WhatsApp mesajını siz onayladıktan sonra gönderir. Arka planda sürekli kayıt yapmaz, verileri kendiliğinden hiçbir yere göndermez.</string>
-    <string name="shortcut_listen">ERHAN AI dinle</string>
+    <string name="app_name">EROAİ</string>
+    <string name="accessibility_label">EROAİ Ekran Asistanı</string>
+    <string name="accessibility_desc">EROAİ bu izinle yalnızca sizin istediğiniz anda ekrandaki yazıları okur, sizin onayladığınız butona basar ve WhatsApp mesajını siz onayladıktan sonra gönderir. Arka planda sürekli kayıt yapmaz, verileri kendiliğinden hiçbir yere göndermez.</string>
+    <string name="shortcut_listen">EROAİ dinle</string>
 </resources>

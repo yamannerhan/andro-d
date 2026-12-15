@@ -65,7 +65,7 @@ object RichText {
         wv.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView, url: String?) {
                 val pm = ctx.getSystemService(Context.PRINT_SERVICE) as PrintManager
-                pm.print("ERHAN AI belge", view.createPrintDocumentAdapter("ERHAN_AI_belge"), PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build())
+                pm.print("EROAİ belge", view.createPrintDocumentAdapter("ERHAN_AI_belge"), PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build())
             }
         }
         wv.loadDataWithBaseURL(null, html(md), "text/html", "utf-8", null)

@@ -47,7 +47,7 @@ class VoiceSession(private val app: SariApp) {
     private var oneShotPrompt: String? = null
     private var oneShotMsg: String = "Kendini tanıt."
     private var greetOnConnect = false
-    /** Acilista ilk oturum "ERHAN AI hazir" diye selamlar. */
+    /** Acilista ilk oturum "EROAİ hazir" diye selamlar. */
     var welcomeOnConnect = false
     private var vadEnabled = true
     val introPlaying: Boolean get() = introChip != null
@@ -186,12 +186,12 @@ class VoiceSession(private val app: SariApp) {
         oneShot(chip, "Adın ${chip.name} (${chip.title}). Kişiliğin: ${chip.persona}\nŞimdi kullanıcı seni yeni taktı. Onu kendi tarzında, Türkçe, tek kısa ve sıcak cümleyle selamla (ona \"$p\" diye hitap et) ve ne konuda yardım edebileceğini söyle. Başka bir şey söyleme.", "Selamla.")
     }
 
-    /** Acilista ERHAN AI kendini sesli tanitir. */
+    /** Acilista EROAİ kendini sesli tanitir. */
     fun welcome() {
         if (wanted || !_soundOn.value || app.gemini.apiKey == null) return
         val erhan = app.chips.byId("erhan") ?: return
         val p = com.erhanyaman.sari.data.Personal.address(app, "erhan")
-        oneShot(erhan, "Sen ERHAN AI'sın; ERHAN YAMAN'ın tasarladığı kişisel yapay zekâ asistanı. Doğal, sıcak bir erkek sesiyle Türkçe, tek kısa cümleyle \"ERHAN AI hazır\" de ve kullanıcıyı \"$p\" diye selamla. Başka bir şey söyleme.", "Açılış selamı.")
+        oneShot(erhan, "Sen EROAİ'sın; ERHAN YAMAN'ın tasarladığı kişisel yapay zekâ asistanı. Doğal, sıcak bir erkek sesiyle Türkçe, tek kısa cümleyle \"EROAİ hazır\" de ve kullanıcıyı \"$p\" diye selamla. Başka bir şey söyleme.", "Açılış selamı.")
     }
 
     /** Acik oturumda kullaniciya duyuru okut (guncelleme, yonetici mesaji). */
@@ -225,7 +225,7 @@ class VoiceSession(private val app: SariApp) {
 
     private fun startInternal() {
         val key = app.gemini.apiKey
-        if (key == null) { _error.value = "Gemini API anahtarı girilmemiş. Ayarlar > Gemini Anahtarı."; setState(LiveState.ERROR); return }
+        if (key == null) { _error.value = "Yapay zekâ anahtarı girilmemiş. Ayarlar > Yapay Zekâ Bağlantıları."; setState(LiveState.ERROR); return }
         wanted = true
         retries = 0
         modelFallbackTried = false
@@ -306,7 +306,7 @@ class VoiceSession(private val app: SariApp) {
     private fun introPrompt(chip: Chip): String =
         "Adın ${chip.name} (${chip.title}). Kişiliğin: ${chip.persona}\nUzmanlığın: ${chip.expertise}\n" +
             "Şu an yalnızca TANITIM yapıyorsun: kendini ve neler yapabileceğini 2-3 kısa, doğal cümleyle Türkçe tanıt; " +
-            "sonunda ERHAN AI Premium üyelikle seninle konuşulabileceğini söyle. Başka hiçbir soruya cevap verme."
+            "sonunda EROAİ Premium üyelikle seninle konuşulabileceğini söyle. Başka hiçbir soruya cevap verme."
 
     suspend fun systemPrompt(chip: Chip, withHistory: Boolean = true): String {
         val dao = app.db.dao()
@@ -322,7 +322,7 @@ class VoiceSession(private val app: SariApp) {
         val others = app.chips.chips.value.filter { it.id != chip.id }
             .joinToString("\n") { "- ${it.id} (${it.name}, ${it.title}${if (it.premium) ", Premium" else ""}): ${it.expertise.take(140)}" }
         return buildString {
-            appendLine("Adın ${chip.name}. ${chip.title}. ERHAN AI uygulamasındaki karakterlerden birisin; uygulamayı ERHAN YAMAN tasarladı. Kullanıcıya \"$user\" diye hitap et.")
+            appendLine("Adın ${chip.name}. ${chip.title}. EROAİ uygulamasındaki karakterlerden birisin; uygulamayı ERHAN YAMAN tasarladı. Kullanıcıya \"$user\" diye hitap et.")
             if (personal.isNotBlank()) appendLine(personal)
             appendLine("Kişiliğin: ${chip.persona}")
             appendLine("Uzmanlığın: ${chip.expertise}")
@@ -360,8 +360,8 @@ class VoiceSession(private val app: SariApp) {
                 if (retries > 0) app.logger.log("canli", "Yeniden bağlandı ($retries deneme).")
                 retries = 0
                 _error.value = ""
-                app.logger.log("canli", "Bağlandı: $currentModel, ses ${app.chips.active.value.voice}, zeka: ${relay?.title ?: "Gemini"}")
-                if (retries == 0 && introChip == null) app.inbox.notify("baglanti", "Gemini ses bağlantısı başarılı", "Zeka motoru: ${relay?.title ?: "Gemini"}", key = "conn:first")
+                app.logger.log("canli", "Bağlandı: $currentModel, ses ${app.chips.active.value.voice}, zeka: ${relay?.title ?: "EROAİ"}")
+                if (retries == 0 && introChip == null) app.inbox.notify("baglanti", "Sesli bağlantı hazır", "Zeka motoru: ${relay?.title ?: "EROAİ"}", key = "conn:first")
                 speakerMute = !AudioRoute.headsetConnected(app)
                 mic.gain = app.settings.micGain
                 mic.useCommunication = true
@@ -379,7 +379,7 @@ class VoiceSession(private val app: SariApp) {
                 } else if (welcomeOnConnect) {
                     welcomeOnConnect = false
                     lastReplyEnd = System.currentTimeMillis()
-                    client.send(LiveProtocol.text("[Sistem: Uygulama yeni açıldı. Tek kısa cümleyle \"ERHAN AI hazır\" de, kendini adınla tanıt ve kullanıcıyı selamla. Sonra dinlemeye geç.]"))
+                    client.send(LiveProtocol.text("[Sistem: Uygulama yeni açıldı. Tek kısa cümleyle \"EROAİ hazır\" de, kendini adınla tanıt ve kullanıcıyı selamla. Sonra dinlemeye geç.]"))
                     setState(LiveState.THINKING)
                 } else if (greetOnConnect) {
                     greetOnConnect = false
@@ -599,7 +599,7 @@ class VoiceSession(private val app: SariApp) {
         app.logger.log("canli", "Kapandı $code ${reason.take(300)}")
         if (!wanted) return
         when {
-            !wasSetup && LiveProtocol.isAuthProblem(reason) -> fail("API anahtarı geçersiz veya yetkisiz. Ayarlar > Gemini Anahtarı'ndan kontrol edin.")
+            !wasSetup && LiveProtocol.isAuthProblem(reason) -> fail("API anahtarı geçersiz veya yetkisiz. Ayarlar > Yapay Zekâ Bağlantıları'ndan kontrol edin.")
             !wasSetup && vadEnabled && code == 1007 && !LiveProtocol.isToolProblem(reason) -> {
                 app.logger.log("canli", "Hızlı konuşma algılama ayarı reddedildi, varsayılanla bağlanılıyor.")
                 vadEnabled = false

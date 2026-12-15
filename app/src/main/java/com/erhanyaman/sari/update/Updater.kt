@@ -151,7 +151,7 @@ class Updater(private val context: Context, private val http: OkHttpClient) {
         val s = try {
             val r = fetchLatest()
             if (r != null && r.versionCode > currentVersion) {
-                (context.applicationContext as SariApp).inbox.message("guncelleme", "ERHAN AI için yeni güncelleme hazır",
+                (context.applicationContext as SariApp).inbox.message("guncelleme", "EROAİ için yeni güncelleme hazır",
                     "Sürüm ${r.tag.removePrefix("v")}. Yüklemek için Güncelle'ye dokun.\n${r.notes.take(400)}", action = "update", key = "upd:${r.tag}")
                 latest = r
                 State.Available(r)
@@ -254,7 +254,7 @@ class UpdateWorker(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) 
         val s = app.updater.check()
         if (s is Updater.State.Available && app.updater.reminderDue()) {
             app.updater.snooze()
-            Notifier.show(applicationContext, 9001, "ERHAN AI güncellemesi var", "Yeni sürüm ${s.r.tag.removePrefix("v")}. Güncellemek için dokun.", Notifier.CH_UPDATE)
+            Notifier.show(applicationContext, 9001, "EROAİ güncellemesi var", "Yeni sürüm ${s.r.tag.removePrefix("v")}. Güncellemek için dokun.", Notifier.CH_UPDATE)
         }
         return Result.success()
     }

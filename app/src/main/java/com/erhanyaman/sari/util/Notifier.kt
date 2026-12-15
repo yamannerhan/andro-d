@@ -21,8 +21,8 @@ object Notifier {
     fun createChannels(ctx: Context) {
         if (Build.VERSION.SDK_INT >= 26) {
             val nm = ctx.getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(NotificationChannel(CH_GENERAL, "ERHAN AI hatırlatma ve uyarılar", NotificationManager.IMPORTANCE_HIGH))
-            nm.createNotificationChannel(NotificationChannel(CH_UPDATE, "ERHAN AI güncellemeleri", NotificationManager.IMPORTANCE_DEFAULT))
+            nm.createNotificationChannel(NotificationChannel(CH_GENERAL, "EROAİ hatırlatma ve uyarılar", NotificationManager.IMPORTANCE_HIGH))
+            nm.createNotificationChannel(NotificationChannel(CH_UPDATE, "EROAİ güncellemeleri", NotificationManager.IMPORTANCE_DEFAULT))
         }
     }
 

@@ -196,7 +196,7 @@ fun CreateChipPage(vm: MainViewModel, onDone: () -> Unit) {
     var err by remember { mutableStateOf("") }
     Panel {
         Body("Kendi asistan karakterini tasarla")
-        Hint("Bir ad ver, 30 doğal Gemini sesinden birini seç ve nasıl konuşacağını yaz. Oluşturduğun çip, çip panelinde diğerlerinin yanında görünür.")
+        Hint("Bir ad ver, 30 doğal sesten birini seç ve nasıl konuşacağını yaz. Oluşturduğun çip, çip panelinde diğerlerinin yanında görünür.")
         OutlinedTextField(name, { name = it.take(10) }, Modifier.fillMaxWidth(), label = { Text("Ad (2–10 harf)") }, singleLine = true)
         VoicePicker(voice) { voice = it }
         OutlinedTextField(persona, { persona = it }, Modifier.fillMaxWidth(), label = { Text("Karakter (ör. sakin, bilge bir dede gibi konuş)") }, minLines = 3)
@@ -215,7 +215,7 @@ fun KeyDialog(vm: MainViewModel, onDone: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDone,
         containerColor = CardFill,
-        title = { Text("Gemini anahtarı") },
+        title = { Text("Yapay zekâ anahtarı") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(key, { key = it.trim() }, label = { Text("API anahtarı") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
@@ -262,7 +262,7 @@ fun SoundPage(vm: MainViewModel) {
     SectionLabel("Dinleme")
     Panel {
         SwitchLine("Otomatik dinle (bas-konuş yok)", remember(tick) { s.autoListen }) { s.autoListen = it }
-        Hint("Açıkken uygulama açılınca ERHAN AI kendiliğinden dinlemeye başlar; konuşman yeterli.")
+        Hint("Açıkken uygulama açılınca EROAİ kendiliğinden dinlemeye başlar; konuşman yeterli.")
         Text("Mikrofon hassasiyeti", color = Color.White)
         Row(verticalAlignment = Alignment.CenterVertically) {
             val g = remember(tick) { s.micGain }
@@ -279,7 +279,7 @@ fun SoundPage(vm: MainViewModel) {
             s.instantPush = it
             if (it) com.erhanyaman.sari.data.PushService.start(vm.app) else com.erhanyaman.sari.data.PushService.stop(vm.app)
         }
-        Hint("Açıkken yöneticinin gönderdiği duyurular saniyeler içinde gelir. Bildirim çubuğunda küçük, sessiz bir \"ERHAN AI\" simgesi durur. Kapalıyken en geç 15 dakikada gelir.")
+        Hint("Açıkken yöneticinin gönderdiği duyurular saniyeler içinde gelir. Bildirim çubuğunda küçük, sessiz bir \"EROAİ\" simgesi durur. Kapalıyken en geç 15 dakikada gelir.")
     }
     SectionLabel("Mesajlar ve aramalar")
     Panel {
@@ -340,7 +340,7 @@ fun BackgroundPage(vm: MainViewModel) {
     var ignoring by remember { mutableStateOf(pm.isIgnoringBatteryOptimizations(ctx.packageName)) }
     Panel {
         Body("Pil optimizasyonu")
-        Hint(if (ignoring) "ERHAN AI pil kısıtlamasından muaf. Arka planda konuşma kesilmemeli." else "Telefon, pil tasarrufu için ERHAN AI'yi arka planda durdurabilir. Muaf tutmak için aşağıdaki düğmeye bas.")
+        Hint(if (ignoring) "EROAİ pil kısıtlamasından muaf. Arka planda konuşma kesilmemeli." else "Telefon, pil tasarrufu için EROAİ'yi arka planda durdurabilir. Muaf tutmak için aşağıdaki düğmeye bas.")
         if (!ignoring) OutlineButton("Kısıtlamayı kaldır") {
             runCatching { ctx.startActivity(Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}"))) }
             ignoring = pm.isIgnoringBatteryOptimizations(ctx.packageName)
@@ -348,7 +348,7 @@ fun BackgroundPage(vm: MainViewModel) {
     }
     Panel {
         Body("Xiaomi / HyperOS")
-        Hint("1) Otomatik başlatma: ERHAN AI için açık.\n2) Pil tasarrufu: \"Kısıtlama yok\".\n3) Son uygulamalar ekranında ERHAN AI kartını aşağı çekip kilitle.")
+        Hint("1) Otomatik başlatma: EROAİ için açık.\n2) Pil tasarrufu: \"Kısıtlama yok\".\n3) Son uygulamalar ekranında EROAİ kartını aşağı çekip kilitle.")
         OutlineButton("Otomatik başlatma") {
             val i = Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"))
             runCatching { ctx.startActivity(i) }.onFailure { vm.app.phone.openSettings("uygulama") }
@@ -357,7 +357,7 @@ fun BackgroundPage(vm: MainViewModel) {
     }
     Panel {
         Body("Samsung")
-        Hint("Ayarlar › Pil › Arka plan kullanım sınırları › Hiç uyutulmayan uygulamalar listesine ERHAN AI'yi ekle.")
+        Hint("Ayarlar › Pil › Arka plan kullanım sınırları › Hiç uyutulmayan uygulamalar listesine EROAİ'yi ekle.")
     }
 }
 
@@ -374,7 +374,7 @@ fun LanguagePage(vm: MainViewModel) {
                 Body(t)
             }
         }
-        Hint("Gemini'nin doğal sesleri konuşulan dili kendisi algılar; burada asistanın hangi dilde cevap vereceğini seçersin.")
+        Hint("Doğal sesler konuşulan dili kendisi algılar; burada asistanın hangi dilde cevap vereceğini seçersin.")
     }
 }
 
@@ -426,13 +426,13 @@ fun AboutPage() {
     val inf = androidx.compose.animation.core.rememberInfiniteTransition(label = "about")
     val glow by inf.animateFloat(0.5f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1800), androidx.compose.animation.core.RepeatMode.Reverse), label = "g")
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.erhanyaman.sari.R.drawable.erhan_logo), "ERHAN AI",
+        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.erhanyaman.sari.R.drawable.erhan_logo), "EROAİ",
             Modifier.size(190.dp).graphicsLayer { scaleX = 0.96f + 0.04f * glow; scaleY = 0.96f + 0.04f * glow; alpha = 0.85f + 0.15f * glow })
         Text("Kişisel Yapay Zekâ Asistanın", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Text("Sürüm ${BuildConfig.VERSION_NAME} · Tasarım: ERHAN YAMAN", color = Gold, fontSize = 13.sp)
     }
     Panel {
-        Text("ERHAN AI nedir?", color = Gold, fontWeight = FontWeight.Black, fontSize = 18.sp)
+        Text("EROAİ nedir?", color = Gold, fontWeight = FontWeight.Black, fontSize = 18.sp)
         Body("Telefonunda yaşayan, seni tanıyan, seninle gerçek bir insan gibi konuşan yapay zekâ ekibin. Sorarsın; anında, doğal sesiyle cevap verir. Söylersin; telefonunu senin yerine yönetir.")
     }
     listOf(
@@ -456,9 +456,9 @@ fun AboutPage() {
     }
     Panel {
         Text("Teknoloji", color = Gold, fontWeight = FontWeight.Bold)
-        Hint("Konuşma zekâsı ve doğal sesler: Google Gemini Live (native audio). İsteğe göre ChatGPT ve Claude beyin olarak seçilebilir. Arayüz: Jetpack Compose. Lisans imzası: Ed25519.")
+        Hint("Konuşma zekâsı ve doğal sesler: yeni nesil canlı ses yapay zekâsı. İsteğe göre ChatGPT ve Claude beyin olarak seçilebilir. Arayüz: Jetpack Compose. Lisans imzası: Ed25519.")
     }
-    Text("ERHAN AI · Senin asistanın, senin dilinde. 👑", color = Gold, fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
+    Text("EROAİ · Senin asistanın, senin dilinde. 👑", color = Gold, fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
 }
 
 @Composable
@@ -495,7 +495,7 @@ fun CharacterImageControls(vm: MainViewModel, chip: Chip) {
                         val (img, txt) = vm.app.gemini.generateImage(CharacterImages.prompt(chip.id, chip.name, chip.title))
                         if (img != null) { CharacterImages.save(ctx, chip.id, img); vm.app.inbox.message("dosya", "${chip.name} için yeni HD görsel oluşturuldu"); "HD görsel oluşturuldu." }
                         else "Görsel üretilmedi. ${txt.take(120)}"
-                    } catch (e: Exception) { "Üretilemedi: ${e.message} (Görsel üretimi ücretsiz Gemini katmanında kapalı olabilir.)" }
+                    } catch (e: Exception) { "Üretilemedi: ${e.message} (Görsel üretimi ücretsiz katmanında kapalı olabilir.)" }
                     busy = false
                 }
             }) { Text("Gemini ile HD üret", color = Gold) }

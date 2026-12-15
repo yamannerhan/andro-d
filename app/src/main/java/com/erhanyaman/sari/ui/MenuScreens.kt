@@ -93,7 +93,7 @@ private fun Item(icon: ImageVector, title: String, sub: String, color: Color = G
 
 @Composable
 fun SettingsMenu(vm: MainViewModel, nav: Nav) = Screen("Ayarlar", nav) {
-    Item(Icons.Outlined.Extension, "Hesap ve Bağlantılar", "ChatGPT, Gemini, Claude, Lisans") { nav.go("connections") }
+    Item(Icons.Outlined.Extension, "Hesap ve Bağlantılar", "Yapay zekâ bağlantıları, lisans") { nav.go("connections") }
     Item(Icons.Outlined.Badge, "Profilim ve Hitap", "Adın, hitap şekli, karakter bilgilerin") { nav.go("page:profile") }
     Item(Icons.AutoMirrored.Outlined.VolumeUp, "Ses ve Konuşma", "Ses, hız, ton, dil") { nav.go("page:sound") }
     Item(Icons.Outlined.Person, "Asistan ve Kişilik", "Karakter, hafıza, davranış") { nav.go("page:persona") }
@@ -144,7 +144,7 @@ fun HealthScreen(vm: MainViewModel, nav: Nav) = Screen("Sağlık & İlaç", nav)
     Item(Icons.Outlined.MonitorHeart, "Hastalık Takibi", "(Grip, Alerji, Kronik vb.)") { nav.go("page:notes:hastalik") }
     Item(Icons.Outlined.MedicalServices, "Doktor Danış", "(Sağlık sorularını sor)") { if (vm.openExpert("doktor", "Merhaba, bir sağlık sorum var.")) nav.go("chat") }
     Item(Icons.Outlined.HealthAndSafety, "İlk Yardım Bilgileri", "(Acil durum rehberi)") { nav.go("page:firstaid") }
-    Hint("ERHAN AI ve Doktor karakteri gerçek doktor değildir; teşhis ve tedavi için hekime başvurun. Acil durumda 112'yi arayın.")
+    Hint("EROAİ ve Doktor karakteri gerçek doktor değildir; teşhis ve tedavi için hekime başvurun. Acil durumda 112'yi arayın.")
 }
 
 @Composable
@@ -245,7 +245,7 @@ fun ThemeProfileScreen(vm: MainViewModel, nav: Nav) {
                     Text("VIP", color = Color(0xFF3A2400), fontWeight = FontWeight.Black, fontSize = 12.sp)
                 }
             }
-            Text("ERHAN AI", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            Text("EROAİ", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
             Text(if (vm.isPremium) "Pro Üye" else if (lic.valid) "Misafir Üye" else "Ücretsiz Üye", color = Color(0xFFCFC6CB), fontSize = 12.sp)
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -282,7 +282,7 @@ private fun Stat(v: String, l: String, m: Modifier) {
 @Composable
 fun GenericPage(id: String, vm: MainViewModel, nav: Nav, activity: MainActivity) {
     val titles = mapOf(
-        "license" to "Lisans ve Premium", "gemini" to "Gemini Anahtarı", "groups" to "WhatsApp Grupları", "memory" to "Hafıza", "auto" to "Hatırlatıcı ve Otomasyon",
+        "license" to "Lisans ve Premium", "gemini" to "Yapay Zekâ Anahtarı", "groups" to "WhatsApp Grupları", "memory" to "Hafıza", "auto" to "Hatırlatıcı ve Otomasyon",
         "perms" to "İzinler", "device" to "Cihaz Bilgisi", "update" to "Güncelleme", "logs" to "Kayıtlar", "apps" to "Uygulamalar", "sound" to "Ses ve Konuşma",
         "background" to "Arka Planda Çalışma", "lang" to "Dil", "story" to "Hikâye Modu", "history" to "Sohbet Geçmişi", "inbox" to "Bildirimler", "about" to "Hakkında",
         "create" to "Yeni Karakter", "persona" to "Asistan ve Kişilik", "phone" to "Telefon Kontrolü", "advanced" to "Gelişmiş Ayarlar", "expertsettings" to "Uzman Ayarları", "profile" to "Profilim ve Hitap", "progress" to "İlerleme Takibi", "phonelog" to "Mesajlar ve Aramalar", "wizard" to "Kurulum Sihirbazı", "promo" to "Promosyon Kodu",
@@ -325,7 +325,7 @@ fun GenericPage(id: String, vm: MainViewModel, nav: Nav, activity: MainActivity)
             }
             "advanced" -> {
                 NeonRow({ IconGlyph(Icons.Outlined.Key) }, "Lisans ve Premium", "Seri anahtar, Pro/Sınırsız") { nav.go("page:license") }
-                NeonRow({ IconGlyph(Icons.Outlined.SmartToy) }, "Gemini Anahtarı ve Canlı Model", vm.app.settings.liveModel) { nav.go("page:gemini") }
+                NeonRow({ IconGlyph(Icons.Outlined.SmartToy) }, "Yapay Zekâ Anahtarı ve Ses Modeli", vm.app.settings.liveModel) { nav.go("page:gemini") }
                 NeonRow({ IconGlyph(Icons.Outlined.Language) }, "Dil", "Asistanın konuşma dili") { nav.go("page:lang") }
                 NeonRow({ IconGlyph(Icons.Outlined.Book) }, "Hikâye Modu", "Uzun, canlı hikâyeler") { nav.go("page:story") }
                 NeonRow({ IconGlyph(Icons.Outlined.SystemUpdate) }, "Güncelleme", "Yeni sürümleri kontrol et") { nav.go("page:update") }

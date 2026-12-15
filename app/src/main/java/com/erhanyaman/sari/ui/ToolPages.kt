@@ -78,7 +78,7 @@ private fun ResultView(j: Job) {
         SelectionContainer { Text(j.result, color = Color.White, fontSize = 15.sp, lineHeight = 21.sp) }
         j.sources.forEachIndexed { i, s -> Text("${i + 1}. ${s.title}", color = Color(0xFFB9A8FF), fontSize = 12.sp, modifier = Modifier.clickable { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(s.url))) } }) }
         OutlinedButton(onClick = {
-            ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("ERHAN AI", j.result))
+            ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("EROAİ", j.result))
         }) { Text("Kopyala", color = Gold) }
     }
 }
@@ -139,7 +139,7 @@ private fun SearchTool(vm: MainViewModel, product: Boolean) {
                     val r = vm.app.gemini.generate(sys, listOf(GeminiClient.Turn("user", q)), useSearch = true, temperature = 0.3)
                     j.result = r.text + if (r.sources.isEmpty()) "\n\n⚠️ Web kaynağı döndürülmedi; bilgiler güncel olmayabilir." else "\n\nAraştırma zamanı: $date"
                     j.sources = r.sources
-                } catch (e: Exception) { j.error = (e.message ?: "Hata") + " (Araştırma için Gemini anahtarı gerekir.)" }
+                } catch (e: Exception) { j.error = (e.message ?: "Hata") + " (Araştırma için yapay zekâ anahtarı gerekir.)" }
                 j.busy = false
             }
         }) { Text(if (product) "Karşılaştır" else "Araştır") }
@@ -173,7 +173,7 @@ private fun CameraTool(vm: MainViewModel) {
         Chips(listOf("Nesne / Sahne", "Metni Oku", "QR / Barkod"), mode) { mode = it }
         Button(onClick = { cam.launch(null) }) { Text("Fotoğraf çek ve analiz et") }
         shot?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))) }
-        Hint("Fotoğraf yalnızca bu analiz için Google Gemini'ye gönderilir.")
+        Hint("Fotoğraf yalnızca bu analiz için yapay zekâya gönderilir.")
     }
     ResultView(j)
 }
@@ -193,7 +193,7 @@ private fun VoiceFxTool(vm: MainViewModel) {
             }
             vm.app.voice.refreshVoiceParams()
         }
-        Hint("Konuşma açıkken değişiklik anında duyulur. Karakterin kendi Gemini sesi korunur; yalnızca ton ve hız değişir.")
+        Hint("Konuşma açıkken değişiklik anında duyulur. Karakterin kendi sesi korunur; yalnızca ton ve hız değişir.")
     }
     VoiceTuning(vm)
     Button(onClick = { vm.app.voice.refreshVoiceParams() }) { Text("Şimdi uygula") }
@@ -215,7 +215,7 @@ private fun ImageTool(vm: MainViewModel) {
                     val (img, txt) = vm.app.gemini.generateImage(prompt)
                     bytes = img
                     if (img == null) j.error = "Görsel üretilmedi. ${txt.take(300)}"
-                } catch (e: Exception) { j.error = (e.message ?: "Hata") + " (Görsel üretimi ücretsiz Gemini katmanında kapalı olabilir.)" }
+                } catch (e: Exception) { j.error = (e.message ?: "Hata") + " (Görsel üretimi ücretsiz katmanında kapalı olabilir.)" }
                 j.busy = false
             }
         }) { Text("Oluştur") }
@@ -238,11 +238,11 @@ private fun saveToGallery(ctx: Context, b: ByteArray): String {
     val v = ContentValues().apply {
         put(MediaStore.Images.Media.DISPLAY_NAME, "ERHAN_AI_${System.currentTimeMillis()}.png")
         put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-        put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/ERHAN AI")
+        put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/EROAİ")
     }
     val uri = ctx.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v) ?: return "Kaydedilemedi."
     ctx.contentResolver.openOutputStream(uri)?.use { it.write(b) }
-    return "Galeriye kaydedildi: Resimler/ERHAN AI"
+    return "Galeriye kaydedildi: Resimler/EROAİ"
 }
 
 private fun share(ctx: Context, b: ByteArray) {
@@ -293,7 +293,7 @@ private fun FileTool(vm: MainViewModel) {
         OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), label = { Text("Dosya hakkında ne yapayım?") }, minLines = 2)
         Button(enabled = !j.busy, onClick = { pick.launch("*/*") }) { Text("Dosya seç ve analiz et") }
         if (name.isNotBlank()) Hint("Dosya: $name")
-        Hint("PDF, görsel ve metin dosyaları Gemini ile; Word (.docx), Excel (.xlsx) ve PowerPoint (.pptx) dosyalarının metni çıkarılarak bağlı yapay zekâyla incelenir. Eski .doc/.xls biçimi desteklenmez.")
+        Hint("PDF, görsel ve metin dosyaları yapay zekâ ile; Word (.docx), Excel (.xlsx) ve PowerPoint (.pptx) dosyalarının metni çıkarılarak bağlı yapay zekâyla incelenir. Eski .doc/.xls biçimi desteklenmez.")
     }
     ResultView(j)
 }

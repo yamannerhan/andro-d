@@ -129,7 +129,7 @@ private fun Route(r: String, vm: MainViewModel, nav: Nav, activity: MainActivity
         r == "edu" -> EducationScreen(vm, nav)
         r == "fun" -> FunScreen(vm, nav)
         r == "tools" -> if (com.erhanyaman.sari.util.FeatureFlags.TOOLS_MENU) ToolsScreen(vm, nav) else Screen("Araçlar", nav) { Hint("Araçlar bölümü çok yakında burada olacak.") }
-        r == "theme" -> ThemeProfileScreen(vm, nav)
+        r == "theme" -> ThemeStudio(vm, nav)
         r.startsWith("tool:") -> ToolPage(r.removePrefix("tool:"), vm, nav)
         r.startsWith("page:") -> GenericPage(r.removePrefix("page:"), vm, nav, activity)
         else -> HomeScreenV2(vm, nav, activity)
@@ -157,22 +157,22 @@ private fun Splash(vm: MainViewModel, onDone: () -> Unit) {
         androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
             val c = center; val r = size.minDimension * 0.42f
             // isik patlamasi
-            drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0xFFFF2A1A).copy(alpha = 0.55f * appear), Color(0xFFFFB000).copy(alpha = 0.18f * appear), Color.Transparent), c, r * (0.6f + 0.9f * appear)), r * 1.6f, c)
+            drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0xFF1E6BFF).copy(alpha = 0.55f * appear), Color(0xFF22D3EE).copy(alpha = 0.18f * appear), Color.Transparent), c, r * (0.6f + 0.9f * appear)), r * 1.6f, c)
             // donen enerji halkalari
             for (k in 0 until 3) {
                 val rr = r * (0.95f + 0.08f * k)
-                drawArc(listOf(Color(0xFFFF3B30), Color(0xFFFFC14D), Color(0xFFFF6A00))[k].copy(alpha = 0.8f * appear), spin * (if (k % 2 == 0) 1f else -1f) + k * 40f, 70f + 50f * appear, false,
+                drawArc(listOf(Color(0xFF38BDF8), Color(0xFFFBBF24), Color(0xFF22D3EE))[k].copy(alpha = 0.8f * appear), spin * (if (k % 2 == 0) 1f else -1f) + k * 40f, 70f + 50f * appear, false,
                     androidx.compose.ui.geometry.Offset(c.x - rr, c.y - rr), androidx.compose.ui.geometry.Size(rr * 2, rr * 2), style = androidx.compose.ui.graphics.drawscope.Stroke(6f - k))
             }
             // gozlerin parlamasi
             val f = kotlin.math.sin(flare * Math.PI.toFloat())
             if (f > 0f) for (ex in listOf(-0.19f, 0.19f)) {
                 val p = androidx.compose.ui.geometry.Offset(c.x + r * ex * 1.45f, c.y - r * 0.26f)
-                drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color.White.copy(alpha = f), Color(0xFFFF7A00).copy(alpha = 0.7f * f), Color.Transparent), p, r * 0.35f), r * 0.35f, p)
+                drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color.White.copy(alpha = f), Color(0xFF38BDF8).copy(alpha = 0.7f * f), Color.Transparent), p, r * 0.35f), r * 0.35f, p)
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.erhanyaman.sari.R.drawable.erhan_logo), "ERHAN AI",
+            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.erhanyaman.sari.R.drawable.erhan_logo), "EROAİ",
                 Modifier.fillMaxWidth(0.72f).aspectRatio(1f).graphicsLayer {
                     alpha = appear; val sc = 0.6f + 0.4f * appear; scaleX = sc; scaleY = sc; rotationZ = (1f - appear) * -12f
                 })
@@ -206,7 +206,7 @@ private fun PremiumDialog(vm: MainViewModel, nav: Nav) {
                 Text(chip.title, color = Color(chip.color), fontWeight = FontWeight.Bold)
                 Text(chip.expertise.substringBefore(". ") + ".", color = Color(0xFFDAD2D6), fontSize = 14.sp)
                 Text(if (chip.exclusive) "${chip.name} kilitli bir karakterdir; Premium üyelik açmaz. Yalnızca yöneticinin sana özel verdiği kodla açılır (Menü > Promosyon Kodu)."
-                    else "Uzman karakterler ERHAN AI Premium veya karakter kartı ile kullanılır. Ücretsiz karakterler: ERHAN, LİNA, DEDE.", color = TextDim, fontSize = 13.sp)
+                    else "Uzman karakterler EROAİ Premium veya karakter kartı ile kullanılır. Ücretsiz karakterler: ERHAN, LİNA, DEDE.", color = TextDim, fontSize = 13.sp)
             }
         },
         confirmButton = {

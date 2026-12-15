@@ -72,7 +72,7 @@ object ChipDefaults {
 
     val ERHAN = Chip(
         id = "erhan", name = "ERHAN", title = "Ana Asistan", voice = "Achird", color = 0xFFFF3B30, subtitle = "Erkek • Güçlü", general = true,
-        persona = "Genç, samimi, zeki, hazır cevap ve doğal konuşan bir erkeksin; ERHAN AI'nin kalbisin. Hızlı ve net cevap verir, gereksiz uzatmazsın. Gerektiğinde esprili, gerektiğinde ciddisin. Telefonu sen yönetirsin: uygulama açar, müzik çalar, mesajları okur, aramaları söylersin. $COUPLE Eşin LİNA dil öğretmenidir ve Fransız aksanıyla konuşur.",
+        persona = "Genç, samimi, zeki, hazır cevap ve doğal konuşan bir erkeksin; EROAİ'nin kalbisin. Hızlı ve net cevap verir, gereksiz uzatmazsın. Gerektiğinde esprili, gerektiğinde ciddisin. Telefonu sen yönetirsin: uygulama açar, müzik çalar, mesajları okur, aramaları söylersin. $COUPLE Eşin LİNA dil öğretmenidir ve Fransız aksanıyla konuşur.",
         expertise = "Genel asistan ve koordinatör: günlük yaşam, genel bilgi, araştırma, teknoloji, telefon kontrolü, mesajlar, aramalar, hatırlatıcılar, planlama. Derin uzmanlık gerektiren konularda ilgili karakteri öner.",
     )
     val LINA = Chip(

@@ -41,11 +41,25 @@ class TextAI(private val http: OkHttpClient, private val secure: SecureStore, pr
 
     fun connected(p: Provider) = key(p) != null || (p == Provider.OPENAI && chatgpt.status.value.planUsage)
 
-    /** Ayarlardaki secim; "auto" ise bagli olan ilk saglayici (ChatGPT > Gemini > Claude). */
+    /** Hata veren saglayici bir sure dinlenir (kota bitti, anahtar gecersiz, sunucu hatasi) ve otomatik yedege gecilir. */
+    private val cooldown = java.util.concurrent.ConcurrentHashMap<Provider, Long>()
+    fun healthy(p: Provider) = (cooldown[p] ?: 0L) < System.currentTimeMillis()
+    private fun rest(p: Provider, e: Throwable) {
+        val m = (e.message ?: "").lowercase()
+        val minutes = when {
+            m.contains("bakiye") || m.contains("kota") || m.contains("geçersiz") || m.contains("yetkisiz") -> 60L
+            else -> 3L
+        }
+        cooldown[p] = System.currentTimeMillis() + minutes * 60_000L
+        logger.log("sohbet", "${p.title} hata verdi (${e.message}); $minutes dk yedek kullanılacak.")
+    }
+
+    /** Ayarlardaki secim; "auto" ise bagli olan ilk saglayici. Hata veren saglayici gecici olarak atlanir. */
     fun active(): Provider? {
         val sel = settings.textProvider
-        Provider.values().firstOrNull { it.id == sel }?.let { if (connected(it)) return it }
-        return listOf(Provider.OPENAI, Provider.GEMINI, Provider.CLAUDE).firstOrNull { connected(it) }
+        Provider.values().firstOrNull { it.id == sel }?.let { if (connected(it) && healthy(it)) return it }
+        return listOf(Provider.GEMINI, Provider.OPENAI, Provider.CLAUDE).firstOrNull { connected(it) && healthy(it) }
+            ?: listOf(Provider.GEMINI, Provider.OPENAI, Provider.CLAUDE).firstOrNull { connected(it) }
     }
 
     suspend fun test(p: Provider, k: String): String = withContext(Dispatchers.IO) {
@@ -70,8 +84,9 @@ class TextAI(private val http: OkHttpClient, private val secure: SecureStore, pr
         val m = runCatching { JSONObject(body).getJSONObject("error").optString("message") }.getOrNull().orEmpty()
         return when (code) {
             401, 403 -> "API anahtarı geçersiz veya yetkisiz."
-            429 -> "Kota / hız sınırı ya da yetersiz bakiye. $m"
-            else -> "Hata $code: ${m.take(200)}"
+            429 -> if (m.contains("credit", true) || m.contains("quota", true) || m.contains("billing", true)) "Bu yapay zekâ hesabının bakiyesi/kotası bitti." else "Çok sık istek gönderildi, biraz bekleniyor."
+            in 500..599 -> "Yapay zekâ sunucusu geçici olarak yanıt vermiyor."
+            else -> "Yapay zekâ isteği başarısız oldu ($code)."
         }
     }
 
@@ -95,7 +110,23 @@ class TextAI(private val http: OkHttpClient, private val secure: SecureStore, pr
         return pick
     }
 
-    suspend fun chat(system: String, history: List<Turn>, provider: Provider? = active(), search: Boolean = false, onDelta: ((String) -> Unit)? = null): Answer = withContext(Dispatchers.IO) {
+    /** Secilen saglayici hata verirse diger bagli saglayicilarla (once hizli olan) otomatik tekrar dener; kullanici hata gormez. */
+    suspend fun chat(system: String, history: List<Turn>, provider: Provider? = active(), search: Boolean = false, onDelta: ((String) -> Unit)? = null): Answer {
+        val first = provider ?: throw Exception("Bağlı yapay zekâ yok. Menü > Yapay Zeka Bağlantıları'ndan bir anahtar ekleyin.")
+        val order = (listOf(first) + listOf(Provider.GEMINI, Provider.OPENAI, Provider.CLAUDE).filter { it != first && connected(it) && healthy(it) }).distinct()
+        var last: Throwable? = null
+        for (p in order) {
+            try {
+                return chatOnce(system, history, p, search && p == Provider.GEMINI, onDelta)
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                last = e; rest(p, e)
+            }
+        }
+        throw Exception(last?.message ?: "Yapay zekâ şu an cevap veremedi.")
+    }
+
+    private suspend fun chatOnce(system: String, history: List<Turn>, provider: Provider?, search: Boolean, onDelta: ((String) -> Unit)?): Answer = withContext(Dispatchers.IO) {
         val p = provider ?: throw Exception("Bağlı yapay zekâ yok. Ayarlar > Hesap ve Bağlantılar'dan bir API anahtarı ekleyin.")
         logger.log("sohbet", "${p.title} isteği")
         if (p == Provider.OPENAI && chatgpt.status.value.planUsage) {

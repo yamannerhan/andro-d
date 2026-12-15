@@ -127,7 +127,7 @@ fun OnboardingScreen(vm: MainViewModel, onDone: () -> Unit) {
             Text(when (step) { 0 -> "Hoş geldin! Seni tanıyalım."; 1 -> "Biraz daha…"; else -> "Son adım" }, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text("Bilgilerin yalnızca bu cihazda şifreli saklanır. İstediğin zaman Ayarlar > Profilim'den değiştirip silebilirsin.", color = TextDim, fontSize = 14.sp, textAlign = TextAlign.Center)
             Text("Adım ${step + 1} / ${pages.size}", color = Gold, fontSize = 13.sp)
-            if (step == pages.lastIndex) Text("\"Başla\"ya basınca ERHAN AI'nin arka planda çalışabilmesi için gereken izinler istenecek; ardından erişilebilirlik ve pil ayarları ekranı açılır.", color = TextDim, fontSize = 13.sp, textAlign = TextAlign.Center)
+            if (step == pages.lastIndex) Text("\"Başla\"ya basınca EROAİ'nin arka planda çalışabilmesi için gereken izinler istenecek; ardından erişilebilirlik ve pil ayarları ekranı açılır.", color = TextDim, fontSize = 13.sp, textAlign = TextAlign.Center)
             Panel { PersonalFields(pages[step], values) }
             if (err.isNotBlank()) Text(err, color = Color(0xFFFF6B6B))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -363,7 +363,7 @@ fun PromoPage(vm: MainViewModel) {
     }
 }
 
-/** Telefona gelen mesajlar ve arama kaydi: ERHAN AI icinde rahatca okunur. */
+/** Telefona gelen mesajlar ve arama kaydi: EROAİ icinde rahatca okunur. */
 @Composable
 fun PhoneLogPage(vm: MainViewModel) {
     val app = vm.app

@@ -101,7 +101,7 @@ class ToolBox(private val app: SariApp) {
                 mapOf("karakter" to ("STRING" to "Karakter kimliği: erhan, lina, dede, doktor, diyetisyen, sporcu, ogretmen, avukat, falci, cocuk, teknoloji, uzman")), listOf("karakter")))
             .put(fn("fotograf_iste", "Kahve falı, el falı veya görsel isteyen her yorum için kullanıcıdan fotoğraf ister; ekranda kamera ve galeri seçenekleri açılır. Fotoğraf gelene kadar yorum YAPMA.",
                 mapOf("tur" to ("STRING" to "Fotoğraf türü")), listOf("tur"), mapOf("tur" to listOf("kahve", "el", "diger"))))
-            .put(fn("guncelleme_kontrol", "ERHAN AI için yeni sürüm olup olmadığını GitHub'dan kontrol eder."))
+            .put(fn("guncelleme_kontrol", "EROAİ için yeni sürüm olup olmadığını GitHub'dan kontrol eder."))
     }
 
     private fun ok(text: String) = JSONObject().put("sonuc", text)
@@ -153,7 +153,7 @@ class ToolBox(private val app: SariApp) {
             "guncelleme_kontrol" -> ok(when (val s = app.updater.check()) {
                 is com.erhanyaman.sari.update.Updater.State.Available -> "Yeni sürüm var: ${s.r.tag}. Kullanıcı mektup simgesinden veya Ayarlar > Güncelleme'den yükleyebilir."
                 is com.erhanyaman.sari.update.Updater.State.Error -> s.msg
-                else -> "ERHAN AI güncel."
+                else -> "EROAİ güncel."
             })
             "ilerleme_kaydet" -> {
                 val chip = app.chips.active.value.id
@@ -288,7 +288,7 @@ class ToolBox(private val app: SariApp) {
         "eposta" -> if (a.optString("islem") == "taslak") {
             app.email.compose(a.optString("alici"), a.optString("konu"), a.optString("metin")); ok("Taslak mail uygulamasında açıldı; gönder'e kullanıcı basmalı.")
         } else {
-            ok(if (app.email.openInbox()) "Gelen kutusu açıldı. ERHAN AI maillerin içeriğini okuyamaz (Gmail API bağlı değil)." else "Mail uygulaması yok.")
+            ok(if (app.email.openInbox()) "Gelen kutusu açıldı. EROAİ maillerin içeriğini okuyamaz (Gmail API bağlı değil)." else "Mail uygulaması yok.")
         }
         else -> ok("Bilinmeyen araç.")
     }
@@ -311,7 +311,7 @@ class ToolBox(private val app: SariApp) {
             is com.erhanyaman.sari.command.Command.Research -> return try {
                 app.gemini.generate("Güncel bilgiyi Google aramasıyla bul ve 2-4 cümlelik, sesli okunacak düz bir Türkçe özet yaz. Bulamazsan uydurma.",
                     listOf(com.erhanyaman.sari.ai.GeminiClient.Turn("user", c.query)), useSearch = true).text.replace(Regex("[*#`_>|]"), "")
-            } catch (e: Exception) { "Araştırma için Gemini anahtarı gerekiyor." }
+            } catch (e: Exception) { "Araştırma için yapay zekâ anahtarı gerekiyor." }
             else -> return "Bunu şu an yapamıyorum."
         }
         val r = execute(name, args)

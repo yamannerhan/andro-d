@@ -197,7 +197,7 @@ fun ConnectionsScreen(vm: MainViewModel, nav: Nav) {
                 }
             }
         }
-        if (gptBusy) Hint("Tarayıcıda OpenAI girişi açıldı. Girişi ve izni tamamladıktan sonra ERHAN AI'ye geri dön.")
+        if (gptBusy) Hint("Tarayıcıda OpenAI girişi açıldı. Girişi ve izni tamamladıktan sonra EROAİ'ye geri dön.")
         if (gpt.message.isNotBlank()) Hint(gpt.message)
         ProviderCard("ChatGPT (API anahtarı)", "OpenAI API anahtarınla bağla (platform.openai.com). Kullanım OpenAI tarafından ücretlendirilir.", "🔑", Color(0xFFFF2D55), remember(tick, dialog) { ai.key(TextAI.Provider.OPENAI) != null }) { dialog = TextAI.Provider.OPENAI }
         ProviderCard("Google Gemini (API)", "Kendi API anahtarınla bağla. Doğal sesli canlı konuşma için gerekli.", "✦", Color(0xFF7C5CFF), remember(tick, dialog) { ai.connected(TextAI.Provider.GEMINI) }) { nav.go("page:gemini") }
@@ -214,7 +214,7 @@ fun ConnectionsScreen(vm: MainViewModel, nav: Nav) {
             }
         }
         Hint("SES MOTORU her zaman Gemini'dir: konuşmanı duyar ve cevabı karakterin kendi sesiyle (ERHAN, LİNA, DEDE…) okur. ZEKA MOTORU değişebilir: ChatGPT veya Claude seçersen sözün Gemini ile metne çevrilir, cevabı seçtiğin motor üretir, yine Gemini karakterin sesiyle okur. Gemini seçiliyse en hızlı yanıtı Gemini Live doğrudan verir. Sesli konuşma için Gemini anahtarı her durumda gereklidir.")
-        Hint("Google ile ERHAN AI'ye giriş, Gemini API bağlantısından ayrıdır ve otomatik olarak ChatGPT hesabına erişim sağlamaz. ChatGPT hesabı yalnızca OpenAI'nin resmî giriş ekranıyla bağlanır; şifren veya çerezlerin uygulamaya hiç gelmez.")
+        Hint("Google ile EROAİ'ye giriş, Gemini API bağlantısından ayrıdır ve otomatik olarak ChatGPT hesabına erişim sağlamaz. ChatGPT hesabı yalnızca OpenAI'nin resmî giriş ekranıyla bağlanır; şifren veya çerezlerin uygulamaya hiç gelmez.")
     }
     dialog?.let { p -> ProviderKeyDialog(vm, p) { dialog = null } }
 }

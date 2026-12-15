@@ -60,7 +60,7 @@ class AutomationWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker
         val nid = (2000 + id).toInt()
         when (a.type) {
             "reminder" -> {
-                Notifier.show(applicationContext, nid, "ERHAN AI hatırlatma", a.label)
+                Notifier.show(applicationContext, nid, "EROAİ hatırlatma", a.label)
                 app.db.dao().updateAutomation(a.copy(enabled = false))
             }
             "battery" -> {
@@ -89,9 +89,9 @@ class AutomationWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker
             }
             "open_app_daily" -> {
                 val launch = applicationContext.packageManager.getLaunchIntentForPackage(a.param)
-                Notifier.show(applicationContext, nid, "ERHAN AI", "${a.label}: açmak için dokunun.", launchIntent = launch)
+                Notifier.show(applicationContext, nid, "EROAİ", "${a.label}: açmak için dokunun.", launchIntent = launch)
             }
-            "daily_reminder" -> Notifier.show(applicationContext, nid, "ERHAN AI hatırlatma", a.label)
+            "daily_reminder" -> Notifier.show(applicationContext, nid, "EROAİ hatırlatma", a.label)
         }
         return Result.success()
     }

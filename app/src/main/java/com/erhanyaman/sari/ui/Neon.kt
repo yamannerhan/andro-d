@@ -107,7 +107,7 @@ fun Crown(color: Color, modifier: Modifier = Modifier) {
 @Composable
 fun Logo(size: TextUnit = 34.sp) {
     Text(
-        "ERHAN AI", fontSize = size, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic,
+        "EROAİ", fontSize = size, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic,
         style = TextStyle(
             brush = Brush.verticalGradient(listOf(Color.White, Color(0xFFFFD6DE), Gold)),
             shadow = Shadow(Gold, Offset.Zero, 24f),

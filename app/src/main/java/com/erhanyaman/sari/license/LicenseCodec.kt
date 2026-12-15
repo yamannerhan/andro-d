@@ -12,7 +12,7 @@ import org.bouncycastle.crypto.signers.Ed25519Signer
 object LicenseCodec {
     /** license_tools.py PUBLIC_KEY ile ayni. DEGISTIRME. */
     const val PUBLIC_KEY_HEX = "c099eedace20dbbec201cce9b388b90fdc764f9c2719f920fb3de0a91a8fe4cb"
-    /** ERHAN AI Yonetici (telefon) imza anahtari. Masaustu anahtari yanina eklenir, onu degistirmez. */
+    /** EROAİ Yonetici (telefon) imza anahtari. Masaustu anahtari yanina eklenir, onu degistirmez. */
     const val MOBILE_PUBLIC_KEY_HEX = "ffd06f1673ddacf3d4e3df89ef2d479d5cc7d3cecac359b40de3567de271bb88"
     val TRUSTED = listOf(PUBLIC_KEY_HEX, MOBILE_PUBLIC_KEY_HEX)
     private const val PREFIX = "SARI"

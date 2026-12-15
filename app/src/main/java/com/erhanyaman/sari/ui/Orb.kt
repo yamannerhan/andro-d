@@ -22,7 +22,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** ERHAN AI halkasi: dalgalanan altin halkalar, olcek cizgileri, donen vurgu yaylari ve parlayan cekirdek. */
+/** EROAİ halkasi: dalgalanan altin halkalar, olcek cizgileri, donen vurgu yaylari ve parlayan cekirdek. */
 @Composable
 fun Orb(state: LiveState, level: Float, accent: Color, highQuality: Boolean, modifier: Modifier = Modifier) {
     var t by remember { mutableFloatStateOf(0f) }

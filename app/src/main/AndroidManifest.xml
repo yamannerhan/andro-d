@@ -104,7 +104,7 @@
         <service android:name=".data.PushService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Yonetici duyurularini aninda almak icin hafif baglanti" />
         </service>
-        <service android:name=".phone.MessageListener" android:exported="false" android:label="ERHAN AI mesaj okuma"
+        <service android:name=".phone.MessageListener" android:exported="false" android:label="EROAİ mesaj okuma"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
         </service>

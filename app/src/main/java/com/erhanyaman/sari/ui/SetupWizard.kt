@@ -69,9 +69,9 @@ fun SetupWizard(vm: MainViewModel, activity: MainActivity, onDone: () -> Unit) {
     val steps = listOf(
         Step("Temel izinler", "Kuruluma başlıyoruz. Şimdi ekrana gelen her izin sorusunda İzin ver ya da Uygulamayı kullanırken seçeneğine dokun: mikrofon, rehber, arama, arama kaydı ve bildirimler.",
             { c -> runtime.all { granted(c, it) } }) { launcher.launch(runtime.toTypedArray()) },
-        Step("Bildirim erişimi (mesajları okuma)", "Şimdi açılan listede ERHAN AI'yi bul, anahtarı aç ve İzin ver'e dokun. Sonra geri tuşuna bas.",
+        Step("Bildirim erişimi (mesajları okuma)", "Şimdi açılan listede EROAİ'yi bul, anahtarı aç ve İzin ver'e dokun. Sonra geri tuşuna bas.",
             { c -> Incoming.hasListenerAccess(c) }) { open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
-        Step("Erişilebilirlik (ekrana dokunma)", "Şimdi açılan ekranda Yüklü uygulamalar ya da İndirilen uygulamalar bölümünde ERHAN AI Ekran Asistanı'nı bul ve aç. Gri görünüyorsa önce uygulama bilgisinden kısıtlanmış ayarlara izin ver. Sonra geri dön.",
+        Step("Erişilebilirlik (ekrana dokunma)", "Şimdi açılan ekranda Yüklü uygulamalar ya da İndirilen uygulamalar bölümünde EROAİ Ekran Asistanı'nı bul ve aç. Gri görünüyorsa önce uygulama bilgisinden kısıtlanmış ayarlara izin ver. Sonra geri dön.",
             { c -> SariAccessibilityService.isEnabled(c) }) { open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
         Step("Arka planda çalışma (pil)", "Şimdi çıkan soruda İzin ver'e dokun. Böylece arka planda kesintisiz çalışırım.",
             { c -> (c.getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(c.packageName) }) {
@@ -79,7 +79,7 @@ fun SetupWizard(vm: MainViewModel, activity: MainActivity, onDone: () -> Unit) {
         },
         Step("Güncellemeleri kurma", "Şimdi açılan ekranda Bu kaynaktan izin ver anahtarını aç ve geri dön. Böylece güncellemeleri kendim kurabilirim.",
             { c -> c.packageManager.canRequestPackageInstalls() }) { app.updater.openInstallPermission() },
-        Step("Kullanım erişimi", "Son adım. Açılan listede ERHAN AI'yi bul, kullanım erişimine izin ver ve geri dön.",
+        Step("Kullanım erişimi", "Son adım. Açılan listede EROAİ'yi bul, kullanım erişimine izin ver ve geri dön.",
             { _ -> app.phone.hasUsageAccess() }) { app.phone.openSettings("kullanim") },
     )
     val status = remember(tick) { steps.map { it.done(ctx) } }

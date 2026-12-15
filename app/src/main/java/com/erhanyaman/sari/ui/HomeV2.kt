@@ -1,5 +1,16 @@
 package com.erhanyaman.sari.ui
 
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.CardGiftcard
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SportsEsports
+import androidx.compose.material.icons.outlined.MonitorHeart
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.ContentCopy
 import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -226,72 +237,62 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
 
     ModalNavigationDrawer(drawerState = drawer, drawerContent = { AppDrawer(vm, nav) { scope.launch { drawer.close() } } }) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
-            val heroH = maxHeight * 0.64f
             val screenW = maxWidth
-            // --- HD karakter + canli hareket ---
-            val hero = heroImage(chip.id)
+            val neon = Color(Themes.byId(app.settings.themeId).accent)
             val t = rememberInfiniteTransition(label = "alive")
             val ph by t.animateFloat(0f, 6.2832f, infiniteRepeatable(tween(4200, easing = LinearEasing)), label = "ph")
-            val fast by t.animateFloat(0f, 6.2832f, infiniteRepeatable(tween(700, easing = LinearEasing)), label = "fast")
+            val spin by t.animateFloat(0f, 360f, infiniteRepeatable(tween(26000, easing = LinearEasing)), label = "spin")
             val speaking = state == LiveState.SPEAKING
-            val userTalking = state == LiveState.LISTENING && level > 0.12f
-            val anim = Modifier.graphicsLayer {
-                val breathe = 1f + 0.012f * (0.5f + 0.5f * sin(ph))
-                val talk = if (speaking) level * 0.018f else 0f
-                scaleX = breathe + talk; scaleY = breathe + talk
-                rotationZ = 0.35f * sin(ph * 0.5f)
-                translationY = (if (speaking) sin(fast) * level * 5f else 0f) + (if (userTalking) sin(ph * 3f) * 3f else 0f)
-                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.35f)
-            }
-            if (hero != null && hero.width >= 600) {
-                Image(hero, chip.name, Modifier.fillMaxWidth().height(heroH).then(anim), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
-            } else {
-                Box(Modifier.fillMaxWidth().height(heroH), contentAlignment = Alignment.Center) {
-                    Backdrop()
-                    Orb(state, level, ring, app.settings.highQuality, Modifier.size(screenW * 0.92f))
-                    Portrait(chip, Modifier.size(screenW * 0.62f).then(anim).border(3.dp, ring, CircleShape))
-                }
-            }
-            // Isik ve karartma
-            Box(Modifier.fillMaxWidth().height(heroH).background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.55f), 0.16f to Color.Transparent, 0.6f to Color.Transparent, 1f to Color.Black)))
-            if (speaking) Box(Modifier.fillMaxWidth().height(heroH).background(Brush.radialGradient(listOf(GoldWarm.copy(alpha = 0.10f + level * 0.15f), Color.Transparent))))
-            if (app.settings.ambienceOn || chip.id == "falci") AmbientFx(chip.id, ring, Modifier.fillMaxWidth().height(heroH))
+            val clip = androidx.compose.ui.platform.LocalClipboardManager.current
+            // Tema arka plani (hareketli)
+            HomeBackground(vm, Modifier.fillMaxSize())
+            if (app.settings.ambienceOn || chip.id == "falci") AmbientFx(chip.id, ring, Modifier.fillMaxSize())
 
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
-                // --- Ust cubuk ---
-                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    SmallTopIcon(Icons.Filled.Menu, "Menü", 0) { scope.launch { drawer.open() } }
+            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+                // --- Ust cubuk: menu | taç + EROAİ | bildirim, mesaj ---
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    GlassCircle(Icons.Filled.Menu, "Menü", 0, neon) { scope.launch { drawer.open() } }
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Crown(GoldWarm, Modifier.size(44.dp, 26.dp))
+                        Crown(Color(0xFFFBBF24), Modifier.size(40.dp, 24.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Waveform(0.6f, Color(0xFFFF2D55), Modifier.size(34.dp, 22.dp), bars = 9)
-                            Text("ERHAN AI", fontSize = 30.sp, fontWeight = FontWeight.Black, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
-                                style = TextStyle(brush = Brush.verticalGradient(listOf(Color.White, Color(0xFFFFE3B0), GoldWarm))), modifier = Modifier.padding(horizontal = 6.dp))
-                            Waveform(0.6f, Color(0xFFFF2D55), Modifier.size(34.dp, 22.dp), bars = 9)
+                            Waveform(0.55f, neon, Modifier.size(30.dp, 22.dp), bars = 7)
+                            BrandTitle(30.sp, neon, Modifier.padding(horizontal = 6.dp))
+                            Waveform(0.55f, neon, Modifier.size(30.dp, 22.dp), bars = 7)
                         }
                         Text("Kişisel Yapay Zeka Asistanın", color = Color.White, fontSize = 13.sp)
                     }
-                    SmallTopIcon(Icons.Outlined.NotificationsNone, "Bildirimler", inbox.count { it.box == "bildirim" && !it.read }) { panel = "bildirim"; app.inbox.markRead("bildirim") }
+                    GlassCircle(Icons.Outlined.NotificationsNone, "Bildirimler", inbox.count { it.box == "bildirim" && !it.read }, neon) { panel = "bildirim"; app.inbox.markRead("bildirim") }
                     Spacer(Modifier.width(6.dp))
-                    SmallTopIcon(Icons.Outlined.MailOutline, "Mesajlar", inbox.count { it.box == "mesaj" && !it.read }) { panel = "mesaj"; app.inbox.markRead("mesaj") }
+                    GlassCircle(Icons.Outlined.MailOutline, "Mesajlar", inbox.count { it.box == "mesaj" && !it.read }, neon) { panel = "mesaj"; app.inbox.markRead("mesaj") }
                 }
-                Spacer(Modifier.weight(1f))
-                // --- Isim plakasi + uzmanlik ---
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Row(Modifier.shadow(16.dp, RoundedCornerShape(40.dp), spotColor = GoldWarm, ambientColor = GoldWarm)
-                        .background(Brush.verticalGradient(listOf(Color(0xFF3A2410), Color(0xFF120A04))), RoundedCornerShape(40.dp))
-                        .border(1.8.dp, GoldWarm, RoundedCornerShape(40.dp)).clip(RoundedCornerShape(40.dp))
-                        .clickable { nav.go("profiles") }.padding(horizontal = 26.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("❧", color = GoldWarm, fontSize = 22.sp)
-                        Text(chip.name, fontSize = 34.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp),
-                            style = TextStyle(brush = Brush.verticalGradient(listOf(Color(0xFFFFF1C8), GoldWarm, Color(0xFFB8741A)))))
-                        Text("☙", color = GoldWarm, fontSize = 22.sp)
+                // --- Karakter + HUD halkasi ---
+                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                    val d = minOf(screenW * 0.95f, 420.dp)
+                    if (app.settings.hudRing) HudRing(spin, neon, if (speaking) level else 0f, Modifier.size(d))
+                    val anim = Modifier.graphicsLayer {
+                        val br = if (app.settings.breathe) 1f + 0.015f * (0.5f + 0.5f * sin(ph)) else 1f
+                        val talk = if (speaking) level * 0.03f else 0f
+                        scaleX = br + talk; scaleY = br + talk
                     }
-                    Box(Modifier.padding(top = 6.dp).background(Color(0xCC120A04), RoundedCornerShape(20.dp)).border(1.4.dp, GoldWarm, RoundedCornerShape(20.dp))
-                        .padding(horizontal = 16.dp, vertical = 6.dp)) {
-                        Text(chipTags(chip), color = Color.White, fontSize = 14.sp)
+                    Box(Modifier.size(d * 0.62f).then(anim).shadow(30.dp, CircleShape, spotColor = ring, ambientColor = ring), contentAlignment = Alignment.Center) {
+                        Portrait(chip, Modifier.fillMaxSize().clip(CircleShape).clickable { nav.go("profiles") })
                     }
                 }
+                // --- Isim plakasi ---
+                Row(Modifier.padding(top = 2.dp).shadow(14.dp, RoundedCornerShape(40.dp), spotColor = neon, ambientColor = neon)
+                    .background(Color(0xE6040A14), RoundedCornerShape(40.dp)).border(2.dp, neon, RoundedCornerShape(40.dp)).clip(RoundedCornerShape(40.dp))
+                    .clickable { nav.go("profiles") }.padding(horizontal = 30.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.AutoMirrored.Outlined.MenuBook, null, tint = neon, modifier = Modifier.size(28.dp))
+                    Text(chip.name, fontSize = 34.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(horizontal = 22.dp),
+                        style = TextStyle(brush = Brush.verticalGradient(listOf(Color.White, Color(0xFFCBD5E1), Color(0xFF94A3B8)))))
+                    Icon(Icons.AutoMirrored.Outlined.MenuBook, null, tint = neon, modifier = Modifier.size(28.dp))
+                }
+                Box(Modifier.padding(top = 8.dp).background(Color(0xCC040A14), RoundedCornerShape(24.dp)).border(1.6.dp, neon, RoundedCornerShape(24.dp))
+                    .padding(horizontal = 18.dp, vertical = 7.dp)) {
+                    Text(chipTags(chip).replace("•", "·"), color = Color.White, fontSize = 15.sp)
+                }
+                // --- Buyuk dalga ---
+                Waveform(if (active) level.coerceAtLeast(0.2f) else 0.35f, neon, Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 40.dp, vertical = 4.dp), bars = 31)
                 // --- Cam sohbet karti ---
                 val last = msgs.lastOrNull()
                 val cardText = when {
@@ -301,34 +302,33 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
                     last != null && last.role == "sari" && vm.lastTypedAt > 0 && last.time >= vm.lastTypedAt && System.currentTimeMillis() - last.time < 180_000 -> last.text
                     active && lines.isNotEmpty() -> lines.last().let { (if (it.user) "Sen: " else "") + it.text }
                     last != null && last.role == "sari" && System.currentTimeMillis() - last.time < 20 * 60_000 -> last.text
-                    else -> chipGreeting(chip, app.settings.userName)
+                    else -> "Merhaba ${com.erhanyaman.sari.data.Personal.address(app, chip.id)},\nsenin için ne yapabilirim?"
                 }
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
-                    .shadow(14.dp, RoundedCornerShape(26.dp), spotColor = GoldWarm, ambientColor = GoldWarm)
-                    .background(Brush.verticalGradient(listOf(Color(0xCC2A1A0C), Color(0xE60E0804))), RoundedCornerShape(26.dp))
-                    .border(1.6.dp, Brush.horizontalGradient(listOf(GoldWarm, Color(0xFFFFE3B0), GoldWarm)), RoundedCornerShape(26.dp))
-                    .clip(RoundedCornerShape(26.dp)).clickable { nav.go("chat") }.padding(horizontal = 14.dp, vertical = 14.dp),
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+                    .shadow(16.dp, RoundedCornerShape(28.dp), spotColor = neon, ambientColor = neon)
+                    .background(Brush.verticalGradient(listOf(Color(0xE60A1628), Color(0xF0040A14))), RoundedCornerShape(28.dp))
+                    .border(2.dp, Brush.horizontalGradient(listOf(neon.copy(alpha = 0.7f), neon, neon.copy(alpha = 0.7f))), RoundedCornerShape(28.dp))
+                    .clip(RoundedCornerShape(28.dp)).clickable { nav.go("chat") }.padding(horizontal = 14.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Waveform(if (speaking) level.coerceAtLeast(0.3f) else 0.35f, GoldWarm, Modifier.size(44.dp, 40.dp), bars = 9)
-                    Spacer(Modifier.width(10.dp))
-                    Text(cardText, color = if (err.isNotBlank() && !active) Color(0xFFFF9A8A) else Color.White, fontSize = 16.5.sp, lineHeight = 22.sp,
-                        modifier = Modifier.weight(1f).heightIn(max = 130.dp).verticalScroll(rememberScrollState()))
+                    Waveform(if (speaking) level.coerceAtLeast(0.3f) else 0.4f, neon, Modifier.size(44.dp, 34.dp), bars = 7)
+                    Box(Modifier.padding(horizontal = 10.dp).width(1.dp).height(46.dp).background(Color(0x55FFFFFF)))
+                    Text(cardText, color = if (err.isNotBlank() && !active) Color(0xFFFF9A8A) else Color.White, fontSize = 18.sp, lineHeight = 24.sp,
+                        modifier = Modifier.weight(1f).heightIn(max = 120.dp).verticalScroll(rememberScrollState()))
+                    Box(Modifier.size(42.dp).border(1.2.dp, neon.copy(alpha = 0.6f), CircleShape).clip(CircleShape)
+                        .clickable { clip.setText(androidx.compose.ui.text.AnnotatedString(cardText)) }, contentAlignment = Alignment.Center) {
+                        Icon(Icons.Outlined.ContentCopy, "Kopyala", tint = Color.White, modifier = Modifier.size(20.dp))
+                    }
                 }
-                // --- Dalga cizgisi ---
-                Waveform(if (active) level.coerceAtLeast(0.15f) else 0.12f, GoldWarm, Modifier.fillMaxWidth().height(34.dp).padding(horizontal = 40.dp), bars = 61)
                 // --- Hizli karakter seridi ---
                 androidx.compose.animation.AnimatedVisibility(quickSwitch) {
                     val all by app.chips.chips.collectAsState()
-                    androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp).background(Color(0xE6120B08), RoundedCornerShape(24.dp))
-                        .border(1.dp, GoldWarm.copy(alpha = 0.6f), RoundedCornerShape(24.dp)).padding(vertical = 6.dp),
+                    androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp).background(Color(0xE6040A14), RoundedCornerShape(24.dp))
+                        .border(1.dp, neon.copy(alpha = 0.6f), RoundedCornerShape(24.dp)).padding(vertical = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
                         items(all.size) { i ->
                             val c = all[i]
                             val sel = c.id == chip.id
-                            Column(Modifier.width(56.dp).clip(RoundedCornerShape(12.dp)).clickable {
-                                quickSwitch = false
-                                vm.selectCharacter(c)
-                            }, horizontalAlignment = Alignment.CenterHorizontally) {
+                            Column(Modifier.width(56.dp).clip(RoundedCornerShape(12.dp)).clickable { quickSwitch = false; vm.selectCharacter(c) }, horizontalAlignment = Alignment.CenterHorizontally) {
                                 Box {
                                     Portrait(c, Modifier.size(46.dp).border(if (sel) 2.dp else 0.8.dp, if (sel) Color(c.color) else Color(0x66FFFFFF), CircleShape))
                                     if (c.premium && !vm.canUse(c)) Text("👑", fontSize = 11.sp, modifier = Modifier.align(Alignment.TopEnd))
@@ -339,39 +339,38 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
                     }
                 }
                 // --- Mesaj kutusu ---
-                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp).height(58.dp)
-                    .background(Color(0xE6120B08), RoundedCornerShape(30.dp)).border(1.5.dp, Brush.horizontalGradient(listOf(GoldWarm.copy(alpha = 0.6f), GoldWarm, GoldWarm.copy(alpha = 0.6f))), RoundedCornerShape(30.dp))
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).height(64.dp)
+                    .background(Color(0xE6040A14), RoundedCornerShape(32.dp)).border(1.6.dp, Brush.horizontalGradient(listOf(neon.copy(alpha = 0.5f), neon, neon.copy(alpha = 0.5f))), RoundedCornerShape(32.dp))
                     .padding(start = 8.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    // Hizli karakter/ses degistirme: kucuk amblem, dokununca karakter seridi acilir
-                    Box(Modifier.size(42.dp).border(1.6.dp, ring, CircleShape).clip(CircleShape).clickable { quickSwitch = !quickSwitch }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(46.dp).border(1.6.dp, ring, CircleShape).clip(CircleShape).clickable { quickSwitch = !quickSwitch }, contentAlignment = Alignment.Center) {
                         Portrait(chip, Modifier.fillMaxSize())
                     }
-                    Box(Modifier.padding(horizontal = 8.dp).width(1.dp).fillMaxHeight(0.6f).background(Color(0x55FFFFFF)))
+                    Box(Modifier.padding(horizontal = 10.dp).width(1.dp).fillMaxHeight(0.55f).background(Color(0x55FFFFFF)))
                     Box(Modifier.weight(1f)) {
-                        if (input.isEmpty()) Text("Mesajını yaz...", color = Color(0xFF9C9690), fontSize = 16.sp)
-                        BasicTextField(input, { input = it }, singleLine = true, textStyle = TextStyle(color = Color.White, fontSize = 16.sp), cursorBrush = SolidColor(GoldWarm),
+                        if (input.isEmpty()) Text("Mesajını yaz...", color = Color(0xFF94A3B8), fontSize = 17.sp)
+                        BasicTextField(input, { input = it }, singleLine = true, textStyle = TextStyle(color = Color.White, fontSize = 17.sp), cursorBrush = SolidColor(neon),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { send() }), modifier = Modifier.fillMaxWidth())
                     }
                     SmallIcon(Icons.Outlined.Image, "Fotoğraf") { gallery.launch("image/*") }
                     SmallIcon(Icons.Outlined.PhotoCamera, "Kamera") { camera.launch(photoUri) }
                     if (com.erhanyaman.sari.util.FeatureFlags.FILE_TOOLS) SmallIcon(Icons.Outlined.Description, "Dosya") { filePick.launch("*/*") }
-                    Box(Modifier.size(42.dp).border(1.6.dp, GoldWarm, CircleShape).clip(CircleShape).clickable { send() }, contentAlignment = Alignment.Center) {
-                        Icon(Icons.AutoMirrored.Filled.Send, "Gönder", tint = GoldWarm, modifier = Modifier.size(20.dp))
+                    Box(Modifier.size(50.dp).background(Color(0xFF0B1A2E), CircleShape).border(1.dp, neon.copy(alpha = 0.5f), CircleShape).clip(CircleShape).clickable { send() }, contentAlignment = Alignment.Center) {
+                        Icon(Icons.AutoMirrored.Filled.Send, "Gönder", tint = neon, modifier = Modifier.size(26.dp))
                     }
-                    Spacer(Modifier.width(4.dp))
-                    Icon(Icons.Outlined.Settings, "Ayarlar", tint = Color(0xFFDCD3C8), modifier = Modifier.size(38.dp).clip(CircleShape).clickable { nav.go("settings") }.padding(8.dp))
                 }
-                // --- Kontrol cubugu: Mikrofon / Konusma / Ses (bagimsiz) ---
-                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).height(100.dp)
-                    .shadow(16.dp, RoundedCornerShape(50.dp), spotColor = GoldWarm, ambientColor = GoldWarm)
-                    .background(Brush.verticalGradient(listOf(Color(0xE61C120A), Color(0xF00A0604))), RoundedCornerShape(50.dp))
-                    .border(1.5.dp, GoldWarm.copy(alpha = 0.8f), RoundedCornerShape(50.dp)).padding(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    ToggleControl(if (micOn) Icons.Filled.Mic else Icons.Filled.MicOff, "Mikrofon", micOn) { app.voice.setMic(!micOn) }
-                    Waveform(if (active && micOn) level else 0.08f, GoldWarm, Modifier.weight(1f).height(40.dp), bars = 15)
-                    Box(Modifier.size(84.dp).shadow(20.dp, CircleShape, spotColor = GoldWarm, ambientColor = GoldWarm)
-                        .background(Brush.radialGradient(listOf(Color(0xFF3A2410), Color(0xFF0C0703))), CircleShape)
-                        .border(2.5.dp, GoldWarm, CircleShape).padding(6.dp).border(1.dp, GoldWarm.copy(alpha = 0.6f), CircleShape).clip(CircleShape)
+                // --- Kontrol cubugu: Mikrofon | dinleme halkasi | Ses ---
+                Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).height(112.dp), contentAlignment = Alignment.Center) {
+                    Row(Modifier.fillMaxWidth().height(96.dp).align(Alignment.BottomCenter)
+                        .background(Brush.verticalGradient(listOf(Color(0xE60A1628), Color(0xF0040A14))), RoundedCornerShape(44.dp))
+                        .border(1.6.dp, neon.copy(alpha = 0.7f), RoundedCornerShape(44.dp)).padding(horizontal = 22.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        ToggleControl(if (micOn) Icons.Filled.Mic else Icons.Filled.MicOff, "Mikrofon", micOn) { app.voice.setMic(!micOn) }
+                        Spacer(Modifier.weight(1f))
+                        ToggleControl(if (soundOn) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff, "Ses", soundOn) { app.voice.setSound(!soundOn) }
+                    }
+                    Box(Modifier.size(108.dp).align(Alignment.TopCenter).shadow(26.dp, CircleShape, spotColor = neon, ambientColor = neon)
+                        .background(Brush.radialGradient(listOf(Color(0xFF0B1A2E), Color(0xFF02060C))), CircleShape)
+                        .border(3.dp, neon, CircleShape).padding(7.dp).border(1.dp, neon.copy(alpha = 0.5f), CircleShape).clip(CircleShape)
                         .combinedClickable(onClick = {
                             when {
                                 !app.voice.active -> activity.startVoice()
@@ -379,15 +378,16 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
                                 else -> app.voice.stop()
                             }
                         }, onLongClick = { app.voice.stop() }), contentAlignment = Alignment.Center) {
-                        if (speaking) Icon(Icons.Filled.Stop, "Konuşmayı durdur", tint = GoldWarm, modifier = Modifier.size(38.dp))
-                        else if (active) Waveform(level.coerceAtLeast(0.25f), GoldWarm, Modifier.size(52.dp, 40.dp), bars = 7)
-                        else Icon(Icons.Filled.Mic, "Dinlemeyi başlat", tint = GoldWarm, modifier = Modifier.size(38.dp))
+                        if (speaking) Icon(Icons.Filled.Stop, "Konuşmayı durdur", tint = neon, modifier = Modifier.size(40.dp))
+                        else Waveform(if (active) level.coerceAtLeast(0.3f) else 0.35f, neon, Modifier.size(56.dp, 44.dp), bars = 5)
                     }
-                    Waveform(if (speaking && soundOn) level else 0.08f, GoldWarm, Modifier.weight(1f).height(40.dp), bars = 15)
-                    ToggleControl(if (soundOn) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff, "Ses", soundOn) { app.voice.setSound(!soundOn) }
                 }
-                Text(when { !active -> "Dinleme kapalı · başlatmak için dokun"; speaking -> "Konuşuyor · susturmak için dokun"; state == LiveState.CONNECTING -> "Bağlanıyor…"; else -> "Dinliyorum · konuşman yeterli" },
-                    color = Color(0xFFB9AE9F), fontSize = 11.sp, modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp), textAlign = TextAlign.Center)
+                Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Waveform(0.5f, neon, Modifier.size(30.dp, 18.dp), bars = 7)
+                    Text(when { !active -> "Dinleme kapalı · başlatmak için dokun"; speaking -> "Konuşuyor · susturmak için dokun"; state == LiveState.CONNECTING -> "Bağlanıyor…"; else -> "Dinliyorum... konuşman yeterli" },
+                        color = Color(0xFFE2E8F0), fontSize = 13.sp, modifier = Modifier.padding(horizontal = 10.dp))
+                    Waveform(0.5f, neon, Modifier.size(30.dp, 18.dp), bars = 7)
+                }
             }
             panel?.let { box -> InboxPanel(vm, box, nav) { panel = null } }
         }
@@ -484,36 +484,93 @@ private fun InboxRow(it: InboxItem, fmt: SimpleDateFormat, onAction: (String) ->
 @Composable
 private fun AppDrawer(vm: MainViewModel, nav: Nav, close: () -> Unit) {
     val chip by vm.app.chips.active.collectAsState()
-    ModalDrawerSheet(drawerContainerColor = Color(0xFF0B0705), modifier = Modifier.width(300.dp)) {
-        Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 12.dp)) {
-                Portrait(chip, Modifier.size(54.dp).border(2.dp, Color(chip.color), CircleShape))
+    val neon = Color(Themes.byId(vm.app.settings.themeId).accent)
+    ModalDrawerSheet(drawerContainerColor = Color.Transparent, modifier = Modifier.width(320.dp)) {
+        Column(Modifier.fillMaxHeight().background(Brush.verticalGradient(listOf(Color(0xFF081424), Color(0xFF040A14))), RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp))
+            .border(1.5.dp, Brush.verticalGradient(listOf(neon, neon.copy(alpha = 0.3f))), RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp))
+            .verticalScroll(rememberScrollState()).statusBarsPadding().padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 6.dp)) {
+                Portrait(chip, Modifier.size(74.dp).shadow(16.dp, CircleShape, spotColor = Color(chip.color)).border(2.5.dp, Color(chip.color), CircleShape))
                 Spacer(Modifier.width(12.dp))
                 Column {
-                    Text("ERHAN AI", color = Color.White, fontWeight = FontWeight.Black, fontSize = 20.sp)
-                    Text("${chip.name} · ${vm.app.brain.engineName}", color = GoldWarm, fontSize = 12.sp)
+                    Crown(Color(0xFFFBBF24), Modifier.padding(start = 70.dp).size(30.dp, 18.dp))
+                    BrandTitle(28.sp, neon)
+                    Text("✦ ${chip.name} · ${chip.title}", color = neon, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
+            }
+            Canvas(Modifier.fillMaxWidth().height(14.dp).padding(bottom = 6.dp)) {
+                val p = androidx.compose.ui.graphics.Path(); p.moveTo(size.width * 0.3f, size.height * 0.8f)
+                p.cubicTo(size.width * 0.55f, 0f, size.width * 0.75f, size.height, size.width, size.height * 0.2f)
+                drawPath(p, Brush.horizontalGradient(listOf(Color.Transparent, neon, Color.Transparent)), style = androidx.compose.ui.graphics.drawscope.Stroke(2.5f))
             }
             val items = listOf(
                 Triple(Icons.Outlined.Home, "Ana Sayfa", ""), Triple(Icons.Outlined.ChatBubbleOutline, "Sohbet", "chat"),
-                Triple(Icons.Outlined.RecordVoiceOver, "Ses Profilleri", "profiles"), Triple(Icons.Outlined.SupportAgent, "Uzmanlar", "experts"),
-                Triple(Icons.Outlined.FitnessCenter, "Spor & Diyet", "sport"), Triple(Icons.Outlined.Favorite, "Sağlık", "health"),
-                Triple(Icons.Outlined.School, "Eğitim", "edu"), Triple(Icons.Outlined.Celebration, "Eğlence", "fun"),
-                Triple(Icons.Outlined.Sms, "Mesajlar ve Aramalar", "page:phonelog"),
-                Triple(Icons.Outlined.Insights, "İlerleme Takibi", "page:progress"),
-                Triple(Icons.Outlined.Redeem, "Promosyon Kodu", "page:promo"),
-                Triple(Icons.Outlined.Alarm, "Hatırlatıcı", "page:auto"), Triple(Icons.Outlined.PhoneAndroid, "Telefon Kontrolü ve Otomasyon", "page:phone"),
-                Triple(Icons.Outlined.Extension, "Yapay Zeka Bağlantıları", "connections"), Triple(Icons.Outlined.Palette, "Tema & Profil", "theme"),
-                Triple(Icons.Outlined.Settings, "Ayarlar", "settings"), Triple(Icons.Outlined.Info, "Hakkında", "page:about"),
+                Triple(Icons.Outlined.Mic, "Ses Profilleri", "profiles"), Triple(Icons.Outlined.Groups, "Uzmanlar", "experts"),
+                Triple(Icons.Outlined.FitnessCenter, "Spor & Diyet", "sport"), Triple(Icons.Outlined.MonitorHeart, "Sağlık", "health"),
+                Triple(Icons.Outlined.School, "Eğitim", "edu"), Triple(Icons.Outlined.SportsEsports, "Eğlence", "fun"),
+                Triple(Icons.Outlined.Search, "Mesajlar ve Aramalar", "page:phonelog"), Triple(Icons.Outlined.Insights, "İlerleme Takibi", "page:progress"),
+                Triple(Icons.Outlined.CardGiftcard, "Promosyon Kodu", "page:promo"), Triple(Icons.Outlined.BookmarkBorder, "Hatırlatıcı", "page:auto"),
+                Triple(Icons.Outlined.PhoneAndroid, "Telefon Kontrolü ve Otomasyon", "page:phone"), Triple(Icons.Outlined.Memory, "Yapay Zeka Bağlantıları", "connections"),
+                Triple(Icons.Outlined.Palette, "Tema & Profil", "theme"), Triple(Icons.Outlined.Settings, "Ayarlar", "settings"),
             )
-            items.forEach { (icon, label, route) ->
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { close(); if (route.isNotBlank()) nav.go(route) }.padding(horizontal = 10.dp, vertical = 12.dp),
+            items.forEachIndexed { i, (icon, label, route) ->
+                val first = i == 0
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                    .then(if (first) Modifier.shadow(12.dp, RoundedCornerShape(14.dp), spotColor = neon, ambientColor = neon) else Modifier)
+                    .background(if (first) Color(0xFF0C2340) else Color(0xFF0A1626), RoundedCornerShape(14.dp))
+                    .border(if (first) 1.8.dp else 1.dp, if (first) neon else neon.copy(alpha = 0.18f), RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(14.dp)).clickable { close(); if (route.isNotBlank()) nav.go(route) }.padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Icon(icon, null, tint = GoldWarm, modifier = Modifier.size(24.dp))
-                    Spacer(Modifier.width(16.dp))
-                    Text(label, color = Color.White, fontSize = 16.sp)
+                    Box(Modifier.size(44.dp).background(Color(0xFF0D2236), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                        Icon(icon, null, tint = neon, modifier = Modifier.size(26.dp))
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Text(label, color = Color.White, fontSize = 17.sp, modifier = Modifier.weight(1f), lineHeight = 20.sp)
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Color.White, modifier = Modifier.size(26.dp))
                 }
             }
         }
+    }
+}
+
+/** "EROAİ" yazisi: ERO gumus, Aİ tema renginde. */
+@Composable
+fun BrandTitle(size: androidx.compose.ui.unit.TextUnit, neon: Color, modifier: Modifier = Modifier) {
+    Row(modifier) {
+        Text("ERO", fontSize = size, fontWeight = FontWeight.Black, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+            style = TextStyle(brush = Brush.verticalGradient(listOf(Color.White, Color(0xFFE2E8F0), Color(0xFF94A3B8)))))
+        Text("Aİ", fontSize = size, fontWeight = FontWeight.Black, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+            style = TextStyle(brush = Brush.verticalGradient(listOf(neon.copy(alpha = 0.8f), neon, Color(0xFF1D4ED8)))))
+    }
+}
+
+@Composable
+private fun GlassCircle(icon: ImageVector, desc: String, count: Int, neon: Color, onClick: () -> Unit) {
+    Box {
+        Box(Modifier.size(46.dp).background(Color(0x99040A14), CircleShape).border(1.4.dp, Color.White.copy(alpha = 0.55f), CircleShape).clip(CircleShape).clickable(onClick = onClick),
+            contentAlignment = Alignment.Center) { Icon(icon, desc, tint = Color.White, modifier = Modifier.size(24.dp)) }
+        if (count > 0) Box(Modifier.align(Alignment.TopEnd).offset(x = 1.dp, y = 1.dp).size(13.dp).background(neon, CircleShape).border(1.5.dp, Color.Black, CircleShape))
+    }
+}
+
+/** Karakterin etrafinda donen HUD halkasi: olcek cizgileri ve renkli yaylar. */
+@Composable
+private fun HudRing(spin: Float, neon: Color, level: Float, modifier: Modifier) {
+    Canvas(modifier) {
+        val c = center; val r = size.minDimension / 2f
+        drawCircle(Brush.radialGradient(listOf(neon.copy(alpha = 0.10f + level * 0.15f), Color.Transparent), c, r), r, c)
+        val ticks = 72
+        for (i in 0 until ticks) {
+            val a = Math.toRadians((i * 360.0 / ticks) + spin * 0.3)
+            val r1 = r * 0.86f; val r2 = r * (if (i % 6 == 0) 0.81f else 0.84f)
+            drawLine(neon.copy(alpha = 0.45f), Offset(c.x + r1 * kotlin.math.cos(a).toFloat(), c.y + r1 * kotlin.math.sin(a).toFloat()),
+                Offset(c.x + r2 * kotlin.math.cos(a).toFloat(), c.y + r2 * kotlin.math.sin(a).toFloat()), strokeWidth = 2f)
+        }
+        val tl = androidx.compose.ui.geometry.Offset(c.x - r * 0.95f, c.y - r * 0.95f); val sz = androidx.compose.ui.geometry.Size(r * 1.9f, r * 1.9f)
+        drawArc(Color(0xFF22D3EE), 150f + spin, 60f, false, tl, sz, style = androidx.compose.ui.graphics.drawscope.Stroke(9f, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+        drawArc(Color(0xFF14B8A6).copy(alpha = 0.7f), 215f + spin, 70f, false, tl, sz, style = androidx.compose.ui.graphics.drawscope.Stroke(3f))
+        drawArc(Color(0xFFFACC15), 300f + spin, 55f, false, tl, sz, style = androidx.compose.ui.graphics.drawscope.Stroke(9f, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+        drawArc(Color(0xFFA855F7), 20f + spin, 55f, false, tl, sz, style = androidx.compose.ui.graphics.drawscope.Stroke(9f, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+        drawCircle(neon.copy(alpha = 0.25f), r * 0.78f, c, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5f))
     }
 }

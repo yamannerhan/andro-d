@@ -64,7 +64,7 @@ class ChatGptAccount(private val context: Context, private val http: OkHttpClien
                 "scope" to SCOPES, "resource" to RESOURCE, "state" to state, "nonce" to nonce,
                 "code_challenge_method" to "S256", "code_challenge" to challenge,
             )
-            if (firstTime) q["agent_name_hint"] = "ERHAN AI"
+            if (firstTime) q["agent_name_hint"] = "EROAİ"
             return AUTHORIZE + "?" + q.entries.joinToString("&") { "${it.key}=${e(it.value)}" }
         }
 
@@ -133,7 +133,7 @@ class ChatGptAccount(private val context: Context, private val http: OkHttpClien
                         val path = line.split(' ').getOrNull(1).orEmpty()
                         val ok = path.startsWith("/auth/callback")
                         val html = if (ok) "<html><body style='background:#000;color:#fff;font-family:sans-serif;text-align:center;padding-top:30vh'>" +
-                            "<h2>ERHAN AI</h2><p>Giriş tamamlandı. Uygulamaya geri dönebilirsin.</p></body></html>" else "Not found"
+                            "<h2>EROAİ</h2><p>Giriş tamamlandı. Uygulamaya geri dönebilirsin.</p></body></html>" else "Not found"
                         val body = html.toByteArray()
                         sock.getOutputStream().apply {
                             write(("HTTP/1.1 ${if (ok) "200 OK" else "404 Not Found"}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n").toByteArray())

@@ -41,7 +41,7 @@ class LiveService : Service() {
             val app = ctx.applicationContext as SariApp
             if (Build.VERSION.SDK_INT >= 26) {
                 ctx.getSystemService(NotificationManager::class.java)
-                    .createNotificationChannel(NotificationChannel(CH, "ERHAN AI canlı konuşma", NotificationManager.IMPORTANCE_LOW))
+                    .createNotificationChannel(NotificationChannel(CH, "EROAİ canlı konuşma", NotificationManager.IMPORTANCE_LOW))
             }
             val chip = app.chips.active.value
             val open = PendingIntent.getActivity(ctx, 1, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)

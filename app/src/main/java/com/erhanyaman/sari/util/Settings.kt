@@ -52,7 +52,7 @@ class Settings(context: Context) {
         get() = p.getBoolean("onboard2", false)
         set(v) { p.edit().putBoolean("onboard2", v).apply(); bump() }
 
-    // ---- Canli ses (ERHAN AI) ----
+    // ---- Canli ses (EROAİ) ----
     private fun b(k: String, d: Boolean) = p.getBoolean(k, d)
     private fun setB(k: String, v: Boolean) { p.edit().putBoolean(k, v).apply(); bump() }
     private fun f(k: String, d: Float) = p.getFloat(k, d)
@@ -83,7 +83,7 @@ class Settings(context: Context) {
     var claudeModel: String get() = s("claude_model", ""); set(v) = setS("claude_model", v)
     var expertRouting: Boolean get() = b("routing", true); set(v) = setB("routing", v)
     var switchWithoutAsking: Boolean get() = b("switch_noask", false); set(v) = setB("switch_noask", v)
-    var accent: Long get() = p.getLong("accent", 0xFFFF2D55); set(v) { p.edit().putLong("accent", v).apply(); bump() }
+    var accent: Long get() = p.getLong("accent2", 0xFF38BDF8); set(v) { p.edit().putLong("accent2", v).apply(); bump() }
     var voicePitchAdj: Float get() = f("pitch_adj", 1f); set(v) = setF("pitch_adj", v)
     var voiceSpeedAdj: Float get() = f("speed_adj", 1f); set(v) = setF("speed_adj", v)
     var shareTrackersWithAi: Boolean get() = b("share_trackers", false); set(v) = setB("share_trackers", v)
@@ -101,6 +101,14 @@ class Settings(context: Context) {
     var autoAnswer: Boolean get() = b("auto_answer", false); set(v) = setB("auto_answer", v)
     var autoAnswerSeconds: Int get() = p.getInt("auto_answer_s", 5); set(v) { p.edit().putInt("auto_answer_s", v).apply(); bump() }
     var remoteChars: String get() = s("remote_chars", ""); set(v) = setS("remote_chars", v)
+    var themeId: String get() = s("theme_id", "klasik_mavi"); set(v) = setS("theme_id", v)
+    var animSpeed: Float get() = p.getFloat("anim_speed", 1f); set(v) { p.edit().putFloat("anim_speed", v).apply(); bump() }
+    var animIntensity: Float get() = p.getFloat("anim_int", 0.8f); set(v) { p.edit().putFloat("anim_int", v).apply(); bump() }
+    var livePreview: Boolean get() = b("live_prev", true); set(v) = setB("live_prev", v)
+    var backgroundMode: String get() = s("bg_mode", "theme"); set(v) = setS("bg_mode", v)
+    var backgroundDim: Float get() = p.getFloat("bg_dim", 0.35f); set(v) { p.edit().putFloat("bg_dim", v).apply(); bump() }
+    var breathe: Boolean get() = b("breathe", true); set(v) = setB("breathe", v)
+    var hudRing: Boolean get() = b("hud_ring", true); set(v) = setB("hud_ring", v)
     var autoListen: Boolean get() = b("auto_listen", true); set(v) = setB("auto_listen", v)
     var micGain: Float get() = p.getFloat("mic_gain2", 1.5f); set(v) { p.edit().putFloat("mic_gain2", v).apply(); bump() }
     var noiseGate: Boolean get() = b("noise_gate", true); set(v) = setB("noise_gate", v)

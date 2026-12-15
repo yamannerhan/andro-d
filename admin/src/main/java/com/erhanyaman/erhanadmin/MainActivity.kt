@@ -78,7 +78,7 @@ private fun Chips(options: List<String>, sel: Int, on: (Int) -> Unit) {
     }
 }
 
-private fun copy(ctx: Context, t: String) = (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("ERHAN AI", t))
+private fun copy(ctx: Context, t: String) = (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("EROAİ", t))
 private fun share(ctx: Context, t: String) = ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t), "Paylaş"))
 
 @Composable
@@ -88,7 +88,7 @@ private fun Lock(admin: Admin, onOk: () -> Unit) {
     var msg by remember { mutableStateOf("") }
     val first = !admin.hasPin
     Column(Modifier.fillMaxSize().systemBarsPadding().padding(28.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("ERHAN AI", color = Red, fontSize = 34.sp, fontWeight = FontWeight.Black)
+        Text("EROAİ", color = Red, fontSize = 34.sp, fontWeight = FontWeight.Black)
         Text("YÖNETİCİ", color = Gold, fontSize = 18.sp, letterSpacing = 6.sp)
         Spacer(Modifier.height(24.dp))
         Text(if (first) "Bu uygulama için bir PIN belirle (en az 6 hane)." else "PIN'ini gir.", color = Color.White)
@@ -138,7 +138,7 @@ private fun Home(admin: Admin) {
     val tabs = listOf("🔑 Kod", "🔔 Bildirim", "🎭 Karakter", "📋 Kayıt", "⚙ Ayarlar")
     Column(Modifier.fillMaxSize().systemBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("ERHAN AI", color = Red, fontWeight = FontWeight.Black, fontSize = 22.sp)
+            Text("EROAİ", color = Red, fontWeight = FontWeight.Black, fontSize = 22.sp)
             Text("  Yönetici", color = Gold, fontSize = 18.sp)
             Spacer(Modifier.weight(1f))
             Text("v${BuildConfig.VERSION_NAME}", color = Dim, fontSize = 11.sp)
@@ -236,7 +236,7 @@ private fun CodeTab(admin: Admin) {
                     }
                     if (device.isNotBlank()) {
                         val shown = if (r.code.isNotBlank()) r.code else r.key
-                        admin.sendMessage("Sana özel ERHAN AI kodu 🎁", "${r.label}\nKodun: $shown\nMenü > Promosyon Kodu bölümüne yapıştır.", "", 24 * 30, device)
+                        admin.sendMessage("Sana özel EROAİ kodu 🎁", "${r.label}\nKodun: $shown\nMenü > Promosyon Kodu bölümüne yapıştır.", "", 24 * 30, device)
                     }
                     r
                 }.onSuccess { made = it; if (kind == 0) code = Crypto.randomCode() }.onFailure { msg = it.message ?: it.javaClass.simpleName }
@@ -261,7 +261,7 @@ private fun Result(i: Admin.Issued?) {
         val text = if (i.code.isNotBlank()) i.code else i.key
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { copy(ctx, text) }) { Text("Kopyala") }
-            OutlinedButton(onClick = { share(ctx, (if (i.code.isNotBlank()) "ERHAN AI promosyon kodun: ${i.code}\nUygulamada Menü > Promosyon Kodu bölümüne yaz." else "ERHAN AI anahtarın:\n${i.key}\nUygulamada Menü > Promosyon Kodu bölümüne yapıştır.")) }) { Text("Paylaş") }
+            OutlinedButton(onClick = { share(ctx, (if (i.code.isNotBlank()) "EROAİ promosyon kodun: ${i.code}\nUygulamada Menü > Promosyon Kodu bölümüne yaz." else "EROAİ anahtarın:\n${i.key}\nUygulamada Menü > Promosyon Kodu bölümüne yapıştır.")) }) { Text("Paylaş") }
         }
     }
 }
@@ -465,7 +465,7 @@ private fun SettingsTab(admin: Admin) {
         Box2 {
             Text("Özel imza anahtarı", color = Gold, fontWeight = FontWeight.Bold)
             Text(if (admin.hasKey) "Kayıtlı ✓ (şifreli)" else "Kayıtlı değil", color = if (admin.hasKey) Color(0xFF6BE38A) else Red)
-            Text("Sana verilen \"ERHAN_yonetici_anahtari.txt\" dosyasını seç (ya da masaüstü sari_yonetici gizli anahtarını). ERHAN AI'nin tanıdığı anahtarla eşleşmezse kabul edilmez. Bu dosyayı kimseyle paylaşma.", color = Dim, fontSize = 13.sp)
+            Text("Sana verilen \"ERHAN_yonetici_anahtari.txt\" dosyasını seç (ya da masaüstü sari_yonetici gizli anahtarını). EROAİ'nin tanıdığı anahtarla eşleşmezse kabul edilmez. Bu dosyayı kimseyle paylaşma.", color = Dim, fontSize = 13.sp)
             if (admin.hasKey) Text("Tür: ${admin.keyKind}", color = Dim, fontSize = 12.sp)
             val ctx = LocalContext.current
             val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->

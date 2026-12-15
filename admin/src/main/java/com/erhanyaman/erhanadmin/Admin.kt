@@ -30,8 +30,8 @@ class Admin(context: Context) {
         val h = hex.trim().lowercase().filter { it in '0'..'9' || it in 'a'..'f' }
         if (h.length != 64) return "Özel anahtar 64 karakterlik hex olmalı (masaüstündeki gizli anahtar dosyasının içeriği)."
         val pub = runCatching { Crypto.publicKey(h) }.getOrNull() ?: return "Anahtar okunamadı."
-        val which = when (pub) { BuildConfig.PUBLIC_KEY_HEX -> "masaüstü (SARI) anahtarı"; BuildConfig.MOBILE_PUBLIC_KEY_HEX -> "ERHAN AI yönetici anahtarı"; else -> null }
-            ?: return "Bu anahtar ERHAN AI'nin tanıdığı anahtarlardan biri değil; bununla üretilen kodlar çalışmaz. Kaydedilmedi."
+        val which = when (pub) { BuildConfig.PUBLIC_KEY_HEX -> "masaüstü (SARI) anahtarı"; BuildConfig.MOBILE_PUBLIC_KEY_HEX -> "EROAİ yönetici anahtarı"; else -> null }
+            ?: return "Bu anahtar EROAİ'nin tanıdığı anahtarlardan biri değil; bununla üretilen kodlar çalışmaz. Kaydedilmedi."
         secure.put("seed", h)
         prefs.edit().putString("seed_kind", which).apply()
         return "Özel anahtar doğrulandı ($which) ve şifreli kaydedildi."

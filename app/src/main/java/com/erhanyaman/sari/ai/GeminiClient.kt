@@ -44,7 +44,7 @@ class GeminiClient(
 
     /** generateContent destekleyen modelleri API'den listeler. */
     suspend fun listModels(keyOverride: String? = null): List<String> = withContext(Dispatchers.IO) {
-        val key = keyOverride ?: apiKey ?: throw GeminiException("anahtar", "Gemini API anahtarı girilmemiş.")
+        val key = keyOverride ?: apiKey ?: throw GeminiException("anahtar", "Yapay zekâ anahtarı girilmemiş.")
         val out = ArrayList<String>()
         var token: String? = null
         do {
@@ -79,7 +79,7 @@ class GeminiClient(
 
     suspend fun ensureModel(): String {
         settings.model.takeIf { it.isNotBlank() }?.let { return it }
-        val picked = pickDefault(listModels()) ?: throw GeminiException("model", "Kullanılabilir Gemini modeli bulunamadı.")
+        val picked = pickDefault(listModels()) ?: throw GeminiException("model", "Kullanılabilir yapay zekâ modeli bulunamadı.")
         settings.model = picked
         return picked
     }
@@ -99,7 +99,7 @@ class GeminiClient(
         temperature: Double = 0.6,
         inlineMime: String = "image/png",
     ): Reply = withContext(Dispatchers.IO) {
-        val key = apiKey ?: throw GeminiException("anahtar", "Gemini API anahtarı girilmemiş. Ayarlar > Gemini API bölümünden ekleyin.")
+        val key = apiKey ?: throw GeminiException("anahtar", "Yapay zekâ anahtarı girilmemiş. Ayarlar > Yapay Zekâ Bağlantıları'ndan ekleyin.")
         var model = ensureModel()
         val contents = JSONArray()
         history.forEachIndexed { i, t ->
@@ -152,12 +152,12 @@ class GeminiClient(
             }
             delay(listOf(700L, 1500L, 3000L, 0L)[attempt])
         }
-        throw last ?: GeminiException("bilinmeyen", "Gemini cevap vermedi.")
+        throw last ?: GeminiException("bilinmeyen", "Yapay zekâ şu an cevap veremedi, tekrar dene.")
     }
 
     /** Gorsel uretimi: API'deki "image" ciktili Gemini modeliyle (ucretsiz katmanda kapali olabilir). */
     suspend fun generateImage(prompt: String): Pair<ByteArray?, String> = withContext(Dispatchers.IO) {
-        val key = apiKey ?: throw GeminiException("anahtar", "Gemini API anahtarı girilmemiş.")
+        val key = apiKey ?: throw GeminiException("anahtar", "Yapay zekâ anahtarı girilmemiş.")
         val model = listModels().filter { "image" in it && "imagen" !in it }.sortedWith(compareBy<String> { "preview" in it }.thenByDescending { it }).firstOrNull()
             ?: throw GeminiException("model", "Bu anahtarla görsel üretebilen bir Gemini modeli bulunamadı.")
         val body = JSONObject()
@@ -188,8 +188,8 @@ class GeminiClient(
             code == 401 || code == 403 -> GeminiException("anahtar", "Yetkilendirme hatası (anahtar veya izin): $msg")
             code == 404 -> GeminiException("model", "Seçili model bulunamadı. Ayarlar'dan başka model seçin. $msg")
             code == 429 -> GeminiException("kota", "Kota / hız sınırı aşıldı. Biraz sonra tekrar deneyin.")
-            code >= 500 -> GeminiException("sunucu", "Gemini sunucusu geçici hata verdi ($code).")
-            else -> GeminiException("bilinmeyen", "Gemini hatası $code: $msg")
+            code >= 500 -> GeminiException("sunucu", "Yapay zekâ sunucusu geçici hata verdi ($code).")
+            else -> GeminiException("bilinmeyen", "Yapay zekâ hatası $code: $msg")
         }
     }
 
@@ -198,7 +198,7 @@ class GeminiClient(
      * Hata olursa normal generate'e (otomatik tekrarli) duser.
      */
     suspend fun stream(system: String, history: List<Turn>, useSearch: Boolean = false, onDelta: (String) -> Unit): Reply = withContext(Dispatchers.IO) {
-        val key = apiKey ?: throw GeminiException("anahtar", "Gemini API anahtarı girilmemiş. Ayarlar > Gemini API bölümünden ekleyin.")
+        val key = apiKey ?: throw GeminiException("anahtar", "Yapay zekâ anahtarı girilmemiş. Ayarlar > Yapay Zekâ Bağlantıları'ndan ekleyin.")
         val model = ensureModel()
         val contents = JSONArray()
         history.forEach { t -> contents.put(JSONObject().put("role", t.role).put("parts", JSONArray().put(JSONObject().put("text", t.text)))) }
@@ -225,7 +225,7 @@ class GeminiClient(
                     if (chunk.text.isNotEmpty()) { sb.append(chunk.text); onDelta(sb.toString()) }
                     chunk.sources.forEach { s2 -> if (sources.none { it.url == s2.url }) sources += s2 }
                 }
-                if (sb.isEmpty()) throw GeminiException("bos", "Gemini boş yanıt döndü.")
+                if (sb.isEmpty()) throw GeminiException("bos", "Cevap boş geldi.")
                 logger.log("gemini", "AKIŞ $model ${System.currentTimeMillis() - started} ms")
                 Reply(sb.toString(), sources, emptyList())
             }
@@ -245,7 +245,7 @@ class GeminiClient(
             val cands = o.optJSONArray("candidates")
             if (cands == null || cands.length() == 0) {
                 val block = o.optJSONObject("promptFeedback")?.optString("blockReason").orEmpty()
-                throw GeminiException("bos", if (block.isNotBlank()) "İstek güvenlik filtresine takıldı ($block)." else "Gemini boş yanıt döndü.")
+                throw GeminiException("bos", if (block.isNotBlank()) "İstek güvenlik filtresine takıldı ($block)." else "Cevap boş geldi.")
             }
             val c = cands.getJSONObject(0)
             val parts = c.optJSONObject("content")?.optJSONArray("parts") ?: JSONArray()
@@ -264,7 +264,7 @@ class GeminiClient(
                 gm.optJSONArray("webSearchQueries")?.let { q -> for (i in 0 until q.length()) queries += q.optString(i) }
             }
             val text = sb.toString().trim()
-            if (text.isEmpty()) throw GeminiException("bos", "Gemini boş yanıt döndü (${c.optString("finishReason")}).")
+            if (text.isEmpty()) throw GeminiException("bos", "Cevap boş geldi (${c.optString("finishReason")}).")
             return Reply(text, sources, queries)
         }
     }

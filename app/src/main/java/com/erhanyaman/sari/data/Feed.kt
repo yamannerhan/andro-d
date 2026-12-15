@@ -58,7 +58,7 @@ class Feed(private val app: SariApp) {
                 app.settings.updateAnnounced = r.tag
                 app.updater.snooze()
                 updateOffer.value = r
-                val text = "ERHAN AI için yeni bir güncelleme geldi, sürüm ${r.tag.removePrefix("v")}. Ekrandaki Güncelle düğmesine basarsan hemen kurarım."
+                val text = "EROAİ için yeni bir güncelleme geldi, sürüm ${r.tag.removePrefix("v")}. Ekrandaki Güncelle düğmesine basarsan hemen kurarım."
                 if (app.voice.active) app.voice.sayNotice(text) else app.voice.announce(text)
             }
         }
@@ -115,8 +115,8 @@ class Feed(private val app: SariApp) {
         if (m.chip.isNotBlank() && m.chip != "*" && app.chips.byId(m.chip) == null) return false
         // Bireysel duyuru: yalnizca hedef cihaz kimligine
         if (!forMe(m.to, app.settings.installId)) return false
-        app.inbox.message("duyuru", m.title.ifBlank { "ERHAN AI duyurusu" }, m.body, key = "msg:" + m.id)
-        Notifier.show(app, 9100 + (m.id.hashCode() and 0xFF), m.title.ifBlank { "ERHAN AI" }, m.body, Notifier.CH_UPDATE)
+        app.inbox.message("duyuru", m.title.ifBlank { "EROAİ duyurusu" }, m.body, key = "msg:" + m.id)
+        Notifier.show(app, 9100 + (m.id.hashCode() and 0xFF), m.title.ifBlank { "EROAİ" }, m.body, Notifier.CH_UPDATE)
         if (foreground && app.voice.active) app.voice.sayNotice("Yeni duyuru: ${m.title}. ${m.body}")
         return true
     }

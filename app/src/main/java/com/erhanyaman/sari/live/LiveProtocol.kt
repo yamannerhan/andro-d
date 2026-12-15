@@ -127,7 +127,7 @@ object LiveProtocol {
             "quota" in r || "exceeded" in r || "resource_exhausted" in r || "billing" in r -> "Ücretsiz kullanım kotası doldu veya aynı anda çok fazla oturum açık. Biraz sonra kendiliğinden tekrar denenecek."
             "not found" in r || "not supported" in r || "is not found" in r -> "Seçili canlı ses modeli bu anahtarla kullanılamıyor."
             code == 1007 -> "Kurulum isteği reddedildi: $reason"
-            code == 1011 -> "Gemini sunucusunda geçici hata."
+            code == 1011 -> "Sunucuda geçici hata."
             else -> "Bağlantı kapandı ($code) ${reason.take(120)}"
         }
     }
