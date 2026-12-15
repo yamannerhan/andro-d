@@ -54,7 +54,7 @@ class VoiceStyleThemeTest {
         val ids = com.erhanyaman.sari.live.Clips.ALL.map { it.id }
         assertEquals(ids.size, ids.toSet().size)
         assertTrue(ids.containsAll(listOf("tezgah", "teke", "joker", "korku", "aglama", "zula")))
-        assertEquals(25, com.erhanyaman.sari.ui.Themes.ALL.size)
+        assertEquals(24, com.erhanyaman.sari.ui.Themes.ALL.size)
         assertEquals(com.erhanyaman.sari.ui.Themes.ALL.size, com.erhanyaman.sari.ui.Themes.ALL.map { it.id }.toSet().size)
     }
 }
