@@ -98,6 +98,6 @@ class AdminCharactersTest {
         assertEquals(com.erhanyaman.sari.live.ChipDefaults.DEDE.persona, dede.persona)
         assertTrue(l.none { it.id == "falci" })
         assertTrue(l.any { it.id == "y_sef" })
-        assertEquals(12, com.erhanyaman.sari.live.RemoteChars.apply("").size)
+        assertEquals(13, com.erhanyaman.sari.live.RemoteChars.apply("").size)
     }
 }

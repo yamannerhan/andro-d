@@ -23,6 +23,7 @@ class Ambience(private val app: SariApp) {
             "sporcu" -> R.raw.amb_enerji
             "diyetisyen" -> R.raw.amb_orman
             "ogretmen", "teknoloji" -> R.raw.amb_odak
+            "furkan" -> R.raw.amb_gece
             else -> R.raw.amb_sakin
         }
 

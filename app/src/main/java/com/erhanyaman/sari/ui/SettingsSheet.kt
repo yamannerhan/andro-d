@@ -8,6 +8,8 @@ import android.provider.Settings as AndroidSettings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -421,20 +423,42 @@ fun InboxPage(vm: MainViewModel) {
 
 @Composable
 fun AboutPage() {
-    Panel {
-        Text("ERHAN AI", color = Gold, fontSize = 28.sp, fontWeight = FontWeight.Black, letterSpacing = 8.sp)
-        Body("Tasarım: ERHAN YAMAN")
-        Hint("Sürüm ${BuildConfig.VERSION_NAME}")
-        Hint("Çipler: ${ChipDefaults.ALL.joinToString { it.name }} ve senin oluşturdukların.")
+    val inf = androidx.compose.animation.core.rememberInfiniteTransition(label = "about")
+    val glow by inf.animateFloat(0.5f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1800), androidx.compose.animation.core.RepeatMode.Reverse), label = "g")
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.erhanyaman.sari.R.drawable.erhan_logo), "ERHAN AI",
+            Modifier.size(190.dp).graphicsLayer { scaleX = 0.96f + 0.04f * glow; scaleY = 0.96f + 0.04f * glow; alpha = 0.85f + 0.15f * glow })
+        Text("Kişisel Yapay Zekâ Asistanın", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text("Sürüm ${BuildConfig.VERSION_NAME} · Tasarım: ERHAN YAMAN", color = Gold, fontSize = 13.sp)
     }
     Panel {
-        Body("Teşekkürler")
-        Hint("Doğal sesler ve konuşma zekâsı: Google Gemini Live API (native audio, Chirp 3 HD sesleri).\nLisans imzası: BouncyCastle (Ed25519).\nArayüz: Jetpack Compose.")
+        Text("ERHAN AI nedir?", color = Gold, fontWeight = FontWeight.Black, fontSize = 18.sp)
+        Body("Telefonunda yaşayan, seni tanıyan, seninle gerçek bir insan gibi konuşan yapay zekâ ekibin. Sorarsın; anında, doğal sesiyle cevap verir. Söylersin; telefonunu senin yerine yönetir.")
+    }
+    listOf(
+        "🎙️" to ("Gerçek insan gibi ses" to "Bas-konuş yok. Konuşman yeterli; ERHAN dinler, anlar, doğal ve sıcak bir sesle cevap verir. Seni net duyar, telefon seslerini karıştırmaz."),
+        "🎭" to ("${ChipDefaults.ALL.size} uzman karakter" to ChipDefaults.ALL.joinToString(" · ") { it.name } + ". Her birinin kendi sesi, tarzı, hafızası ve uzmanlığı var. Dede gibi dede, falcı gibi falcı, koç gibi koç."),
+        "📱" to ("Telefonun kontrolü sende" to "\"Şu şarkıyı aç\", \"YouTube'da şunu bul\", \"notlara yaz\", \"mesajlarımı oku\", \"beni kim aradı\"… ERHAN ekranı okur, bulur, dokunur ve yapar."),
+        "🧠" to ("Seni tanır, unutmaz" to "Adını, hitabını, hedeflerini bilir. Her karakter kaldığınız yerden devam eder; kilonu, derslerini, ilişkini, gelişimini takip eder."),
+        "⚡" to ("Hızlı ve kesintisiz" to "Yazdığın mesaja cevap kelime kelime akarak gelir. Hikâyeler yarıda kesilmez; masal baştan sona anlatılır."),
+        "🔒" to ("Güvenli ve gizli" to "Hassas bilgilerin telefonunda şifreli saklanır. Mesaj gönderme, arama ve ödeme gibi işlemler senin onayın olmadan yapılmaz. Lisanslar dijital imzayla korunur."),
+        "🔄" to ("Hep güncel" to "Yeni özellikler geldiğinde ERHAN haber verir; tek dokunuşla güncellenir."),
+    ).forEach { (icon, tt) ->
+        Row(Modifier.fillMaxWidth().background(CardFill, RoundedCornerShape(18.dp)).border(1.dp, Gold.copy(alpha = 0.25f + 0.25f * glow), RoundedCornerShape(18.dp)).padding(14.dp),
+            verticalAlignment = Alignment.Top) {
+            Text(icon, fontSize = 28.sp)
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(tt.first, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text(tt.second, color = Color(0xFFCFC6CB), fontSize = 14.sp, lineHeight = 20.sp)
+            }
+        }
     }
     Panel {
-        Body("Gizlilik")
-        Hint("Konuşma sesi yalnızca mikrofon açıkken Gemini'ye gider. Sohbet geçmişi, hafıza ve eşleştirmeler yalnızca bu telefonda tutulur. Ekran görüntüsü ve fotoğraf yalnızca sen gönderdiğinde paylaşılır.")
+        Text("Teknoloji", color = Gold, fontWeight = FontWeight.Bold)
+        Hint("Konuşma zekâsı ve doğal sesler: Google Gemini Live (native audio). İsteğe göre ChatGPT ve Claude beyin olarak seçilebilir. Arayüz: Jetpack Compose. Lisans imzası: Ed25519.")
     }
+    Text("ERHAN AI · Senin asistanın, senin dilinde. 👑", color = Gold, fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
 }
 
 @Composable

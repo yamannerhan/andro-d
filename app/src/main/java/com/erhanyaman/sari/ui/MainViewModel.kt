@@ -100,7 +100,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Mikrofon kapaliyken/oturum yokken: fotografi Gemini ile yorumla, sohbete yaz. */
-    fun analyzeImage(jpeg: ByteArray) {
+    fun analyzeImage(jpeg: ByteArray, prompt: String? = null) {
         if (chatBusy) return
         chatBusy = true; chatError = ""
         viewModelScope.launch {
@@ -108,8 +108,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             dao.insertMessage(ChatMessage(role = "user", text = "📷 Fotoğraf gönderdim.", chipId = app.chips.active.value.id))
             try {
                 val chip = app.chips.active.value
-                val r = app.gemini.generate(app.voice.systemPrompt(chip) + "\nKullanıcı bir fotoğraf gönderdi; kendi karakterinle kısaca yorumla.",
-                    listOf(com.erhanyaman.sari.ai.GeminiClient.Turn("user", "Bu fotoğrafta ne var?")), imagePng = jpeg, inlineMime = "image/jpeg")
+                val r = app.gemini.generate(app.voice.systemPrompt(chip, withHistory = false) + "\nKullanıcı bir fotoğraf gönderdi; kendi karakterinle yorumla.",
+                    listOf(com.erhanyaman.sari.ai.GeminiClient.Turn("user", prompt ?: "Bu fotoğrafta ne var?")), imagePng = jpeg, inlineMime = "image/jpeg")
                 dao.insertMessage(ChatMessage(role = "sari", text = r.text, chipId = app.chips.active.value.id))
             } catch (e: Exception) { chatError = e.message ?: "Hata"; app.inbox.notify("hata", "Fotoğraf yorumlanamadı", chatError) }
             finally { chatBusy = false }

@@ -24,3 +24,19 @@ object Narration {
         return tail.contains("devam ediyorum") || tail.contains("devam edecegim") || tail.contains("devami gelecek")
     }
 }
+
+
+/** Gorsel fal istemleri: yorum yalnizca fotografta gercekten gorulenlere dayanir. */
+object FalPrompt {
+    fun of(kind: String?): String = when (kind) {
+        "kahve" -> "Bu benim kahve fincanımın fotoğrafı. Önce fotoğrafın gerçekten bir kahve fincanı (ve telve) olup olmadığına bak; değilse veya bulanıksa söyle ve yenisini iste. " +
+            "Fincanın içinde GERÇEKTEN gördüğün telve şekillerini konumlarıyla tek tek tarif et (kenar, dip, sap tarafı, sağ-sol) ve her şeklin geleneksel kahve falı anlamını söyle. " +
+            "Gördüğün şekiller dışında bir şey uydurma. Falcı ağzıyla, sıcak ve içten anlat; sonuna eğlence amaçlı olduğunu söyleyen bir cümle ekleme."
+        "el" -> "Bu benim avuç içimin fotoğrafı. Önce gerçekten bir el içi olup olmadığına ve çizgilerin seçilip seçilmediğine bak; değilse yenisini iste. " +
+            "Hayat, kalp, akıl ve kader çizgilerini fotoğrafta gördüğün haliyle (uzunluk, derinlik, kıvrım, kesişme, ada, çatal) tarif et, tepeleri ve parmak yapısını yorumla. " +
+            "Yalnızca gördüğüne dayan, uydurma. Falcı ağzıyla, içten anlat; sonuna eğlence amaçlı olduğunu söyleyen bir cümle ekleme."
+        "auto" -> "Bu fotoğraf fal için. Kahve fincanıysa kahve falına, avuç içiyse el falına bak. " + of("kahve").substringAfter("Önce ").let { "Önce $it" }.replace("kahve fincanı (ve telve)", "fincan ya da el") +
+            " El ise: hayat, kalp, akıl ve kader çizgilerini gördüğün haliyle yorumla."
+        else -> "Bu fotoğrafı dikkatle incele, gerçekten gördüklerini tarif et ve kendi uzmanlığına göre yorumla. Görmediğin bir şeyi uydurma."
+    }
+}

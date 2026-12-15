@@ -78,8 +78,8 @@ class LiveProtocolTest {
 
     @Test fun chipDefaultsAndNameRules() {
         assertEquals(listOf("ERHAN", "LİNA", "DEDE"), ChipDefaults.FREE.map { it.name })
-        assertEquals(12, ChipDefaults.ALL.size)
-        assertTrue(ChipDefaults.ALL.filter { it.premium }.map { it.id }.containsAll(listOf("diyetisyen", "falci", "ogretmen", "cocuk", "sporcu", "doktor", "avukat", "teknoloji", "uzman")))
+        assertEquals(13, ChipDefaults.ALL.size)
+        assertTrue(ChipDefaults.ALL.filter { it.premium }.map { it.id }.containsAll(listOf("diyetisyen", "falci", "ogretmen", "cocuk", "sporcu", "doktor", "avukat", "teknoloji", "uzman", "furkan")))
         assertEquals(setOf("erhan", "uzman"), ChipDefaults.ALL.filter { it.general }.map { it.id }.toSet())
         assertEquals(ChipDefaults.ALL.size, ChipDefaults.ALL.map { it.id }.toSet().size)
         assertTrue(ChipDefaults.COCUK.pitch > 1.1f && ChipDefaults.DEDE.pitch < 1f)

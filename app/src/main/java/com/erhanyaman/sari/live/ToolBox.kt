@@ -99,6 +99,8 @@ class ToolBox(private val app: SariApp) {
             .put(fn("ilerleme_oku", "Kullanıcının bu karakterdeki ilerleme geçmişini ve aylık karşılaştırmasını getirir."))
             .put(fn("karakter_degistir", "Kullanıcı açıkça başka bir karaktere/sese geçmek istediğinde (\"Dede'ye geç\", \"LİNA'yı tak\") hemen geçer.",
                 mapOf("karakter" to ("STRING" to "Karakter kimliği: erhan, lina, dede, doktor, diyetisyen, sporcu, ogretmen, avukat, falci, cocuk, teknoloji, uzman")), listOf("karakter")))
+            .put(fn("fotograf_iste", "Kahve falı, el falı veya görsel isteyen her yorum için kullanıcıdan fotoğraf ister; ekranda kamera ve galeri seçenekleri açılır. Fotoğraf gelene kadar yorum YAPMA.",
+                mapOf("tur" to ("STRING" to "Fotoğraf türü")), listOf("tur"), mapOf("tur" to listOf("kahve", "el", "diger"))))
             .put(fn("guncelleme_kontrol", "ERHAN AI için yeni sürüm olup olmadığını GitHub'dan kontrol eder."))
     }
 
@@ -159,6 +161,10 @@ class ToolBox(private val app: SariApp) {
                 ok("İlerleme kaydedildi.")
             }
             "ilerleme_oku" -> ok(com.erhanyaman.sari.data.Progress.summary(com.erhanyaman.sari.data.Progress.list(app, app.chips.active.value.id)).ifBlank { "Henüz ilerleme kaydı yok." })
+            "fotograf_iste" -> {
+                photoRequest.value = a.optString("tur", "diger")
+                ok("Ekranda kamera ve galeri seçenekleri açıldı. Kullanıcıya fotoğrafı nasıl çekeceğini tek cümleyle söyle (kahve: fincanın içi yukarıdan, aydınlık; el: avuç içi açık, düz ışıkta). Fotoğraf gelince gördüklerine göre yorumla.")
+            }
             "iptal_et" -> { _pending.value = null; ok("Bekleyen işlem iptal edildi.") }
             "uzmana_gec" -> routeTo(a.optString("karakter"), a.optString("neden"))
             "karakter_degistir" -> {
@@ -314,6 +320,8 @@ class ToolBox(private val app: SariApp) {
 
     /** Premium gerektiren bir karaktere yonlendirme olunca arayuz Premium kartini gosterir. */
     val premiumPrompt = MutableStateFlow<com.erhanyaman.sari.live.Chip?>(null)
+    /** Fal icin fotograf istegi (kahve/el/diger); ana ekranda kamera-galeri secimi acilir. */
+    val photoRequest = MutableStateFlow<String?>(null)
 
     private fun findChip(q: String): Chip? {
         val list = app.chips.chips.value

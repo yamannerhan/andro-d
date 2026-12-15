@@ -334,6 +334,7 @@ private val BUILTINS = listOf(
     Registry.CharRow("cocuk", "YARAMAZ ÇOCUK", "Eğlence & Oyun", "Laomedeia", 0xFFFF4D3D, "", "", true, false, "Eğlence & Oyun"),
     Registry.CharRow("teknoloji", "TEKNOLOJİ", "Yazılım & Sistem", "Puck", 0xFF2F9BFF, "", "", true, false, "Yazılım & Sistem"),
     Registry.CharRow("uzman", "UZMAN", "Tüm Alanlar", "Rasalgethi", 0xFF7B5CFF, "", "", true, true, "Tüm Alanlar"),
+    Registry.CharRow("furkan", "FURKAN", "İlişki Uzmanı", "Algieba", 0xFFFF1F3D, "", "", true, false, "İlişki Uzmanı"),
 )
 
 @Composable

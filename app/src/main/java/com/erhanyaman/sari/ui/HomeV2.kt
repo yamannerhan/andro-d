@@ -187,11 +187,35 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
     }
 
     fun sendBytes(b: ByteArray) { if (app.voice.active) app.voice.sendImage(b, "Bu görüntüye bak ve kısaca ne gördüğünü anlat.") else vm.analyzeImage(b) }
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { b -> b?.let { sendBytes(jpeg(it)) } }
+    // Tam cozunurluklu kamera (fal icin net goruntu)
+    var falKind by remember { mutableStateOf<String?>(null) }
+    val photoFile = remember { java.io.File(ctx.cacheDir, "images").apply { mkdirs() }.let { java.io.File(it, "cekim.jpg") } }
+    val photoUri = remember { androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", photoFile) }
+    fun sendPhoto(b: android.graphics.Bitmap) {
+        val k = falKind ?: if (chip.id == "falci") "auto" else null; falKind = null
+        val bytes = jpeg(b, 1280)
+        if (k == null) sendBytes(bytes)
+        else if (app.voice.active) app.voice.sendImage(bytes, com.erhanyaman.sari.live.FalPrompt.of(k))
+        else vm.analyzeImage(bytes, com.erhanyaman.sari.live.FalPrompt.of(k))
+    }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        if (ok) runCatching { BitmapFactory.decodeFile(photoFile.absolutePath) }.getOrNull()?.let { sendPhoto(it) }
+    }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { u ->
-        u?.let { uri -> runCatching { ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } }.getOrNull()?.let { sendBytes(jpeg(it)) } }
+        u?.let { uri -> runCatching { ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } }.getOrNull()?.let { sendPhoto(it) } }
     }
     val filePick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { u -> u?.let { vm.analyzeFileToChat(ctx, it) } }
+    val photoReq by app.tools.photoRequest.collectAsState()
+    photoReq?.let { kind ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { app.tools.photoRequest.value = null },
+            containerColor = CardFill,
+            title = { Text(when (kind) { "kahve" -> "☕ Fincanının fotoğrafı"; "el" -> "✋ Avuç içinin fotoğrafı"; else -> "📷 Fotoğraf" }, color = Color.White) },
+            text = { Text(when (kind) { "kahve" -> "Fincanın içini yukarıdan, aydınlık bir yerde çek."; "el" -> "Avuç içini açık ve düz tut, iyi ışıkta çek."; else -> "Kamerayla çek ya da galeriden seç." }, color = Color(0xFFDAD2D6)) },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { falKind = kind; app.tools.photoRequest.value = null; camera.launch(photoUri) }) { Text("📷 Kamera", color = Gold) } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { falKind = kind; app.tools.photoRequest.value = null; gallery.launch("image/*") }) { Text("🖼 Galeri", color = Gold) } },
+        )
+    }
     fun send() {
         val t = input.trim(); if (t.isEmpty()) return; input = ""
         com.erhanyaman.sari.live.Switcher.match(t, app.chips.chips.value, chip.id)?.let { vm.selectCharacter(it); return }
@@ -329,7 +353,7 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { send() }), modifier = Modifier.fillMaxWidth())
                     }
                     SmallIcon(Icons.Outlined.Image, "Fotoğraf") { gallery.launch("image/*") }
-                    SmallIcon(Icons.Outlined.PhotoCamera, "Kamera") { camera.launch(null) }
+                    SmallIcon(Icons.Outlined.PhotoCamera, "Kamera") { camera.launch(photoUri) }
                     if (com.erhanyaman.sari.util.FeatureFlags.FILE_TOOLS) SmallIcon(Icons.Outlined.Description, "Dosya") { filePick.launch("*/*") }
                     Box(Modifier.size(42.dp).border(1.6.dp, GoldWarm, CircleShape).clip(CircleShape).clickable { send() }, contentAlignment = Alignment.Center) {
                         Icon(Icons.AutoMirrored.Filled.Send, "Gönder", tint = GoldWarm, modifier = Modifier.size(20.dp))

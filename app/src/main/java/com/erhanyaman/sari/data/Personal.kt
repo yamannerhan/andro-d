@@ -54,6 +54,11 @@ object Personal {
             Field("level", "Seviyen", Kind.CHOICE, options = listOf("Yeni başlıyorum", "Orta", "Yazılımcıyım")),
             Field("interest", "İlgi alanın", Kind.MULTILINE, hint = "Örn. Kotlin, oyun, ağ"),
         )),
+        Form("furkan", "İlişki Profilin", "Sana gerçekten yardımcı olabilmem için durumunu biraz anlat; bilgilerin şifreli kalır.", listOf(
+            Field("status", "İlişki durumun", Kind.CHOICE, options = listOf("Bekâr", "Flört / yeni tanışma", "Sevgili", "Nişanlı", "Evli", "Ayrılık sonrası", "Karmaşık")),
+            Field("goal", "Ne istiyorsun?", Kind.CHOICE, options = listOf("Birini bulmak", "İlişkimi güçlendirmek", "Sorunu çözmek", "Barışmak", "Unutmak", "Kendimi tanımak")),
+            Field("story", "Kısaca durum", Kind.MULTILINE, hint = "Ne oluyor, seni ne düşündürüyor?"),
+        ), sensitive = true),
         Form("uzman", "Danışmanlık Profilin", "En çok hangi konularda yardım istersin?", listOf(
             Field("topics", "Konular", Kind.MULTILINE, required = false),
             Field("style", "Cevap tarzı", Kind.CHOICE, options = listOf("Kısa ve net", "Detaylı ve maddeli")),
