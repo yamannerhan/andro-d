@@ -55,6 +55,7 @@ class MainActivity : ComponentActivity() {
         app.inForeground = true
         app.ambience.playForChip(app.chips.active.value.id)
         app.feed.onForeground()
+        if (app.settings.instantPush) com.erhanyaman.sari.data.PushService.start(this) else app.push.start()
         if (resumeOnReturn) { resumeOnReturn = false; startVoice() }
     }
 
@@ -63,6 +64,7 @@ class MainActivity : ComponentActivity() {
         app.inForeground = false
         if (!app.voice.active && !isChangingConfigurations) app.ambience.stop()
         app.feed.onBackground()
+        if (!app.settings.instantPush) app.push.stop()
         // "Arka planda dinlemeye devam et" kapaliysa uygulamadan cikinca dinleme biter, donunce kendiliginden acilir.
         if (!app.settings.backgroundListen && app.voice.active && !isChangingConfigurations) {
             resumeOnReturn = true

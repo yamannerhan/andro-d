@@ -37,6 +37,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Karakter sec (gerekirse takma animasyonu). Premium kilitliyse Premium kartini acar ve false doner. */
     /** Ilk secimde gosterilecek karakter formu (null = yok). */
+    /** Yazili cevap gelirken akan metin (anlik gosterim). */
+    var streaming by androidx.compose.runtime.mutableStateOf("")
+    var lastTypedAt by androidx.compose.runtime.mutableStateOf(0L)
+
     var pendingForm by androidx.compose.runtime.mutableStateOf<String?>(null)
 
     fun selectCharacter(c: Chip, handoff: String? = null): Boolean {
@@ -70,6 +74,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         chatError = ""
         suggested = null
         chatBusy = true
+        lastTypedAt = System.currentTimeMillis()
         viewModelScope.launch {
             val dao = app.db.dao()
             dao.insertMessage(ChatMessage(role = "user", text = t, chipId = chip.id))
@@ -80,14 +85,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     "Alanının dışındaki bir soruda cevabın sonuna yalnızca uygun karakterin kimliğiyle [[UZMAN:kimlik]] ekle (ör. [[UZMAN:diyetisyen]])."
                 val hist = dao.lastMessages(chip.id, 16).reversed().filter { it.role != "system" }.map { TextAI.Turn(it.role == "user", it.text) }
                     .dropWhile { !it.user }
-                val ans = app.textAI.chat(system, hist, search = app.textAI.active() == TextAI.Provider.GEMINI && needsSearch(t))
+                streaming = ""
+                val ans = app.textAI.chat(system, hist, search = app.textAI.active() == TextAI.Provider.GEMINI && needsSearch(t)) { partial ->
+                    streaming = partial.replace(Regex("\\[\\[UZMAN:[^]]*]]?"), "")
+                }
                 val m = Regex("\\[\\[UZMAN:([a-zA-Z0-9_]+)]]").find(ans.text)
                 val clean = ans.text.replace(Regex("\\[\\[UZMAN:[^]]*]]"), "").trim()
                 dao.insertMessage(ChatMessage(role = "sari", text = clean, chipId = chip.id, sources = ans.sources.joinToString("\n") { "${it.title}\t${it.url}" }))
                 if (app.settings.expertRouting) m?.groupValues?.get(1)?.let { id -> app.chips.byId(id)?.takeIf { it.id != chip.id }?.let { suggested = it } }
             } catch (e: Exception) {
                 chatError = e.message ?: "Bilinmeyen hata"
-            } finally { chatBusy = false }
+            } finally { chatBusy = false; streaming = "" }
         }
     }
 

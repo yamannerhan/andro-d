@@ -194,7 +194,9 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
     fun send() {
         val t = input.trim(); if (t.isEmpty()) return; input = ""
         com.erhanyaman.sari.live.Switcher.match(t, app.chips.chips.value, chip.id)?.let { vm.selectCharacter(it); return }
-        if (app.voice.active) app.voice.sendText(t) else if (app.settings.autoListen && app.gemini.apiKey != null) { activity.startVoice(); app.voice.sendText(t) } else vm.sendChat(t)
+        // Yazilan mesaj: hizli yazili cevap (akarak gelir); sesli oturum dinlemeye devam eder
+        if (app.voice.active && app.voice.state.value == LiveState.SPEAKING) app.voice.stopSpeaking()
+        vm.sendChat(t)
     }
 
     ModalNavigationDrawer(drawerState = drawer, drawerContent = { AppDrawer(vm, nav) { scope.launch { drawer.close() } } }) {
@@ -269,8 +271,10 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
                 val last = msgs.lastOrNull()
                 val cardText = when {
                     err.isNotBlank() && !active -> err
+                    vm.chatBusy && vm.streaming.isNotBlank() -> vm.streaming
+                    vm.chatBusy -> "${chip.name} yazıyor…"
+                    last != null && last.role == "sari" && vm.lastTypedAt > 0 && last.time >= vm.lastTypedAt && System.currentTimeMillis() - last.time < 180_000 -> last.text
                     active && lines.isNotEmpty() -> lines.last().let { (if (it.user) "Sen: " else "") + it.text }
-                    vm.chatBusy -> "${chip.name} düşünüyor…"
                     last != null && last.role == "sari" && System.currentTimeMillis() - last.time < 20 * 60_000 -> last.text
                     else -> chipGreeting(chip, app.settings.userName)
                 }

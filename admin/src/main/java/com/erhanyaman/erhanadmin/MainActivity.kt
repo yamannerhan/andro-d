@@ -278,7 +278,7 @@ private fun MessageTab(admin: Admin) {
     LaunchedEffect(Unit) { reload() }
     Box2 {
         Text("Bildirim gönder", color = Gold, fontWeight = FontWeight.Bold)
-        Text("Uygulaması açık olanlara ~1 dk, kapalı olanlara ~15 dk içinde bildirim olarak düşer; konuşma açıksa asistan sesle okur.", color = Dim, fontSize = 13.sp)
+        Text("Anında gider (GitHub gerekmez). Mesaj senin anahtarınla imzalanır; sahte duyuru kullanıcılara ulaşamaz.", color = Dim, fontSize = 13.sp)
         Text("Kime?", color = Color.White)
         Chips(listOf("Herkese", "Bireysel", "Karakter kullananlara"), target) { target = it }
         if (target == 1) {

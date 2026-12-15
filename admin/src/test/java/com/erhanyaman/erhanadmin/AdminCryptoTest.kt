@@ -62,3 +62,13 @@ class SelfUpdateTest {
         assertEquals(null, SelfUpdate.parse("""{"versionCode":21,"apk":"../a.apk","sha256":"$sha"}""", "https://x/"))
     }
 }
+
+class PushSignTest {
+    @Test fun signedMessageVerifiesWithPublicKey() {
+        val seed = Crypto.unhex("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60")
+        val s = Push.sign(seed, "m1", 1234L, "Başlık", "Gövde ğüş", "", "ERH-AAAAAA")
+        val o = org.json.JSONObject(s)
+        assertTrue(Crypto.verify("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a", Push.canonical(o).toByteArray(), Crypto.unhex(o.getString("sig"))))
+        println("PUSHVEC " + s)
+    }
+}

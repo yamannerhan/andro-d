@@ -96,6 +96,7 @@ class Settings(context: Context) {
         val al = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; val r = java.security.SecureRandom()
         ("ERH-" + (1..6).map { al[r.nextInt(al.length)] }.joinToString("")).also { p.edit().putString("install_id", it).apply() }
     }
+    var instantPush: Boolean get() = b("instant_push", true); set(v) = setB("instant_push", v)
     var autoListen: Boolean get() = b("auto_listen", true); set(v) = setB("auto_listen", v)
     var micGain: Float get() = p.getFloat("mic_gain2", 1.5f); set(v) { p.edit().putFloat("mic_gain2", v).apply(); bump() }
     var noiseGate: Boolean get() = b("noise_gate", true); set(v) = setB("noise_gate", v)

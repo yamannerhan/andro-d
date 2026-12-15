@@ -68,7 +68,7 @@ fun ChatScreen(vm: MainViewModel, nav: Nav) {
     val list = rememberLazyListState()
     val tick by app.settings.changes.collectAsState()
     val provider = androidx.compose.runtime.remember(tick, msgs.size) { app.textAI.active() }
-    LaunchedEffect(msgs.size) { if (msgs.isNotEmpty()) list.animateScrollToItem(msgs.size - 1) }
+    LaunchedEffect(msgs.size, vm.streaming.length / 200) { val n = list.layoutInfo.totalItemsCount; if (n > 0) list.scrollToItem(n - 1) }
     LaunchedEffect(vm.pendingPrompt) { if (vm.pendingPrompt.isNotBlank()) { val p = vm.pendingPrompt; vm.pendingPrompt = ""; vm.sendChat(p) } }
     val ring = Color(chip.color)
 
@@ -103,6 +103,10 @@ fun ChatScreen(vm: MainViewModel, nav: Nav) {
                             Text("Bu konu ${s.name} karakterinin alanı. ${if (vm.canUse(s)) "Geçmek için dokun." else "Premium gerektirir."}", color = Color.White, modifier = Modifier.weight(1f))
                         }
                     }
+                }
+                if (vm.chatBusy) item {
+                    Text(vm.streaming.ifBlank { "${chip.name} yazıyor…" }, color = Color.White, fontSize = 15.5.sp, lineHeight = 21.sp,
+                        modifier = Modifier.widthIn(max = 360.dp).neon(Color(0xFF6E6470), 18.dp, glow = false).padding(12.dp))
                 }
                 if (vm.chatError.isNotBlank()) item { Text(vm.chatError, color = Color(0xFFFF8A80)) }
             }

@@ -193,6 +193,52 @@ class GeminiClient(
         }
     }
 
+    /**
+     * Akan cevap (SSE): metin parca parca gelir, [onDelta] her parcada o ana kadarki metinle cagrilir.
+     * Hata olursa normal generate'e (otomatik tekrarli) duser.
+     */
+    suspend fun stream(system: String, history: List<Turn>, useSearch: Boolean = false, onDelta: (String) -> Unit): Reply = withContext(Dispatchers.IO) {
+        val key = apiKey ?: throw GeminiException("anahtar", "Gemini API anahtarı girilmemiş. Ayarlar > Gemini API bölümünden ekleyin.")
+        val model = ensureModel()
+        val contents = JSONArray()
+        history.forEach { t -> contents.put(JSONObject().put("role", t.role).put("parts", JSONArray().put(JSONObject().put("text", t.text)))) }
+        val body = JSONObject()
+            .put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system))))
+            .put("contents", contents)
+            .put("generationConfig", JSONObject().put("temperature", 0.6).put("maxOutputTokens", 16384).apply {
+                if (model.contains("flash") && model.contains("2.5")) put("thinkingConfig", JSONObject().put("thinkingBudget", 0))
+            })
+        if (useSearch) body.put("tools", JSONArray().put(JSONObject().put("google_search", JSONObject())))
+        val started = System.currentTimeMillis()
+        try {
+            val req = Request.Builder().url("$base/models/$model:streamGenerateContent?alt=sse").header("x-goog-api-key", key)
+                .post(body.toString().toRequestBody(json)).build()
+            http.newCall(req).execute().use { r ->
+                if (!r.isSuccessful) throw error(r.code, r.body?.string() ?: "")
+                val src = r.body!!.source()
+                val sb = StringBuilder()
+                val sources = ArrayList<Source>()
+                while (true) {
+                    val line = src.readUtf8Line() ?: break
+                    if (!line.startsWith("data:")) continue
+                    val chunk = runCatching { parseReply(line.removePrefix("data:").trim()) }.getOrNull() ?: continue
+                    if (chunk.text.isNotEmpty()) { sb.append(chunk.text); onDelta(sb.toString()) }
+                    chunk.sources.forEach { s2 -> if (sources.none { it.url == s2.url }) sources += s2 }
+                }
+                if (sb.isEmpty()) throw GeminiException("bos", "Gemini boş yanıt döndü.")
+                logger.log("gemini", "AKIŞ $model ${System.currentTimeMillis() - started} ms")
+                Reply(sb.toString(), sources, emptyList())
+            }
+        } catch (e: GeminiException) {
+            if (e.kind == "anahtar") throw e
+            logger.log("gemini", "Akış hatası [${e.kind}], normal isteğe geçiliyor")
+            generate(system, history, useSearch).also { onDelta(it.text) }
+        } catch (e: java.io.IOException) {
+            logger.log("gemini", "Akış bağlantı hatası, normal isteğe geçiliyor")
+            generate(system, history, useSearch).also { onDelta(it.text) }
+        }
+    }
+
     companion object {
         fun parseReply(txt: String): Reply {
             val o = JSONObject(txt)

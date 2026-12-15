@@ -118,14 +118,37 @@ class Admin(context: Context) {
     suspend fun disablePromo(code: String) = withContext(Dispatchers.IO) { gh.update("promos.json", "Promosyon kapat") { Registry.setPromoStatus(it, code, "disabled") } }
     suspend fun keys(): List<Registry.KeyRow> = withContext(Dispatchers.IO) { Registry.keys(gh.read("licenses.json").text) }
 
+    /**
+     * Duyuru: imzalanip aninda ntfy.sh uzerinden gonderilir (jeton gerekmez). GitHub bagliysa ayrica messages.json'a
+     * yazilir (uzun sure cevrimdisi kalanlar icin). Kullanici uygulamasi yalnizca gecerli imzali duyurulari gosterir.
+     */
     suspend fun sendMessage(title: String, body: String, chip: String, hours: Int, to: String = ""): String = withContext(Dispatchers.IO) {
-        needGitHub("Bildirim göndermek")
         val id = "m" + System.currentTimeMillis().toString(36)
-        val exp = if (hours > 0) System.currentTimeMillis() + hours * 3_600_000L else 0L
-        gh.update("messages.json", "Duyuru: $title") { Registry.addMessage(it, id, title, body, chip, exp, to = to.uppercase().trim()) }
+        val now = System.currentTimeMillis()
+        val target = to.uppercase().replace(" ", "").trim(',')
+        val signed = Push.sign(seed(), id, now, title, body, chip, target)
+        Push.publish(signed)
+        localMessages(Registry.MsgRow(id, title, body, now, chip, target))
+        if (hasToken) runCatching { gh.update("messages.json", "Duyuru: $title") { Registry.addMessage(it, id, title, body, chip, 0, now, to = target) } }
         id
     }
 
-    suspend fun messages(): List<Registry.MsgRow> = withContext(Dispatchers.IO) { Registry.messages(gh.read("messages.json").text) }
-    suspend fun deleteMessage(id: String) = withContext(Dispatchers.IO) { gh.update("messages.json", "Duyuru sil") { Registry.removeMessage(it, id) } }
+    private fun localMessages(add: Registry.MsgRow? = null, removeId: String? = null): List<Registry.MsgRow> {
+        val cur = Registry.messages(secure.get("sent") ?: "")
+        val next = (listOfNotNull(add) + cur).filter { it.id != removeId }.take(100)
+        if (add != null || removeId != null) secure.put("sent", next.fold("") { acc, m -> Registry.addMessage(acc, m.id, m.title, m.body, m.chip, 0, m.time, m.to) }.let { reorder(it) })
+        return next
+    }
+
+    private fun reorder(json: String): String {
+        // addMessage en yeniyi basa koyar; katlamada sira tersine dondu, duzelt
+        val rows = Registry.messages(json).reversed()
+        return rows.fold("") { acc, m -> Registry.addMessage(acc, m.id, m.title, m.body, m.chip, 0, m.time, m.to) }
+    }
+
+    suspend fun messages(): List<Registry.MsgRow> = withContext(Dispatchers.IO) { localMessages() }
+    suspend fun deleteMessage(id: String) = withContext(Dispatchers.IO) {
+        localMessages(removeId = id)
+        if (hasToken) runCatching { gh.update("messages.json", "Duyuru sil") { Registry.removeMessage(it, id) } }
+    }
 }

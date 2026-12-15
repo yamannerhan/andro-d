@@ -92,6 +92,12 @@ class LicenseManager(
     }
 
     private fun fetchPromos(): String? {
+        // Once onbelleksiz GitHub API: yoneticinin yeni urettigi kod aninda gecerli olur
+        runCatching {
+            val api = Request.Builder().url("https://api.github.com/repos/$repo/contents/promos.json")
+                .header("Accept", "application/vnd.github.raw+json").header("User-Agent", "ERHAN-AI-Android").build()
+            http.newCall(api).execute().use { r -> if (r.isSuccessful) return r.body?.string() }
+        }
         for (br in listOf("main", "master")) {
             val req = Request.Builder().url("https://raw.githubusercontent.com/$repo/$br/promos.json?t=${System.currentTimeMillis() / 60000}")
                 .header("User-Agent", "ERHAN-AI-Android").build()

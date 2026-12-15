@@ -271,6 +271,14 @@ fun SoundPage(vm: MainViewModel) {
         SwitchLine("Arka plan gürültü engelleyici", remember(tick) { s.noiseGate }) { s.noiseGate = it }
         Hint("Telefonun gürültü bastırıcı ve yankı gidericisine ek olarak, konuşmadığın anlardaki uğultuyu kısar; senin sesin net gider.")
     }
+    SectionLabel("Bildirimler")
+    Panel {
+        SwitchLine("Anlık duyurular (uygulama kapalıyken de)", remember(tick) { s.instantPush }) {
+            s.instantPush = it
+            if (it) com.erhanyaman.sari.data.PushService.start(vm.app) else com.erhanyaman.sari.data.PushService.stop(vm.app)
+        }
+        Hint("Açıkken yöneticinin gönderdiği duyurular saniyeler içinde gelir. Bildirim çubuğunda küçük, sessiz bir \"ERHAN AI\" simgesi durur. Kapalıyken en geç 15 dakikada gelir.")
+    }
     SectionLabel("Ortam sesi (ambiyans)")
     Panel {
         SwitchLine("Karaktere göre ortam sesi/müziği", remember(tick) { s.ambienceOn }) { s.ambienceOn = it; if (it) vm.app.ambience.playForChip(vm.app.chips.active.value.id) else vm.app.ambience.stop() }

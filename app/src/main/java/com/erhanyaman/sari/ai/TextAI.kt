@@ -95,7 +95,7 @@ class TextAI(private val http: OkHttpClient, private val secure: SecureStore, pr
         return pick
     }
 
-    suspend fun chat(system: String, history: List<Turn>, provider: Provider? = active(), search: Boolean = false): Answer = withContext(Dispatchers.IO) {
+    suspend fun chat(system: String, history: List<Turn>, provider: Provider? = active(), search: Boolean = false, onDelta: ((String) -> Unit)? = null): Answer = withContext(Dispatchers.IO) {
         val p = provider ?: throw Exception("Bağlı yapay zekâ yok. Ayarlar > Hesap ve Bağlantılar'dan bir API anahtarı ekleyin.")
         logger.log("sohbet", "${p.title} isteği")
         if (p == Provider.OPENAI && chatgpt.status.value.planUsage) {
@@ -104,7 +104,8 @@ class TextAI(private val http: OkHttpClient, private val secure: SecureStore, pr
         val k = key(p) ?: throw Exception("${p.title} bağlı değil.")
         when (p) {
             Provider.GEMINI -> {
-                val r = gemini.generate(system, history.map { GeminiClient.Turn(if (it.user) "user" else "model", it.text) }, useSearch = search)
+                val turns = history.map { GeminiClient.Turn(if (it.user) "user" else "model", it.text) }
+                val r = if (onDelta != null) gemini.stream(system, turns, search, onDelta) else gemini.generate(system, turns, useSearch = search)
                 Answer(r.text, p, r.sources)
             }
             Provider.OPENAI -> {

@@ -91,16 +91,23 @@ class Feed(private val app: SariApp) {
         val body = app.http.newCall(req).execute().use { if (!it.isSuccessful) return@withContext 0; it.body?.string() ?: "" }
         val now = System.currentTimeMillis()
         var n = 0
-        parse(body).filter { (it.expires == 0L || it.expires > now) && !app.inbox.wasShown("msg:" + it.id) }.forEach { m ->
-            if (m.chip.isNotBlank() && m.chip != "*" && app.chips.byId(m.chip) == null) return@forEach
-            // Bireysel duyuru: yalnizca hedef cihaz kimligine
-            if (!forMe(m.to, app.settings.installId)) return@forEach
-            app.inbox.message("duyuru", m.title.ifBlank { "ERHAN AI duyurusu" }, m.body, key = "msg:" + m.id)
-            n++
-            if (!foreground) Notifier.show(app, 9100 + (m.id.hashCode() and 0xFF), m.title.ifBlank { "ERHAN AI" }, m.body, Notifier.CH_UPDATE)
-            else if (app.voice.active) app.voice.sayNotice("Yeni duyuru: ${m.title}. ${m.body}")
-        }
+        parse(body).forEach { m -> if (deliver(m, foreground)) n++ }
         n
+    }
+
+    /** Duyuruyu bir kez gosterir (mesaj kutusu + bildirim/ses). Gosterildiyse true. */
+    @Synchronized
+    fun deliver(m: Msg, foreground: Boolean): Boolean {
+        val now = System.currentTimeMillis()
+        if (m.expires != 0L && m.expires < now) return false
+        if (app.inbox.wasShown("msg:" + m.id)) return false
+        if (m.chip.isNotBlank() && m.chip != "*" && app.chips.byId(m.chip) == null) return false
+        // Bireysel duyuru: yalnizca hedef cihaz kimligine
+        if (!forMe(m.to, app.settings.installId)) return false
+        app.inbox.message("duyuru", m.title.ifBlank { "ERHAN AI duyurusu" }, m.body, key = "msg:" + m.id)
+        Notifier.show(app, 9100 + (m.id.hashCode() and 0xFF), m.title.ifBlank { "ERHAN AI" }, m.body, Notifier.CH_UPDATE)
+        if (foreground && app.voice.active) app.voice.sayNotice("Yeni duyuru: ${m.title}. ${m.body}")
+        return true
     }
 }
 
@@ -108,6 +115,8 @@ class FeedWorker(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
     override suspend fun doWork(): Result {
         val app = applicationContext as SariApp
         runCatching { app.feed.pollMessages(foreground = app.inForeground) }
+        runCatching { app.push.pollOnce() }
+        if (app.settings.instantPush) com.erhanyaman.sari.data.PushService.start(app)
         return Result.success()
     }
 }

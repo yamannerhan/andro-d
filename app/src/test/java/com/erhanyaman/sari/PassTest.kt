@@ -42,6 +42,17 @@ class PassTest {
         assertEquals(2, LicenseCodec.TRUSTED.size)
     }
 
+    @Test fun signedPushMessage() {
+        val keys = listOf(testPub)
+        val good = """{"id": "m1", "time": 1234, "title": "Başlık", "body": "Gövde ğüş", "chip": "", "to": "ERH-AAAAAA", "sig": "7ef5371674156536710444ae1ff18b494144cca00854c4d7d569a49bd3968b9cad0d8691aba43d787babee9be3a05384f383185d2af04ba338bfc34035be6602"}"""
+        val m = com.erhanyaman.sari.data.PushCodec.verify(good, keys)!!
+        assertEquals("Başlık", m.title); assertEquals("ERH-AAAAAA", m.to)
+        assertNull(com.erhanyaman.sari.data.PushCodec.verify(good.replace("Gövde", "Sahte"), keys))
+        assertNull(com.erhanyaman.sari.data.PushCodec.verify(good, LicenseCodec.TRUSTED))
+        assertEquals(good, com.erhanyaman.sari.data.PushCodec.fromNtfyLine(org.json.JSONObject().put("event", "message").put("message", good).toString()))
+        assertNull(com.erhanyaman.sari.data.PushCodec.fromNtfyLine("{\"event\":\"keepalive\"}"))
+    }
+
     @Test fun hashedPromo() {
         val salt = "0011223344556677"
         val data = PromoCodes.encrypt("ERHAN-ABC123", salt, pass)
