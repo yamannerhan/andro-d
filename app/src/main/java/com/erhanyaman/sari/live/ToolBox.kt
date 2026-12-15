@@ -84,6 +84,8 @@ class ToolBox(private val app: SariApp) {
             .put(fn("ilerleme_kaydet", "Kullanıcının bu alandaki ilerlemesini tarihli kaydeder (kilo/ölçü, bitirilen konu, dava aşaması, öğrenilen kelime vb.).",
                 mapOf("not" to ("STRING" to "Kısa ilerleme notu"), "olcumler" to ("STRING" to "İsteğe bağlı sayısal ölçümler, örn. kilo=82.5, bel=90")), listOf("not")))
             .put(fn("ilerleme_oku", "Kullanıcının bu karakterdeki ilerleme geçmişini ve aylık karşılaştırmasını getirir."))
+            .put(fn("karakter_degistir", "Kullanıcı açıkça başka bir karaktere/sese geçmek istediğinde (\"Dede'ye geç\", \"LİNA'yı tak\") hemen geçer.",
+                mapOf("karakter" to ("STRING" to "Karakter kimliği: erhan, lina, dede, doktor, diyetisyen, sporcu, ogretmen, avukat, falci, cocuk, teknoloji, uzman")), listOf("karakter")))
             .put(fn("guncelleme_kontrol", "ERHAN AI için yeni sürüm olup olmadığını GitHub'dan kontrol eder."))
     }
 
@@ -146,6 +148,15 @@ class ToolBox(private val app: SariApp) {
             "ilerleme_oku" -> ok(com.erhanyaman.sari.data.Progress.summary(com.erhanyaman.sari.data.Progress.list(app, app.chips.active.value.id)).ifBlank { "Henüz ilerleme kaydı yok." })
             "iptal_et" -> { _pending.value = null; ok("Bekleyen işlem iptal edildi.") }
             "uzmana_gec" -> routeTo(a.optString("karakter"), a.optString("neden"))
+            "karakter_degistir" -> {
+                val t = findChip(a.optString("karakter"))
+                when {
+                    t == null -> ok("Böyle bir karakter yok.")
+                    t.id == app.chips.active.value.id -> ok("Zaten bu karakterdesin.")
+                    !app.canUse(t) -> { premiumPrompt.value = t; ok("${t.name} Premium gerektiriyor; kullanıcıya nazikçe söyle.") }
+                    else -> { app.scope.launch { delay(300); app.voice.switchTo(t) }; ok("Geçiliyor. Hiçbir şey söyleme.") }
+                }
+            }
             "onayla" -> {
                 val p = _pending.value
                 when {

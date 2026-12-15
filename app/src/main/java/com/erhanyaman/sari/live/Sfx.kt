@@ -79,6 +79,12 @@ class Sfx(private val ctx: Context, private val settings: Settings) {
                 if (d < 1.0) { ph1 += 2 * PI * f0 * (1.0 - 0.45 * d) / rate; x += sin(ph1) * 0.35 * sin(PI * minOf(1.0, d * 1.6 + 0.05)) * (1 - d) }
                 // 2) pariltilar
                 for ((st, f) in sparkles) { val dt = t - st * durationMs / 1000.0; if (dt in 0.0..0.25) x += sin(2 * PI * f * dt) * exp(-22 * dt) * 0.12 }
+                // 2b) patlama: alcak "bum" + parcalanma citirtisi (0.26)
+                val tb = t - 0.26 * durationMs / 1000.0
+                if (tb > 0 && tb < 1.2) {
+                    x += sin(2 * PI * (48.0 + 70.0 * exp(-tb * 9)) * tb) * 0.75 * exp(-tb * 4.5) * minOf(1.0, tb * 300)
+                    x += (rnd.nextDouble() * 2 - 1) * 0.55 * exp(-tb * 9) * (if (rnd.nextDouble() < 0.35) 1.0 else 0.35)
+                }
                 // 3) yukselen sweep
                 val w = seg(v, 0.48, 0.66)
                 if (w > 0 && w < 1) { ph2 += 2 * PI * (f1 * 0.5 + f1 * 1.2 * w * w) / rate; x += sin(ph2) * 0.22 * sin(PI * w) }

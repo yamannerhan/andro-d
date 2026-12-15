@@ -268,14 +268,16 @@ fun SoundPage(vm: MainViewModel) {
             Text("x${"%.1f".format(g)}", color = TextDim, fontFamily = FontFamily.Monospace, fontSize = 18.sp)
         }
         Hint("Seni zor duyuyorsa artır; etraf gürültülüyse azalt. Bir sonraki konuşmada geçerli olur.")
+        SwitchLine("Arka plan gürültü engelleyici", remember(tick) { s.noiseGate }) { s.noiseGate = it }
+        Hint("Telefonun gürültü bastırıcı ve yankı gidericisine ek olarak, konuşmadığın anlardaki uğultuyu kısar; senin sesin net gider.")
     }
     SectionLabel("Ortam sesi (ambiyans)")
     Panel {
         SwitchLine("Karaktere göre ortam sesi/müziği", remember(tick) { s.ambienceOn }) { s.ambienceOn = it; if (it) vm.app.ambience.playForChip(vm.app.chips.active.value.id) else vm.app.ambience.stop() }
         Row(verticalAlignment = Alignment.CenterVertically) {
             val v = remember(tick) { s.ambienceVolume }
-            GoldSlider(v, { s.ambienceVolume = it; vm.app.ambience.refresh() }, Modifier.weight(1f).padding(horizontal = 10.dp), 0f..0.6f)
-            Text("%${(v / 0.6f * 100).toInt()}", color = TextDim, fontFamily = FontFamily.Monospace, fontSize = 18.sp)
+            GoldSlider(v, { s.ambienceVolume = it; vm.app.ambience.refresh() }, Modifier.weight(1f).padding(horizontal = 10.dp), 0f..1f)
+            Text("%${(v * 100).toInt()}", color = TextDim, fontFamily = FontFamily.Monospace, fontSize = 18.sp)
         }
         Hint("Falcıda mistik müzik, Dede'de şömine çıtırtısı (hikâyenin konusuna göre orman, deniz, gece, yağmur), Çocukta neşeli melodi, Sporcuda ritim çalar. Asistan konuşurken kendiliğinden kısılır.")
         SwitchLine("Açılışta sesli karşılama", remember(tick) { s.startupGreeting }) { s.startupGreeting = it }

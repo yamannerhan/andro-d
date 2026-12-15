@@ -99,6 +99,7 @@ class VoiceSession(private val app: SariApp) {
     @Volatile private var speakerMute = false
     /** Uzun anlatim (hikaye/masal/ders): anlatirken mikrofon sesi gonderilmez, parca bitince otomatik devam edilir. */
     @Volatile private var narrating = false
+    private var switchAsked = false
     private var continuations = 0
     private var resumeNarration = false
 
@@ -114,7 +115,8 @@ class VoiceSession(private val app: SariApp) {
 
     private val mic = Mic { buf, n, rms ->
         if (!client.setupDone) return@Mic
-        val muted = (speakerMute || narrating) && (player.playing || player.pending)
+        // Yari-cift yonlu: asistan hoparlorden konusurken (ve hemen ardindaki yanki kuyrugunda) mikrofon gonderilmez
+        val muted = (speakerMute || narrating) && player.audible
         _level.value = if (muted) _level.value else maxOf(rms, _level.value * 0.6f)
         if (!muted) client.send(LiveProtocol.audio(buf, n))
     }
@@ -197,7 +199,7 @@ class VoiceSession(private val app: SariApp) {
         handoff = handoffQuestion?.takeIf { it.isNotBlank() }
         greetOnConnect = handoff == null && app.settings.greetOnSwitch
         // Animasyonun "goz acilisi" anina denk gelmesi icin yeniden baglanma biraz gecikmeli baslar
-        app.scope.launch { delay(if (app.settings.highQuality) 900 else 400); restartForChip() }
+        app.scope.launch { delay(250); restartForChip() }
     }
 
     private fun startInternal() {
@@ -340,7 +342,8 @@ class VoiceSession(private val app: SariApp) {
                 if (retries == 0 && introChip == null) app.inbox.notify("baglanti", "Gemini ses bağlantısı başarılı", "Zeka motoru: ${relay?.title ?: "Gemini"}", key = "conn:first")
                 speakerMute = !AudioRoute.headsetConnected(app)
                 mic.gain = app.settings.micGain
-                mic.useCommunication = false
+                mic.useCommunication = true
+                mic.noiseGate = app.settings.noiseGate
                 if (introChip == null && _micOn.value && !mic.start()) { _error.value = "Mikrofon açılamadı (izin veya başka uygulama kullanıyor)."; app.sfx.error(); stop(false); _state.value = LiveState.ERROR; return }
                 setState(LiveState.LISTENING)
                 if (introChip != null) {
@@ -373,6 +376,12 @@ class VoiceSession(private val app: SariApp) {
                 discardTurn = false
                 if (asstBuf.isNotEmpty()) commitAssistant()
                 userBuf.append(e.text)
+                // Sesli karakter degistirme: model beklenmeden aninda gecilir
+                if (!switchAsked && userBuf.length < 80) Switcher.match(userBuf.toString(), app.chips.chips.value, app.chips.active.value.id)?.let { target ->
+                    switchAsked = true
+                    if (!app.canUse(target)) { app.tools.premiumPrompt.value = target }
+                    else { discardTurn = true; player.flush(); app.scope.launch { switchTo(target) }; return }
+                }
                 if (Narration.isRequest(userBuf.toString())) { narrating = true; continuations = 0; app.ambience.storyHint(userBuf.toString()) }
                 app.tools.lastUserUtterance = userBuf.toString()
                 app.tools.lastUserUtteranceAt = System.currentTimeMillis()
@@ -395,6 +404,10 @@ class VoiceSession(private val app: SariApp) {
                 if (gate != false && !discardTurn) showLive(false, asstBuf.toString())
             }
             LiveProtocol.Event.Interrupted -> {
+                if (speakerMute && player.audible && !narrating) {
+                    // Hoparlorde mikrofon zaten kapaliyken gelen kesinti yankidir: calan cumle kesilmesin
+                    app.logger.log("canli", "Yankı kaynaklı kesinti yok sayıldı."); commitAssistant(); return
+                }
                 if (narrating && continuations < 15) {
                     // Anlatim kesildiyse (gurultu vb.) kaldigi yerden surdur
                     app.logger.log("canli", "Anlatım kesildi, devam ettiriliyor.")
@@ -415,6 +428,7 @@ class VoiceSession(private val app: SariApp) {
                     return
                 }
                 val said = asstBuf.toString()
+                switchAsked = false
                 commitUser(); commitAssistant()
                 gate = null; held.clear()
                 if (narrating) {

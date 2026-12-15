@@ -20,7 +20,18 @@ class Mic(private val onChunk: (ByteArray, Int, Float) -> Unit) {
     /** Yazilim kazanci (mikrofon hassasiyeti). Yumusak kirpma ile bozulmadan yukseltir. */
     @Volatile var gain = 1.8f
     /** true: yanki giderici iletisim kaynagi (kulakliksiz cift yonlu konusma icin). */
-    @Volatile var useCommunication = false
+    @Volatile var useCommunication = true
+    /** Arka plan gurultusu tabani (otomatik olculur); altindaki sesler bastirilir, konusma net kalir. */
+    @Volatile private var noiseFloor = 0.01f
+    @Volatile var noiseGate = true
+
+    private fun attenuate(b: ByteArray, n: Int, k: Float) {
+        var i = 0
+        while (i + 1 < n) {
+            val v = (((b[i + 1].toInt() shl 8) or (b[i].toInt() and 0xFF)).toShort() * k).toInt()
+            b[i] = (v and 0xFF).toByte(); b[i + 1] = ((v shr 8) and 0xFF).toByte(); i += 2
+        }
+    }
 
     private fun amplify(b: ByteArray, n: Int, g: Float) {
         var i = 0
@@ -50,7 +61,7 @@ class Mic(private val onChunk: (ByteArray, Int, Float) -> Unit) {
         } catch (e: Exception) { return false }
         if (r.state != AudioRecord.STATE_INITIALIZED) { r.release(); return false }
         val sid = r.audioSessionId
-        if (useCommunication && AcousticEchoCanceler.isAvailable()) AcousticEchoCanceler.create(sid)?.let { it.enabled = true; effects += it }
+        if (AcousticEchoCanceler.isAvailable()) AcousticEchoCanceler.create(sid)?.let { it.enabled = true; effects += it }
         if (NoiseSuppressor.isAvailable()) NoiseSuppressor.create(sid)?.let { it.enabled = true; effects += it }
         if (AutomaticGainControl.isAvailable()) AutomaticGainControl.create(sid)?.let { it.enabled = true; effects += it }
         rec = r
@@ -60,7 +71,14 @@ class Mic(private val onChunk: (ByteArray, Int, Float) -> Unit) {
             val buf = ByteArray(3200) // 100 ms
             while (running) {
                 val n = r.read(buf, 0, buf.size)
-                if (n > 0) { if (gain != 1f) amplify(buf, n, gain); onChunk(buf, n, rms(buf, n)) }
+                if (n > 0) {
+                    if (gain != 1f) amplify(buf, n, gain)
+                    var level = rms(buf, n)
+                    // Gurultu tabani: sessiz anlarda yavasca ogrenilir, konusmada hizla yukselmez
+                    noiseFloor = if (level < noiseFloor) noiseFloor * 0.9f + level * 0.1f else noiseFloor * 0.999f + level * 0.001f
+                    if (noiseGate && level < noiseFloor * 1.8f + 0.004f) { attenuate(buf, n, 0.15f); level *= 0.15f }
+                    onChunk(buf, n, level)
+                }
             }
         }, "erhanai-mic").apply { start() }
         return true
@@ -139,6 +157,7 @@ class Player(private val onLevel: (Float) -> Unit, private val onIdle: () -> Uni
                 }
                 val g = generation
                 playing = true
+                lastAudioAt = System.currentTimeMillis()
                 onLevel(Mic.rms(chunk, chunk.size))
                 var off = 0
                 while (off < chunk.size && running && g == generation) {
@@ -161,6 +180,9 @@ class Player(private val onLevel: (Float) -> Unit, private val onIdle: () -> Uni
     }
 
     val pending: Boolean get() = queue.isNotEmpty()
+    @Volatile var lastAudioAt = 0L
+    /** Hoparlorden ses cikiyor mu (tampondaki son parca dahil ~0.8 sn kuyruk). */
+    val audible: Boolean get() = playing || pending || System.currentTimeMillis() - lastAudioAt < 800
 
     fun stop() {
         running = false

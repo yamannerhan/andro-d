@@ -31,6 +31,17 @@ class PassTest {
         assertNull(PassCodec.decode(pass.replace("ERHN-AIAQA", "ERHN-AIAQB"), testPub))
     }
 
+    @Test fun multiCharacterCard() {
+        val p = PassCodec.decode("ERHN-AMBAA-AQKBM-GA2DQ-PAECA-AAAAA-BGZPY-RR5PJ-DBHE4-BMR75-HEFX6-ALFZG-AGK6N-LRTMX-G44O2-CKDJI-C2FEC-XMZWQ-NSFPL-UYIJM-CTSJR-6LE3M-BIJKA-LX3TY-GDGBZ-7W3RI-FQG", testPub)!!
+        assertEquals(listOf("dede", "falci"), p.chips)
+        assertTrue(p.opens("dede") && p.opens("falci") && !p.opens("doktor"))
+        assertEquals(2 * 86_400_000L, p.durationMs())
+        assertTrue(Feed.forMe("", "ERH-AAAAAA"))
+        assertTrue(Feed.forMe("erh-aaaaaa, ERH-BBBBBB", "ERH-AAAAAA"))
+        assertFalse(Feed.forMe("ERH-BBBBBB", "ERH-AAAAAA"))
+        assertEquals(2, LicenseCodec.TRUSTED.size)
+    }
+
     @Test fun hashedPromo() {
         val salt = "0011223344556677"
         val data = PromoCodes.encrypt("ERHAN-ABC123", salt, pass)

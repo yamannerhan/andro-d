@@ -24,6 +24,14 @@ class AdminCryptoTest {
         assertEquals("ERHN-AIAQA-AYBAI-BQIBP-7BEAA-AAAAD-ST5YS-G6H4H-GX2PY-ONDET-L4GUV-MW265-RCO4Q-PNUMR-G6NOG-LZ6WP-PACS6-5LGDB-JLC3K-BQXIZ-LCWHQ-NQAR2-53K72-CI4OD-SNZCX-XMQ4U-CQ", m.key)
     }
 
+    @Test fun multiCharacterIdenticalToReference() {
+        val m = Crypto.makeMulti(seed, 2, 2, listOf("dede", "falci"), 0, Crypto.unhex("0a0b0c0d0e0f"))
+        assertEquals("ERHN-AMBAA-AQKBM-GA2DQ-PAECA-AAAAA-BGZPY-RR5PJ-DBHE4-BMR75-HEFX6-ALFZG-AGK6N-LRTMX-G44O2-CKDJI-C2FEC-XMZWQ-NSFPL-UYIJM-CTSJR-6LE3M-BIJKA-LX3TY-GDGBZ-7W3RI-FQG", m.key)
+        assertEquals(0, Crypto.maskOf(emptyList()))
+        assertEquals("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60", Crypto.parseSeed("9D61B19DEFFD5A60BA844AF492EC2CC44449C5697B326919703BAC031CAE7F60\n".toByteArray()))
+        assertEquals("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60", Crypto.parseSeed(seed))
+    }
+
     @Test fun promoRoundTripHidesCode() {
         val json = Registry.addPromo("", "ERHAN-ABC123", "ERHN-XYZ", "2027-01-01", "not", "DEDE · 1 gün", salt = "0011223344556677")
         assertFalse(json.contains("ERHAN-ABC123"))

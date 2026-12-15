@@ -54,11 +54,11 @@ object Registry {
         return pretty(o)
     }
 
-    fun addMessage(text: String, id: String, title: String, body: String, chip: String, expires: Long, time: Long = System.currentTimeMillis()): String {
+    fun addMessage(text: String, id: String, title: String, body: String, chip: String, expires: Long, time: Long = System.currentTimeMillis(), to: String = ""): String {
         val o = obj(text)
         val old = o.optJSONArray("messages") ?: JSONArray()
         val a = JSONArray()
-        a.put(JSONObject().put("id", id).put("title", title).put("body", body).put("time", time).put("chip", chip).put("expires", expires))
+        a.put(JSONObject().put("id", id).put("title", title).put("body", body).put("time", time).put("chip", chip).put("expires", expires).apply { if (to.isNotBlank()) put("to", to) })
         for (i in 0 until minOf(old.length(), 49)) a.put(old.get(i))
         o.put("messages", a)
         return pretty(o)
@@ -73,10 +73,10 @@ object Registry {
         return pretty(o)
     }
 
-    data class MsgRow(val id: String, val title: String, val body: String, val time: Long, val chip: String)
+    data class MsgRow(val id: String, val title: String, val body: String, val time: Long, val chip: String, val to: String = "")
 
     fun messages(text: String): List<MsgRow> {
         val a = obj(text).optJSONArray("messages") ?: return emptyList()
-        return (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { MsgRow(it.optString("id"), it.optString("title"), it.optString("body"), it.optLong("time"), it.optString("chip")) }
+        return (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { MsgRow(it.optString("id"), it.optString("title"), it.optString("body"), it.optLong("time"), it.optString("chip"), it.optString("to")) }
     }
 }

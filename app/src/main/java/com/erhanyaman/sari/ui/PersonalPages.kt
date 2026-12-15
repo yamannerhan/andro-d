@@ -344,6 +344,12 @@ fun PromoPage(vm: MainViewModel) {
         if (msg.isNotBlank()) Text(msg, color = if (st.valid) Color(0xFF6BE38A) else Color(0xFFFF8A80))
     }
     Panel { Text("Lisans durumu", color = Gold, fontWeight = FontWeight.Bold); Text(st.text, color = Color(0xFFEDE9E1)) }
+    Panel {
+        Text("Cihaz kimliğin", color = Gold, fontWeight = FontWeight.Bold)
+        val clip = androidx.compose.ui.platform.LocalClipboardManager.current
+        Text(app.settings.installId, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { clip.setText(androidx.compose.ui.text.AnnotatedString(app.settings.installId)) })
+        Hint("Sana özel kod veya mesaj gönderilmesi için bu kimliği yöneticiye ilet (dokununca kopyalanır).")
+    }
     val passes by app.passes.list.collectAsState()
     if (passes.isNotEmpty()) Panel {
         Text("Karakter kartların", color = Gold, fontWeight = FontWeight.Bold)

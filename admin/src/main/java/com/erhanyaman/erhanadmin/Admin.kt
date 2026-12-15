@@ -17,6 +17,7 @@ class Admin(context: Context) {
 
     // ---- kurulum ----
     val hasKey: Boolean get() = secure.get("seed") != null
+    val keyKind: String get() = prefs.getString("seed_kind", "") ?: ""
     val hasToken: Boolean get() = !secure.get("gh_token").isNullOrBlank()
     val hasPin: Boolean get() = prefs.getString("pin_h", null) != null
 
@@ -29,9 +30,11 @@ class Admin(context: Context) {
         val h = hex.trim().lowercase().filter { it in '0'..'9' || it in 'a'..'f' }
         if (h.length != 64) return "Özel anahtar 64 karakterlik hex olmalı (masaüstündeki gizli anahtar dosyasının içeriği)."
         val pub = runCatching { Crypto.publicKey(h) }.getOrNull() ?: return "Anahtar okunamadı."
-        if (pub != BuildConfig.PUBLIC_KEY_HEX) return "Bu anahtar ERHAN AI'nin açık anahtarıyla eşleşmiyor; bununla üretilen seriler çalışmaz. Kaydedilmedi."
+        val which = when (pub) { BuildConfig.PUBLIC_KEY_HEX -> "masaüstü (SARI) anahtarı"; BuildConfig.MOBILE_PUBLIC_KEY_HEX -> "ERHAN AI yönetici anahtarı"; else -> null }
+            ?: return "Bu anahtar ERHAN AI'nin tanıdığı anahtarlardan biri değil; bununla üretilen kodlar çalışmaz. Kaydedilmedi."
         secure.put("seed", h)
-        return "Özel anahtar doğrulandı ve şifreli kaydedildi."
+        prefs.edit().putString("seed_kind", which).apply()
+        return "Özel anahtar doğrulandı ($which) ve şifreli kaydedildi."
     }
 
     fun setToken(t: String) = secure.put("gh_token", t.trim())
@@ -69,6 +72,19 @@ class Admin(context: Context) {
         Issued(System.currentTimeMillis(), "Kart", m.key, m.id, label, "").also { remember(it) }
     }
 
+    /** Coklu karakter / sureli anahtar (ERHN v3). chips bos = tum karakterler. */
+    suspend fun createMulti(unit: Int, amount: Int, chips: List<String>, note: String, activateDays: Int): Issued = withContext(Dispatchers.IO) {
+        val m = Crypto.makeMulti(seed(), unit, amount, chips, activateDays)
+        val plan = if (unit == 6) "sinirsiz" else "${amount}${listOf("", "saat", "gun", "hafta", "ay", "yil")[unit]}"
+        val chipText = if (chips.isEmpty()) "*" else chips.joinToString(",")
+        gh.update("licenses.json", "Anahtar ekle: $chipText $plan ${m.id}") {
+            Registry.addKey(it, m.id, plan, note, mapOf("type" to "kart", "chip" to chipText, "unit" to unit, "amount" to amount))
+        }
+        val names = if (chips.isEmpty()) "Tüm karakterler" else chips.joinToString(", ") { Crypto.CHIP_NAMES[Crypto.CHIPS.indexOf(it)] }
+        val label = "$names · " + (if (unit == 6) "Sınırsız" else "$amount " + listOf("", "saat", "gün", "hafta", "ay", "yıl")[unit])
+        Issued(System.currentTimeMillis(), "Anahtar", m.key, m.id, label, "").also { remember(it) }
+    }
+
     /** Promosyon kodu: once kart/seri uretilir, sonra kod promos.json'a (ozet + sifreli) eklenir. */
     suspend fun createPromo(code: String, base: Issued, expires: String, note: String): Issued = withContext(Dispatchers.IO) {
         val c = code.trim().uppercase()
@@ -82,10 +98,10 @@ class Admin(context: Context) {
     suspend fun disablePromo(code: String) = withContext(Dispatchers.IO) { gh.update("promos.json", "Promosyon kapat") { Registry.setPromoStatus(it, code, "disabled") } }
     suspend fun keys(): List<Registry.KeyRow> = withContext(Dispatchers.IO) { Registry.keys(gh.read("licenses.json").text) }
 
-    suspend fun sendMessage(title: String, body: String, chip: String, hours: Int): String = withContext(Dispatchers.IO) {
+    suspend fun sendMessage(title: String, body: String, chip: String, hours: Int, to: String = ""): String = withContext(Dispatchers.IO) {
         val id = "m" + System.currentTimeMillis().toString(36)
         val exp = if (hours > 0) System.currentTimeMillis() + hours * 3_600_000L else 0L
-        gh.update("messages.json", "Duyuru: $title") { Registry.addMessage(it, id, title, body, chip, exp) }
+        gh.update("messages.json", "Duyuru: $title") { Registry.addMessage(it, id, title, body, chip, exp, to = to.uppercase().trim()) }
         id
     }
 

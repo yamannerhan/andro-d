@@ -191,7 +191,11 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
         u?.let { uri -> runCatching { ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } }.getOrNull()?.let { sendBytes(jpeg(it)) } }
     }
     val filePick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { u -> u?.let { vm.analyzeFileToChat(ctx, it) } }
-    fun send() { val t = input.trim(); if (t.isEmpty()) return; input = ""; if (app.voice.active) app.voice.sendText(t) else vm.sendChat(t) }
+    fun send() {
+        val t = input.trim(); if (t.isEmpty()) return; input = ""
+        com.erhanyaman.sari.live.Switcher.match(t, app.chips.chips.value, chip.id)?.let { vm.selectCharacter(it); return }
+        if (app.voice.active) app.voice.sendText(t) else if (app.settings.autoListen && app.gemini.apiKey != null) { activity.startVoice(); app.voice.sendText(t) } else vm.sendChat(t)
+    }
 
     ModalNavigationDrawer(drawerState = drawer, drawerContent = { AppDrawer(vm, nav) { scope.launch { drawer.close() } } }) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {

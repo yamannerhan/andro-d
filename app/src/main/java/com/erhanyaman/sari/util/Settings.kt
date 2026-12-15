@@ -90,9 +90,15 @@ class Settings(context: Context) {
     var userName: String get() = s("user_name", "Erhan"); set(v) = setS("user_name", v)
 
     var ambienceOn: Boolean get() = b("amb_on", true); set(v) = setB("amb_on", v)
-    var ambienceVolume: Float get() = p.getFloat("amb_vol", 0.22f); set(v) { p.edit().putFloat("amb_vol", v).apply(); bump() }
+    var ambienceVolume: Float get() = p.getFloat("amb_vol2", 0.10f); set(v) { p.edit().putFloat("amb_vol2", v).apply(); bump() }
+    /** Bireysel duyurular icin bu kurulumun kimligi (yoneticiye soylenir). */
+    val installId: String get() = s("install_id", "").ifBlank {
+        val al = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; val r = java.security.SecureRandom()
+        ("ERH-" + (1..6).map { al[r.nextInt(al.length)] }.joinToString("")).also { p.edit().putString("install_id", it).apply() }
+    }
     var autoListen: Boolean get() = b("auto_listen", true); set(v) = setB("auto_listen", v)
-    var micGain: Float get() = p.getFloat("mic_gain", 1.8f); set(v) { p.edit().putFloat("mic_gain", v).apply(); bump() }
+    var micGain: Float get() = p.getFloat("mic_gain2", 1.5f); set(v) { p.edit().putFloat("mic_gain2", v).apply(); bump() }
+    var noiseGate: Boolean get() = b("noise_gate", true); set(v) = setB("noise_gate", v)
     var startupGreeting: Boolean get() = b("startup_greet", true); set(v) = setB("startup_greet", v)
     var greetOnSwitch: Boolean get() = b("greet_switch", true); set(v) = setB("greet_switch", v)
     var updateRemindHours: Int get() = p.getInt("upd_remind_h", 6); set(v) { p.edit().putInt("upd_remind_h", v).apply(); bump() }

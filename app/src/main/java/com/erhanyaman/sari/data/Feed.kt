@@ -28,7 +28,7 @@ import java.util.concurrent.TimeUnit
  * Uygulama aciksa her 45 sn'de, kapaliyken WorkManager ile ~15 dk'da bir bakilir.
  */
 class Feed(private val app: SariApp) {
-    data class Msg(val id: String, val title: String, val body: String, val time: Long, val chip: String, val expires: Long)
+    data class Msg(val id: String, val title: String, val body: String, val time: Long, val chip: String, val expires: Long, val to: String = "")
 
     /** Ana ekranda gosterilecek guncelleme teklifi. */
     val updateOffer = MutableStateFlow<Updater.Release?>(null)
@@ -70,9 +70,11 @@ class Feed(private val app: SariApp) {
             (0 until a.length()).mapNotNull { i ->
                 val o = a.optJSONObject(i) ?: return@mapNotNull null
                 val id = o.optString("id"); if (id.isBlank()) return@mapNotNull null
-                Msg(id, o.optString("title"), o.optString("body"), o.optLong("time"), o.optString("chip"), o.optLong("expires"))
+                Msg(id, o.optString("title"), o.optString("body"), o.optLong("time"), o.optString("chip"), o.optLong("expires"), o.optString("to"))
             }
         }.getOrDefault(emptyList())
+
+        fun forMe(to: String, myId: String): Boolean = to.isBlank() || to.split(',', ' ', ';').map { it.trim().uppercase() }.filter { it.isNotBlank() }.contains(myId.uppercase())
 
         fun schedule(ctx: Context) {
             val req = PeriodicWorkRequestBuilder<FeedWorker>(15, TimeUnit.MINUTES)
@@ -91,6 +93,8 @@ class Feed(private val app: SariApp) {
         var n = 0
         parse(body).filter { (it.expires == 0L || it.expires > now) && !app.inbox.wasShown("msg:" + it.id) }.forEach { m ->
             if (m.chip.isNotBlank() && m.chip != "*" && app.chips.byId(m.chip) == null) return@forEach
+            // Bireysel duyuru: yalnizca hedef cihaz kimligine
+            if (!forMe(m.to, app.settings.installId)) return@forEach
             app.inbox.message("duyuru", m.title.ifBlank { "ERHAN AI duyurusu" }, m.body, key = "msg:" + m.id)
             n++
             if (!foreground) Notifier.show(app, 9100 + (m.id.hashCode() and 0xFF), m.title.ifBlank { "ERHAN AI" }, m.body, Notifier.CH_UPDATE)

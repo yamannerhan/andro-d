@@ -18,6 +18,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -110,28 +111,112 @@ private fun Lock(admin: Admin, onOk: () -> Unit) {
 
 @Composable
 private fun Home(admin: Admin) {
-    var tab by remember { mutableIntStateOf(if (admin.hasKey && admin.hasToken) 0 else 5) }
-    val tabs = listOf("Kart", "Seri", "Promosyon", "Duyuru", "Kayıtlar", "Ayarlar")
+    var tab by remember { mutableIntStateOf(if (admin.hasKey && admin.hasToken) 0 else 3) }
+    val tabs = listOf("🔑 Kod Üret", "🔔 Bildirim", "📋 Kayıtlar", "⚙ Ayarlar")
     Column(Modifier.fillMaxSize().systemBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("ERHAN AI", color = Red, fontWeight = FontWeight.Black, fontSize = 22.sp)
             Text("  Yönetici", color = Gold, fontSize = 18.sp)
         }
-        ScrollableTabRow(tab, edgePadding = 8.dp, containerColor = Color.Black, contentColor = Gold) {
-            tabs.forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t) }) }
+        TabRow(tab, containerColor = Color.Black, contentColor = Gold) {
+            tabs.forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t, fontSize = 12.sp, maxLines = 1) }) }
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (tab != 5 && (!admin.hasKey || !admin.hasToken)) Text("Önce Ayarlar sekmesinden özel anahtarı ve GitHub jetonunu gir.", color = Red)
+            if (tab != 3 && (!admin.hasKey || !admin.hasToken)) Text("Önce ⚙ Ayarlar sekmesinden imza anahtarını ve GitHub jetonunu gir.", color = Red)
             when (tab) {
-                0 -> PassTab(admin)
-                1 -> SerialTab(admin)
-                2 -> PromoTab(admin)
-                3 -> MessageTab(admin)
-                4 -> RecordsTab(admin)
+                0 -> CodeTab(admin)
+                1 -> MessageTab(admin)
+                2 -> RecordsTab(admin)
                 else -> SettingsTab(admin)
             }
         }
     }
+}
+
+/** Coklu secim: "Tumu" veya bir/birkac karakter. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CharacterPicker(all: Boolean, selected: Set<String>, onAll: () -> Unit, onToggle: (String) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text((if (all) "✓ " else "") + "Tüm karakterler", color = if (all) Color.Black else Color.White, fontSize = 13.sp,
+            modifier = Modifier.background(if (all) Gold else Color(0xFF241A1C), RoundedCornerShape(12.dp)).clickable { onAll() }.padding(horizontal = 10.dp, vertical = 7.dp))
+        Crypto.CHIPS.drop(1).forEachIndexed { i, id ->
+            val on = !all && id in selected
+            Text((if (on) "✓ " else "") + Crypto.CHIP_NAMES[i + 1], color = if (on) Color.Black else Color.White, fontSize = 13.sp,
+                modifier = Modifier.background(if (on) Gold else Color(0xFF241A1C), RoundedCornerShape(12.dp)).clickable { onToggle(id) }.padding(horizontal = 10.dp, vertical = 7.dp))
+        }
+    }
+}
+
+@Composable
+private fun CodeTab(admin: Admin) {
+    var kind by remember { mutableIntStateOf(0) } // 0 promosyon, 1 anahtar, 2 masaustu seri
+    var all by remember { mutableStateOf(true) }
+    val sel = remember { mutableStateListOf<String>() }
+    var unit by remember { mutableIntStateOf(2) }
+    var amount by remember { mutableStateOf("1") }
+    var plan by remember { mutableIntStateOf(1) }
+    var code by remember { mutableStateOf(Crypto.randomCode()) }
+    var expires by remember { mutableStateOf(SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(System.currentTimeMillis() + 30L * 86_400_000L))) }
+    var note by remember { mutableStateOf("") }
+    var device by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var msg by remember { mutableStateOf("") }
+    var made by remember { mutableStateOf<Admin.Issued?>(null) }
+    val scope = rememberCoroutineScope()
+    val unitWord = listOf("", "saat", "gün", "hafta", "ay", "yıl")
+    Box2 {
+        Text("Ne üretilsin?", color = Gold, fontWeight = FontWeight.Bold)
+        Chips(listOf("Promosyon kodu", "Lisans anahtarı", "Masaüstü seri (SARI)"), kind) { kind = it; made = null; msg = "" }
+        Text(when (kind) {
+            0 -> "Kısa, akılda kalır bir kod (ör. ERHAN-7KQ2PX). Birden çok kişi kullanabilir. Kod depoya açık yazılmaz; kullanıcı girince otomatik doğrulanır ve açılır."
+            1 -> "Tek kişilik uzun anahtar (ERHN-…). Seçtiğin karakterleri seçtiğin süre boyunca açar; süre kullanıcı girdiği anda başlar."
+            else -> "Masaüstü SARI ile birebir uyumlu seri anahtar; tüm premium karakterleri açar." + if (admin.keyKind.contains("yönetici")) " (Not: yönetici anahtarıyla üretilen seri yalnızca telefonda çalışır.)" else ""
+        }, color = Dim, fontSize = 13.sp)
+    }
+    if (kind != 2) Box2 {
+        Text("Hangi karakterler açılsın?", color = Gold, fontWeight = FontWeight.Bold)
+        CharacterPicker(all, sel.toSet(), onAll = { all = true; sel.clear() }) { id -> all = false; if (id in sel) sel.remove(id) else sel.add(id); if (sel.isEmpty()) all = true }
+        Text("Süre", color = Gold, fontWeight = FontWeight.Bold)
+        Chips(Crypto.UNITS.values.toList(), unit - 1) { unit = it + 1 }
+        if (unit != 6) Field(amount, "Kaç ${unitWord[unit]}?", { amount = it.filter { c -> c.isDigit() }.take(4) }, number = true)
+    } else Box2 {
+        Text("Plan", color = Gold, fontWeight = FontWeight.Bold)
+        Chips(listOf("Günlük", "Haftalık", "Yıllık", "Sınırsız"), plan) { plan = it }
+    }
+    Box2 {
+        if (kind == 0) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { Field(code, "Promosyon kodu", { code = it.uppercase().filter { c -> c.isLetterOrDigit() || c == '-' }.take(32) }) }
+                TextButton(onClick = { code = Crypto.randomCode() }) { Text("Rastgele") }
+            }
+            Field(expires, "Kodun son kullanım tarihi (YYYY-AA-GG, boş = süresiz)", { expires = it.take(10) })
+        }
+        Field(note, if (kind == 0) "Kullanıcıya gösterilecek not" else "Not (kime verildi)", { note = it })
+        Field(device, "İsteğe bağlı: kişiye mesajla gönder (cihaz kimliği, ör. ERH-AB12CD)", { device = it.uppercase().take(40) })
+        Button(enabled = !busy && (kind != 0 || code.length >= 4), onClick = {
+            busy = true; msg = ""; made = null
+            scope.launch {
+                runCatching {
+                    val n = amount.toIntOrNull()?.coerceAtLeast(1) ?: 1
+                    val chips = if (all) emptyList() else sel.toList()
+                    val r = when (kind) {
+                        0 -> admin.createPromo(code, admin.createMulti(unit, n, chips, "promo $code", 0), expires, note)
+                        1 -> admin.createMulti(unit, n, chips, note, 365)
+                        else -> admin.createSerial(Crypto.PLANS.keys.toList()[plan], note, 365)
+                    }
+                    if (device.isNotBlank()) {
+                        val shown = if (r.code.isNotBlank()) r.code else r.key
+                        admin.sendMessage("Sana özel ERHAN AI kodu 🎁", "${r.label}\nKodun: $shown\nMenü > Promosyon Kodu bölümüne yapıştır.", "", 24 * 30, device)
+                    }
+                    r
+                }.onSuccess { made = it; if (kind == 0) code = Crypto.randomCode() }.onFailure { msg = it.message ?: it.javaClass.simpleName }
+                busy = false
+            }
+        }) { Text(if (busy) "Oluşturuluyor ve GitHub'a gönderiliyor…" else "Üret ve GitHub'a gönder") }
+        if (msg.isNotBlank()) Text("Hata: $msg", color = Red)
+    }
+    Result(made)
 }
 
 @Composable
@@ -152,108 +237,12 @@ private fun Result(i: Admin.Issued?) {
 }
 
 @Composable
-private fun PassTab(admin: Admin) {
-    var chip by remember { mutableIntStateOf(0) }
-    var unit by remember { mutableIntStateOf(2) }
-    var amount by remember { mutableStateOf("1") }
-    var note by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-    var msg by remember { mutableStateOf("") }
-    var made by remember { mutableStateOf<Admin.Issued?>(null) }
-    val scope = rememberCoroutineScope()
-    Box2 {
-        Text("Karakter kartı (ERHN-)", color = Gold, fontWeight = FontWeight.Bold)
-        Text("Seçtiğin karakteri (veya tüm premium karakterleri) belirlediğin süre boyunca açar. Süre, kullanıcı kartı girdiği anda başlar.", color = Dim, fontSize = 13.sp)
-        Text("Karakter", color = Color.White); Chips(Crypto.CHIP_NAMES, chip) { chip = it }
-        Text("Süre", color = Color.White); Chips(Crypto.UNITS.values.toList(), unit - 1) { unit = it + 1 }
-        if (unit != 6) Field(amount, "Kaç ${listOf("", "saat", "gün", "hafta", "ay", "yıl")[unit]}?", { amount = it.filter { c -> c.isDigit() }.take(4) }, number = true)
-        Field(note, "Not (kime verildi)", { note = it })
-        Button(enabled = !busy, onClick = {
-            busy = true; msg = ""; made = null
-            scope.launch {
-                runCatching { admin.createPass(unit, amount.toIntOrNull() ?: 1, chip, note, 365) }.onSuccess { made = it }.onFailure { msg = it.message ?: "Hata" }
-                busy = false
-            }
-        }) { Text(if (busy) "Oluşturuluyor…" else "Kart üret ve push et") }
-        if (msg.isNotBlank()) Text(msg, color = Red)
-    }
-    Result(made)
-}
-
-@Composable
-private fun SerialTab(admin: Admin) {
-    var plan by remember { mutableIntStateOf(1) }
-    var note by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-    var msg by remember { mutableStateOf("") }
-    var made by remember { mutableStateOf<Admin.Issued?>(null) }
-    val scope = rememberCoroutineScope()
-    val plans = Crypto.PLANS.keys.toList()
-    Box2 {
-        Text("Seri anahtar (SARI-)", color = Gold, fontWeight = FontWeight.Bold)
-        Text("Masaüstü SARI ile birebir uyumlu lisans. Haftalık, yıllık ve sınırsız tüm premium karakterleri açar.", color = Dim, fontSize = 13.sp)
-        Chips(listOf("Günlük", "Haftalık", "Yıllık", "Sınırsız"), plan) { plan = it }
-        Field(note, "Not (kime verildi)", { note = it })
-        Button(enabled = !busy, onClick = {
-            busy = true; msg = ""; made = null
-            scope.launch { runCatching { admin.createSerial(plans[plan], note, 365) }.onSuccess { made = it }.onFailure { msg = it.message ?: "Hata" }; busy = false }
-        }) { Text(if (busy) "Oluşturuluyor…" else "Seri üret ve push et") }
-        if (msg.isNotBlank()) Text(msg, color = Red)
-    }
-    Result(made)
-}
-
-@Composable
-private fun PromoTab(admin: Admin) {
-    var code by remember { mutableStateOf(Crypto.randomCode()) }
-    var kind by remember { mutableIntStateOf(0) }
-    var chip by remember { mutableIntStateOf(0) }
-    var unit by remember { mutableIntStateOf(2) }
-    var amount by remember { mutableStateOf("1") }
-    var plan by remember { mutableIntStateOf(1) }
-    var expires by remember { mutableStateOf(SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(System.currentTimeMillis() + 30L * 86_400_000L))) }
-    var note by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-    var msg by remember { mutableStateOf("") }
-    var made by remember { mutableStateOf<Admin.Issued?>(null) }
-    val scope = rememberCoroutineScope()
-    Box2 {
-        Text("Promosyon kodu", color = Gold, fontWeight = FontWeight.Bold)
-        Text("Kısa bir kod üretir. Kod depoda açık yazılmaz (yalnız özeti ve şifreli anahtar). Kullanıcı kodu girince arkadaki kart/seri etkinleşir.", color = Dim, fontSize = 13.sp)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { Field(code, "Kod", { code = it.uppercase().filter { c -> c.isLetterOrDigit() || c == '-' }.take(32) }) }
-            TextButton(onClick = { code = Crypto.randomCode() }) { Text("Rastgele") }
-        }
-        Text("Ne açsın?", color = Color.White); Chips(listOf("Karakter kartı", "Seri lisans"), kind) { kind = it }
-        if (kind == 0) {
-            Chips(Crypto.CHIP_NAMES, chip) { chip = it }
-            Chips(Crypto.UNITS.values.toList(), unit - 1) { unit = it + 1 }
-            if (unit != 6) Field(amount, "Kaç ${listOf("", "saat", "gün", "hafta", "ay", "yıl")[unit]}?", { amount = it.filter { c -> c.isDigit() }.take(4) }, number = true)
-        } else Chips(listOf("Günlük", "Haftalık", "Yıllık", "Sınırsız"), plan) { plan = it }
-        Field(expires, "Kodun son kullanım tarihi (YYYY-AA-GG, boş = süresiz)", { expires = it.take(10) })
-        Field(note, "Kullanıcıya gösterilecek not", { note = it })
-        Button(enabled = !busy, onClick = {
-            busy = true; msg = ""; made = null
-            scope.launch {
-                runCatching {
-                    val base = if (kind == 0) admin.createPass(unit, amount.toIntOrNull() ?: 1, chip, "promo $code", 0)
-                    else admin.createSerial(Crypto.PLANS.keys.toList()[plan], "promo $code", 0)
-                    admin.createPromo(code, base, expires, note)
-                }.onSuccess { made = it; code = Crypto.randomCode() }.onFailure { msg = it.message ?: "Hata" }
-                busy = false
-            }
-        }) { Text(if (busy) "Oluşturuluyor…" else "Promosyon üret ve push et") }
-        if (msg.isNotBlank()) Text(msg, color = Red)
-        Text("Not: Bir promosyon kodu birden fazla kişi tarafından kullanılabilir; tek kişilik vermek için Kart veya Seri sekmesini kullan.", color = Dim, fontSize = 12.sp)
-    }
-    Result(made)
-}
-
-@Composable
 private fun MessageTab(admin: Admin) {
     var title by remember { mutableStateOf("") }
     var body by remember { mutableStateOf("") }
-    var chip by remember { mutableIntStateOf(0) }
+    var target by remember { mutableIntStateOf(0) } // 0 herkes, 1 bireysel, 2 karakter kullanicilari
+    var chip by remember { mutableIntStateOf(1) }
+    var to by remember { mutableStateOf("") }
     var hours by remember { mutableStateOf("72") }
     var busy by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf("") }
@@ -262,29 +251,36 @@ private fun MessageTab(admin: Admin) {
     fun reload() = scope.launch { runCatching { admin.messages() }.onSuccess { list = it } }
     LaunchedEffect(Unit) { reload() }
     Box2 {
-        Text("Duyuru / bildirim gönder", color = Gold, fontWeight = FontWeight.Bold)
-        Text("Uygulama açık olan kullanıcılara yaklaşık 1 dakika içinde, kapalı olanlara 15 dakika içinde bildirim olarak ulaşır. Konuşma açıksa asistan sesle okur.", color = Dim, fontSize = 13.sp)
+        Text("Bildirim gönder", color = Gold, fontWeight = FontWeight.Bold)
+        Text("Uygulaması açık olanlara ~1 dk, kapalı olanlara ~15 dk içinde bildirim olarak düşer; konuşma açıksa asistan sesle okur.", color = Dim, fontSize = 13.sp)
+        Text("Kime?", color = Color.White)
+        Chips(listOf("Herkese", "Bireysel", "Karakter kullananlara"), target) { target = it }
+        if (target == 1) {
+            Field(to, "Cihaz kimliği (birden fazlaysa virgülle)", { to = it.uppercase().take(400) })
+            Text("Kullanıcı kimliğini uygulamada Menü > Promosyon Kodu ekranında görür (ör. ERH-AB12CD).", color = Dim, fontSize = 12.sp)
+        }
+        if (target == 2) Chips(Crypto.CHIP_NAMES.drop(1), chip - 1) { chip = it + 1 }
         Field(title, "Başlık", { title = it.take(80) })
         Field(body, "Mesaj", { body = it.take(1000) }, lines = 3)
-        Text("Hedef", color = Color.White); Chips(listOf("Herkes") + Crypto.CHIP_NAMES.drop(1), chip) { chip = it }
         Field(hours, "Kaç saat geçerli (0 = süresiz)", { hours = it.filter { c -> c.isDigit() }.take(5) }, number = true)
-        Button(enabled = !busy && title.isNotBlank(), onClick = {
+        Button(enabled = !busy && title.isNotBlank() && (target != 1 || to.isNotBlank()), onClick = {
             busy = true; msg = ""
             scope.launch {
-                runCatching { admin.sendMessage(title, body, if (chip == 0) "" else Crypto.CHIPS[chip], hours.toIntOrNull() ?: 0) }
-                    .onSuccess { msg = "Gönderildi ✓"; title = ""; body = ""; reload() }.onFailure { msg = it.message ?: "Hata" }
+                runCatching { admin.sendMessage(title, body, if (target == 2) Crypto.CHIPS[chip] else "", hours.toIntOrNull() ?: 0, if (target == 1) to else "") }
+                    .onSuccess { msg = "Gönderildi ✓"; title = ""; body = ""; reload() }.onFailure { msg = "Hata: " + (it.message ?: it.javaClass.simpleName) }
                 busy = false
             }
-        }) { Text(if (busy) "Gönderiliyor…" else "Gönder") }
+        }) { Text(if (busy) "Gönderiliyor…" else "Bildirimi gönder") }
         if (msg.isNotBlank()) Text(msg, color = if (msg.startsWith("Gönderildi")) Color(0xFF6BE38A) else Red)
     }
     val f = remember { SimpleDateFormat("d MMM HH:mm", Locale("tr")) }
+    if (list.isNotEmpty()) Text("Gönderilenler", color = Gold, fontWeight = FontWeight.Bold)
     list.forEach { m ->
         Box2 {
             Text(m.title, color = Color.White, fontWeight = FontWeight.Bold)
             if (m.body.isNotBlank()) Text(m.body, color = Dim)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(f.format(Date(m.time)) + if (m.chip.isNotBlank()) " · ${m.chip}" else "", color = Gold, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                Text(f.format(Date(m.time)) + when { m.to.isNotBlank() -> " · kişi: ${m.to}"; m.chip.isNotBlank() -> " · ${m.chip}"; else -> " · herkes" }, color = Gold, fontSize = 12.sp, modifier = Modifier.weight(1f))
                 TextButton(onClick = { scope.launch { runCatching { admin.deleteMessage(m.id) }; reload() } }) { Text("Sil", color = Red) }
             }
         }
@@ -338,9 +334,19 @@ private fun SettingsTab(admin: Admin) {
         Box2 {
             Text("Özel imza anahtarı", color = Gold, fontWeight = FontWeight.Bold)
             Text(if (admin.hasKey) "Kayıtlı ✓ (şifreli)" else "Kayıtlı değil", color = if (admin.hasKey) Color(0xFF6BE38A) else Red)
-            Text("Masaüstündeki sari_yonetici aracının kullandığı gizli anahtar dosyasının içeriğini (64 hex) yapıştır. Uygulamadaki açık anahtarla eşleşmezse kabul edilmez. Bu anahtarı kimseyle paylaşma.", color = Dim, fontSize = 13.sp)
-            Field(seed, "Özel anahtar (hex)", { seed = it }, secret = true)
-            Button(onClick = { msg = admin.setSeed(seed); seed = ""; refresh++ }) { Text("Doğrula ve kaydet") }
+            Text("Sana verilen \"ERHAN_yonetici_anahtari.txt\" dosyasını seç (ya da masaüstü sari_yonetici gizli anahtarını). ERHAN AI'nin tanıdığı anahtarla eşleşmezse kabul edilmez. Bu dosyayı kimseyle paylaşma.", color = Dim, fontSize = 13.sp)
+            if (admin.hasKey) Text("Tür: ${admin.keyKind}", color = Dim, fontSize = 12.sp)
+            val ctx = LocalContext.current
+            val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+                uri ?: return@rememberLauncherForActivityResult
+                val bytes = runCatching { ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+                val hex = bytes?.let { Crypto.parseSeed(it) }
+                msg = if (hex == null) "Dosyada geçerli anahtar bulunamadı." else admin.setSeed(hex)
+                refresh++
+            }
+            Button(onClick = { pick.launch(arrayOf("*/*")) }) { Text("Anahtar dosyası seç") }
+            Field(seed, "veya anahtarı yapıştır (64 hex)", { seed = it }, secret = true)
+            OutlinedButton(onClick = { msg = admin.setSeed(seed); seed = ""; refresh++ }) { Text("Doğrula ve kaydet") }
         }
         Box2 {
             Text("GitHub bağlantısı", color = Gold, fontWeight = FontWeight.Bold)

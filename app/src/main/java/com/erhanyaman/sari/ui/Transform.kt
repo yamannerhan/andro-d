@@ -48,7 +48,7 @@ fun TransformOverlay(vm: MainViewModel) {
     val (from, to) = pair
     val hq = app.settings.highQuality
     val t = remember(pair) { Animatable(0f) }
-    val dur = if (hq) 2800 else 1600
+    val dur = if (hq) 2300 else 1700
     LaunchedEffect(pair) {
         t.snapTo(0f)
         app.sfx.transform(from, to, dur)
@@ -56,6 +56,7 @@ fun TransformOverlay(vm: MainViewModel) {
         app.voice.transition.value = null
     }
     val v = t.value
+    val shards = remember(pair) { List(if (hq) 60 else 28) { Triple(Random.nextFloat() * 2f * PI.toFloat(), 0.4f + Random.nextFloat() * 0.8f, Random.nextFloat()) } }
     val particles = remember(pair) { List(if (hq) 140 else 40) { Triple(Random.nextFloat() * 2f * PI.toFloat(), 0.6f + Random.nextFloat() * 0.9f, Random.nextFloat()) } }
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = (if (v < 0.9f) 0.88f else (1f - v) * 8.8f).coerceIn(0f, 0.88f))), contentAlignment = Alignment.Center) {
         val cFrom = Color(from.color); val cTo = Color(to.color)
@@ -67,6 +68,23 @@ fun TransformOverlay(vm: MainViewModel) {
             if (dissolve < 1f) {
                 drawCircle(cFrom.copy(alpha = 0.9f * (1f - dissolve)), r * (1f + 0.15f * ring1), c, style = Stroke(6f + 10f * ring1))
                 drawCircle(Brush.radialGradient(listOf(cFrom.copy(alpha = 0.5f * ring1), Color.Transparent), c, r * 1.5f), r * 1.5f, c)
+            }
+            // 2b) PATLAMA: eski cip parcalara ayrilir, sok dalgasi yayilir
+            val boom = seg(0.26f, 0.60f)
+            if (boom > 0f && boom < 1f) {
+                val ease = 1f - (1f - boom) * (1f - boom)
+                for (k in 0 until 3) {
+                    val rr = r * (0.4f + 2.6f * ease * (1f - 0.18f * k))
+                    drawCircle((if (k == 1) Color.White else cFrom).copy(alpha = (1f - boom) * (0.9f - 0.25f * k)), rr, c, style = Stroke(14f * (1f - boom) + 2f))
+                }
+                drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.9f * (1f - boom)), cFrom.copy(alpha = 0.6f * (1f - boom)), Color.Transparent), c, r * (0.5f + 1.5f * ease)), r * (0.5f + 1.5f * ease), c)
+                shards.forEach { (ang, sp, sz) ->
+                    val d = r * (0.3f + 3.2f * sp * ease)
+                    val p0 = Offset(c.x + d * cos(ang), c.y + d * sin(ang))
+                    val tail = Offset(c.x + (d - r * 0.35f * sp) * cos(ang), c.y + (d - r * 0.35f * sp) * sin(ang))
+                    drawLine(cFrom.copy(alpha = 1f - boom), tail, p0, strokeWidth = 3f + 5f * sz)
+                    drawCircle(Color.White.copy(alpha = (1f - boom) * 0.9f), 2f + 3f * sz, p0)
+                }
             }
             // 2) isiga donusum
             if (dissolve > 0f && dissolve < 1f) drawCircle(Color.White.copy(alpha = 0.8f * sin(dissolve * PI.toFloat())), r * (1f - 0.7f * dissolve), c)

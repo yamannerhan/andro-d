@@ -21,6 +21,15 @@ object Crypto {
     fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it.toInt() and 0xFF) }
     fun unhex(s: String): ByteArray = ByteArray(s.length / 2) { s.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
 
+    /** Dosyadan/metinden ozel anahtar: 64 hex karakter veya 32 baytlik ikili dosya. */
+    fun parseSeed(bytes: ByteArray): String? {
+        val txt = String(bytes, Charsets.UTF_8).lowercase().filter { it in '0'..'9' || it in 'a'..'f' }
+        if (txt.length == 64) return txt
+        if (bytes.size == 32) return hex(bytes)
+        if (bytes.size == 64) return hex(bytes.copyOfRange(0, 32)) // tohum+acik anahtar bicimi
+        return null
+    }
+
     fun publicKey(seedHex: String): String = hex(Ed25519PrivateKeyParameters(unhex(seedHex.trim().lowercase()), 0).generatePublicKey().encoded)
 
     fun sign(seed: ByteArray, msg: ByteArray): ByteArray {
@@ -48,6 +57,17 @@ object Crypto {
         val by = if (activateDays > 0) nowSec + activateDays * 86400L else 0L
         val payload = byteArrayOf(1, PLANS.getValue(plan).toByte()) + id + be4(by)
         return Made(fmt("SARI", b32(payload + sign(seed, payload))), hex(id))
+    }
+
+    /** Coklu karakter karti (v3). chips bos = tum karakterler. */
+    fun maskOf(chips: Collection<String>): Int = chips.fold(0) { m, id -> val i = CHIPS.indexOf(id); if (i >= 1) m or (1 shl (i - 1)) else m }
+
+    fun makeMulti(seed: ByteArray, unit: Int, amount: Int, chips: Collection<String>, activateDays: Int = 365, id: ByteArray = ByteArray(6).also { rnd.nextBytes(it) }, nowSec: Long = System.currentTimeMillis() / 1000): Made {
+        require(unit in UNITS && (unit == 6 || amount in 1..65535))
+        val mask = maskOf(chips)
+        val by = if (activateDays > 0) nowSec + activateDays * 86400L else 0L
+        val payload = byteArrayOf(3, unit.toByte(), (amount shr 8).toByte(), amount.toByte()) + id + byteArrayOf((mask shr 8).toByte(), mask.toByte()) + be4(by)
+        return Made(fmt("ERHN", b32(payload + sign(seed, payload))), hex(id))
     }
 
     fun makePass(seed: ByteArray, unit: Int, amount: Int, chipIndex: Int, activateDays: Int = 365, id: ByteArray = ByteArray(6).also { rnd.nextBytes(it) }, nowSec: Long = System.currentTimeMillis() / 1000): Made {

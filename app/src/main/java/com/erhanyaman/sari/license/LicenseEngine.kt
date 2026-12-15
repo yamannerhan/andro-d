@@ -12,8 +12,10 @@ class LicenseEngine(
     private val store: KeyValueStore,
     private val registry: (String) -> RegistryResult,
     private val clock: () -> Long = { System.currentTimeMillis() / 1000 },
-    private val publicKeyHex: String = LicenseCodec.PUBLIC_KEY_HEX,
+    /** Tek anahtar verilirse yalniz o (testler), verilmezse guvenilen tum anahtarlar (masaustu + yonetici). */
+    private val publicKeyHex: String? = null,
 ) {
+    private fun dec(key: String?) = if (publicKeyHex != null) LicenseCodec.decode(key, publicKeyHex) else LicenseCodec.decode(key)
     interface KeyValueStore {
         fun get(name: String): String?
         fun put(name: String, value: String)
@@ -72,7 +74,7 @@ class LicenseEngine(
     fun status(repo: String, checkOnline: Boolean = false): Status {
         val key = store.get(KEY)
             ?: return Status(false, "Lisans yok. Ayarlar > Lisans bölümünden seri anahtarı gir.")
-        val d = LicenseCodec.decode(key, publicKeyHex)
+        val d = dec(key)
             ?: return Status(false, "Seri anahtar geçersiz (imza doğrulanamadı).")
         val plan = d.plan
         val now = now()
@@ -118,7 +120,7 @@ class LicenseEngine(
     }
 
     fun activate(key: String, repo: String): Status {
-        if (LicenseCodec.decode(key, publicKeyHex) == null) {
+        if (dec(key) == null) {
             return Status(false, "Seri anahtar geçersiz (imza doğrulanamadı). Anahtarı eksiksiz yapıştır.")
         }
         store.put(KEY, key.trim())
