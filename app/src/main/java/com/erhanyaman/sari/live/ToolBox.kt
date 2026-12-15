@@ -99,6 +99,8 @@ class ToolBox(private val app: SariApp) {
             .put(fn("ilerleme_oku", "Kullanıcının bu karakterdeki ilerleme geçmişini ve aylık karşılaştırmasını getirir."))
             .put(fn("karakter_degistir", "Kullanıcı açıkça başka bir karaktere/sese geçmek istediğinde (\"Dede'ye geç\", \"LİNA'yı tak\") hemen geçer.",
                 mapOf("karakter" to ("STRING" to "Karakter kimliği: erhan, lina, dede, doktor, diyetisyen, sporcu, ogretmen, avukat, falci, cocuk, teknoloji, uzman")), listOf("karakter")))
+            .put(fn("efekt", "Ses efekti çalar (DELİ karakteri için). Konuşmanın arasına sıraya girer.", mapOf("tur" to ("STRING" to "Efekt türü")), listOf("tur"),
+                mapOf("tur" to DeliSfx.KINDS)))
             .put(fn("fotograf_iste", "Kahve falı, el falı veya görsel isteyen her yorum için kullanıcıdan fotoğraf ister; ekranda kamera ve galeri seçenekleri açılır. Fotoğraf gelene kadar yorum YAPMA.",
                 mapOf("tur" to ("STRING" to "Fotoğraf türü")), listOf("tur"), mapOf("tur" to listOf("kahve", "el", "diger"))))
             .put(fn("guncelleme_kontrol", "EROAİ için yeni sürüm olup olmadığını GitHub'dan kontrol eder."))
@@ -161,6 +163,7 @@ class ToolBox(private val app: SariApp) {
                 ok("İlerleme kaydedildi.")
             }
             "ilerleme_oku" -> ok(com.erhanyaman.sari.data.Progress.summary(com.erhanyaman.sari.data.Progress.list(app, app.chips.active.value.id)).ifBlank { "Henüz ilerleme kaydı yok." })
+            "efekt" -> if (!app.settings.deliSfx) ok("Efektler kapalı.") else if (app.voice.playEffect(a.optString("tur"))) ok("çalındı") else ok("Bilinmeyen efekt.")
             "fotograf_iste" -> {
                 photoRequest.value = a.optString("tur", "diger")
                 ok("Ekranda kamera ve galeri seçenekleri açıldı. Kullanıcıya fotoğrafı nasıl çekeceğini tek cümleyle söyle (kahve: fincanın içi yukarıdan, aydınlık; el: avuç içi açık, düz ışıkta). Fotoğraf gelince gördüklerine göre yorumla.")

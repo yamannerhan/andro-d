@@ -1,5 +1,6 @@
 package com.erhanyaman.sari.ui
 
+import kotlinx.coroutines.launch
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -52,6 +53,12 @@ fun TransformOverlay(vm: MainViewModel) {
     LaunchedEffect(pair) {
         t.snapTo(0f)
         app.sfx.transform(from, to, dur)
+        if (to.id == "deli") kotlinx.coroutines.MainScope().launch {
+            // DELİ girisi: korna, boing ve kahkaha
+            com.erhanyaman.sari.live.DeliSfx.pcm("korna")?.let { app.sfx.playPcm24(it) }
+            kotlinx.coroutines.delay((dur * 0.55f).toLong()); com.erhanyaman.sari.live.DeliSfx.pcm("boing")?.let { app.sfx.playPcm24(it) }
+            kotlinx.coroutines.delay(500); com.erhanyaman.sari.live.DeliSfx.pcm("kahkaha")?.let { app.sfx.playPcm24(it) }
+        }
         t.animateTo(1f, tween(dur, easing = LinearEasing))
         app.voice.transition.value = null
     }
@@ -108,6 +115,21 @@ fun TransformOverlay(vm: MainViewModel) {
             if (ring2 > 0f) {
                 drawCircle(Brush.radialGradient(listOf(cTo.copy(alpha = 0.45f * ring2), Color.Transparent), c, r * 1.6f), r * 1.6f, c)
                 drawArc(cTo, -90f, 360f * ring2, false, Offset(c.x - r * 1.08f, c.y - r * 1.08f), androidx.compose.ui.geometry.Size(r * 2.16f, r * 2.16f), style = Stroke(9f))
+            }
+        }
+        // DELİ: kirmizi-mavi cakan neon ve yukaridan dusup ziplayan huni sapka
+        if (to.id == "deli") Canvas(Modifier.fillMaxSize()) {
+            val flash = ((v * 14f).toInt() % 2 == 0)
+            drawRect((if (flash) Color(0xFFFF1744) else Color(0xFF2979FF)).copy(alpha = 0.22f * (1f - v)))
+            val drop = seg(0.45f, 0.75f)
+            val bounce = if (drop < 1f) drop * drop else 1f - 0.08f * kotlin.math.abs(sin((v - 0.75f) * 30f)) * (1f - v)
+            val cx = size.width / 2f; val hatH = size.minDimension * 0.22f
+            val y = -hatH + (size.height * 0.5f - size.minDimension * 0.28f + hatH) * bounce
+            if (drop > 0f) {
+                val p = androidx.compose.ui.graphics.Path().apply { moveTo(cx, y - hatH); lineTo(cx - hatH * 0.75f, y); lineTo(cx + hatH * 0.75f, y); close() }
+                drawPath(p, Brush.horizontalGradient(listOf(Color(0xFF9CA3AF), Color(0xFFF3F4F6), Color(0xFF6B7280)), startX = cx - hatH, endX = cx + hatH))
+                drawRect(Color(0xFFD1D5DB), Offset(cx - hatH * 0.09f, y - hatH * 1.25f), androidx.compose.ui.geometry.Size(hatH * 0.18f, hatH * 0.3f))
+                drawCircle(Color(0xFFFF1744), hatH * 0.08f, Offset(cx, y - hatH * 0.45f))
             }
         }
         // portreler

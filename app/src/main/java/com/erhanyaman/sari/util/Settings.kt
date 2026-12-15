@@ -109,6 +109,8 @@ class Settings(context: Context) {
     var backgroundDim: Float get() = p.getFloat("bg_dim", 0.35f); set(v) { p.edit().putFloat("bg_dim", v).apply(); bump() }
     var breathe: Boolean get() = b("breathe", true); set(v) = setB("breathe", v)
     var hudRing: Boolean get() = b("hud_ring", true); set(v) = setB("hud_ring", v)
+    var deliSfx: Boolean get() = b("deli_sfx", true); set(v) = setB("deli_sfx", v)
+    var deliScreenFx: Boolean get() = b("deli_fx", true); set(v) = setB("deli_fx", v)
     var autoListen: Boolean get() = b("auto_listen", true); set(v) = setB("auto_listen", v)
     var micGain: Float get() = p.getFloat("mic_gain2", 1.5f); set(v) { p.edit().putFloat("mic_gain2", v).apply(); bump() }
     var noiseGate: Boolean get() = b("noise_gate", true); set(v) = setB("noise_gate", v)

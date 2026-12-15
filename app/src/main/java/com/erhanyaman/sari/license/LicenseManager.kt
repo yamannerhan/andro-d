@@ -56,7 +56,7 @@ class LicenseManager(
     }
 
     suspend fun activate(key: String): LicenseEngine.Status = withContext(Dispatchers.IO) {
-        engine.activate(key, repo).also { refresh() }
+        engine.activate(key, repo).also { refresh(); if (it.valid) onActivated?.invoke("seri", it.id, "Seri · ${it.plan}") }
     }
 
     suspend fun remove(): String = withContext(Dispatchers.IO) {
@@ -86,9 +86,13 @@ class LicenseManager(
 
     /** Karakter/sureli kart etkinlestir (ERHN-). */
     var passes: Passes? = null
+    /** Kullanim takibi: basarili etkinlestirme yoneticiye bildirilir (anahtar kimligi + cihaz kimligi). */
+    var onActivated: ((kind: String, id: String, label: String) -> Unit)? = null
     suspend fun activatePass(key: String): String = withContext(Dispatchers.IO) {
         val p = passes ?: return@withContext "Kart sistemi hazır değil."
-        p.activate(key, fetchRegistry(repo))
+        val r = p.activate(key, fetchRegistry(repo))
+        if (r.startsWith("Kart etkinleştirildi")) PassCodec.decode(key)?.let { onActivated?.invoke("kart", it.id, it.label()) }
+        r
     }
 
     private fun fetchPromos(): String? {

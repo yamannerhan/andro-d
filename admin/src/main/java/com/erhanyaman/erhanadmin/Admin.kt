@@ -160,4 +160,16 @@ class Admin(context: Context) {
         needGitHub("Karakter kaldırmak")
         gh.update("characters.json", "Hazır karakteri kaldır: $id") { Registry.hideBuiltin(it, id) }
     }
+
+    /** Kullanim kayitlari: ntfy'den yenileri alinir ve cihazda kalici tutulur (12 saatten eski kayitlar kaybolmasin). */
+    suspend fun usage(): List<Push.Use> = withContext(Dispatchers.IO) {
+        val old = runCatching {
+            val a = JSONArray(secure.get("usage") ?: "[]")
+            (0 until a.length()).map { a.getJSONObject(it) }.map { Push.Use(it.optString("k"), it.optString("i"), it.optString("l"), it.optString("d"), it.optLong("t")) }
+        }.getOrDefault(emptyList())
+        val fresh = runCatching { Push.fetchUsage() }.getOrDefault(emptyList())
+        val all = (old + fresh).distinctBy { it.id + it.device + it.time }.sortedByDescending { it.time }.take(1000)
+        secure.put("usage", JSONArray().apply { all.forEach { put(JSONObject().put("k", it.kind).put("i", it.id).put("l", it.label).put("d", it.device).put("t", it.time)) } }.toString())
+        all
+    }
 }

@@ -204,7 +204,7 @@ private fun CodeTab(admin: Admin) {
     if (kind != 2) Box2 {
         Text("Hangi karakterler açılsın?", color = Gold, fontWeight = FontWeight.Bold)
         CharacterPicker(all, sel.toSet(), onAll = { all = true; sel.clear() }) { id -> all = false; if (id in sel) sel.remove(id) else sel.add(id); if (sel.isEmpty()) all = true; if (id == "uzman" && id in sel) unit = 6 }
-        Text("Not: \"Tüm karakterler\" UZMAN'ı açmaz. UZMAN yalnızca ayrıca seçilip Sınırsız verilirse açılır.", color = Dim, fontSize = 12.sp)
+        Text("Not: \"Tüm karakterler\" UZMAN ve DELİ'yi açmaz. DELİ yalnızca ayrıca seçilince açılır; UZMAN ayrıca seçilip Sınırsız verilirse açılır.", color = Dim, fontSize = 12.sp)
         Text("Süre", color = Gold, fontWeight = FontWeight.Bold)
         Chips(Crypto.UNITS.values.toList(), unit - 1) { unit = it + 1 }
         if (unit != 6) Field(amount, "Kaç ${unitWord[unit]}?", { amount = it.filter { c -> c.isDigit() }.take(4) }, number = true)
@@ -335,6 +335,7 @@ private val BUILTINS = listOf(
     Registry.CharRow("teknoloji", "TEKNOLOJİ", "Yazılım & Sistem", "Puck", 0xFF2F9BFF, "", "", true, false, "Yazılım & Sistem"),
     Registry.CharRow("uzman", "UZMAN", "Tüm Alanlar", "Rasalgethi", 0xFF7B5CFF, "", "", true, true, "Tüm Alanlar"),
     Registry.CharRow("furkan", "FURKAN", "İlişki Uzmanı", "Algieba", 0xFFFF1F3D, "", "", true, false, "İlişki Uzmanı"),
+    Registry.CharRow("deli", "DELİ", "Çılgın Komedyen", "Puck", 0xFFFF1744, "", "", true, true, "Çılgın Komedyen"),
 )
 
 @Composable
@@ -425,9 +426,20 @@ private fun RecordsTab(admin: Admin) {
     var msg by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val issued = remember { admin.issued() }
+    val f0 = remember { SimpleDateFormat("d MMM yyyy HH:mm", Locale("tr")) }
     fun reload() = scope.launch { runCatching { admin.keys() }.onSuccess { keys = it }.onFailure { msg = it.message ?: "Hata" } }
     LaunchedEffect(Unit) { reload() }
     if (msg.isNotBlank()) Text(msg, color = Red)
+    var uses by remember { mutableStateOf<List<Push.Use>>(emptyList()) }
+    LaunchedEffect(Unit) { uses = runCatching { admin.usage() }.getOrDefault(emptyList()) }
+    Text("Kullanım durumu (kim, ne zaman kullandı)", color = Gold, fontWeight = FontWeight.Bold)
+    if (uses.isEmpty()) Text("Henüz kullanım kaydı yok. Kodlar kullanıldıkça burada görünür.", color = Dim, fontSize = 13.sp)
+    uses.take(100).forEach { u ->
+        Box2 {
+            Text("✅ ${u.label}", color = Color.White, fontWeight = FontWeight.SemiBold)
+            Text("Cihaz ${u.device} · ${f0.format(Date(u.time))} · id ${u.id}", color = Dim, fontSize = 12.sp)
+        }
+    }
     Text("Bu cihazda üretilenler", color = Gold, fontWeight = FontWeight.Bold)
     val f = remember { SimpleDateFormat("d MMM yyyy HH:mm", Locale("tr")) }
     issued.take(60).forEach { i ->

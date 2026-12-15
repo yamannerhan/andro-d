@@ -126,6 +126,17 @@ class Sfx(private val ctx: Context, private val settings: Settings) {
         }.start()
     }
 
+    /** 24 kHz PCM16 (DELİ efektleri) calar. */
+    fun playPcm24(pcm: ByteArray) {
+        runCatching {
+            val t = AudioTrack.Builder().setAudioAttributes(attrs())
+                .setAudioFormat(AudioFormat.Builder().setSampleRate(24000).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                .setBufferSizeInBytes(pcm.size).setTransferMode(AudioTrack.MODE_STATIC).build()
+            t.write(pcm, 0, pcm.size); t.setVolume(vol); t.play()
+            Thread { Thread.sleep(pcm.size / 48L + 300); runCatching { t.release() } }.start()
+        }
+    }
+
     fun confirm() { if (settings.sfxOn) playStatic(tones(1318.5 to 70, 1760.0 to 110), vol) }
     fun error() { if (settings.sfxOn) playStatic(tones(392.0 to 140, 261.6 to 220, decay = 3.0), vol) }
     fun close() { if (settings.sfxOn) playStatic(tones(880.0 to 80, 587.3 to 140), vol * 0.8f) }

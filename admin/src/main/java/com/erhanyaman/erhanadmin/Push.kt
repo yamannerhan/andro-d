@@ -25,4 +25,22 @@ object Push {
             .post(signed.toRequestBody("text/plain; charset=utf-8".toMediaType())).build()
         http.newCall(req).execute().use { if (!it.isSuccessful) throw IllegalStateException("Anlık gönderim başarısız (${it.code}). İnternet bağlantını kontrol et.") }
     }
+
+    const val USAGE_TOPIC = "erhanai-act-5e1c0b7d93a2f4"
+    data class Use(val kind: String, val id: String, val label: String, val device: String, val time: Long)
+
+    /** Son 12 saatteki kullanim kayitlari (ntfy onbellegi). */
+    fun fetchUsage(): List<Use> {
+        val req = Request.Builder().url("https://ntfy.sh/$USAGE_TOPIC/json?poll=1&since=12h").header("User-Agent", "ERHAN-AI-Admin").build()
+        return http.newCall(req).execute().use { r ->
+            if (!r.isSuccessful) return emptyList()
+            r.body?.string().orEmpty().lines().mapNotNull { line ->
+                runCatching {
+                    val o = JSONObject(line); if (o.optString("event") != "message") return@runCatching null
+                    val m = JSONObject(o.getString("message"))
+                    Use(m.optString("kind"), m.optString("id"), m.optString("label"), m.optString("device"), m.optLong("time"))
+                }.getOrNull()
+            }
+        }
+    }
 }

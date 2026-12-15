@@ -147,6 +147,8 @@ fun chipTags(c: Chip): String = when (c.id) {
     "sporcu" -> "Fitness • Program • Koşu • Takip"
     "doktor" -> "Sağlık • Belirti • İlaç • İlk Yardım"
     "avukat" -> "Hukuk • Sözleşme • Haklar • Dilekçe"
+    "deli" -> "Kahkaha • Şaka • Çılgınlık • Sürpriz"
+    "furkan" -> "Aşk • İlişki • Sevgi • Çift"
     else -> c.subtitle.ifBlank { c.title }
 }
 
@@ -275,7 +277,8 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
                         scaleX = br + talk; scaleY = br + talk
                     }
                     Box(Modifier.size(d * 0.62f).then(anim).shadow(30.dp, CircleShape, spotColor = ring, ambientColor = ring), contentAlignment = Alignment.Center) {
-                        Portrait(chip, Modifier.fillMaxSize().clip(CircleShape).clickable { nav.go("profiles") })
+                        if (chip.id == "deli") DeliFace(level, speaking, Modifier.fillMaxSize().clip(CircleShape).clickable { nav.go("profiles") })
+                        else Portrait(chip, Modifier.fillMaxSize().clip(CircleShape).clickable { nav.go("profiles") })
                     }
                 }
                 // --- Isim plakasi ---
@@ -389,6 +392,7 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
                     Waveform(0.5f, neon, Modifier.size(30.dp, 18.dp), bars = 7)
                 }
             }
+            if (chip.id == "deli" && app.settings.deliScreenFx) DeliOverlay(vm, Modifier.fillMaxSize())
             panel?.let { box -> InboxPanel(vm, box, nav) { panel = null } }
         }
     }

@@ -191,13 +191,24 @@ class VoiceSession(private val app: SariApp) {
         if (wanted || !_soundOn.value || app.gemini.apiKey == null) return
         val erhan = app.chips.byId("erhan") ?: return
         val p = com.erhanyaman.sari.data.Personal.address(app, "erhan")
-        oneShot(erhan, "Sen EROAİ'sın; ERHAN YAMAN'ın tasarladığı kişisel yapay zekâ asistanı. Doğal, sıcak bir erkek sesiyle Türkçe, tek kısa cümleyle \"EROAİ hazır\" de ve kullanıcıyı \"$p\" diye selamla. Başka bir şey söyleme.", "Açılış selamı.")
+        oneShot(erhan, "Sen EROAİ'sin (\"Ero-ey-ay\" diye okunur); ERHAN YAMAN'ın tasarladığı kişisel yapay zekâ asistanı. Doğal, sıcak bir erkek sesiyle Türkçe, tek kısa cümleyle \"Eroeyay hazır\" de ve kullanıcıyı \"$p\" diye selamla. Başka bir şey söyleme.", "Açılış selamı.")
     }
+
+    /** DELİ ses efekti: konusma kuyruguna eklenir (konusmayi kesmez, cakismaz). Oturum yoksa ayri calar. */
+    fun playEffect(kind: String): Boolean {
+        val pcm = DeliSfx.pcm(kind) ?: return false
+        effect.value = kind to System.currentTimeMillis()
+        if (active && client.setupDone) { var off = 0; while (off < pcm.size) { val n = minOf(4800, pcm.size - off); player.enqueue(pcm.copyOfRange(off, off + n)); off += n } }
+        else app.sfx.playPcm24(pcm)
+        return true
+    }
+    /** Ekran efektleri icin son calan efekt. */
+    val effect = MutableStateFlow<Pair<String, Long>?>(null)
 
     /** Acik oturumda kullaniciya duyuru okut (guncelleme, yonetici mesaji). */
     fun sayNotice(text: String) {
         if (!active || !client.setupDone) return
-        val clean = com.erhanyaman.sari.phone.Emoji.strip(text)
+        val clean = com.erhanyaman.sari.phone.Emoji.strip(text).replace("EROAİ", "Eroeyay")
         app.scope.launch { client.send(LiveProtocol.text("[Sistem: Kullanıcıya şu duyuruyu kendi tarzınla kısaca ilet: $clean]")) }
     }
 
@@ -205,7 +216,7 @@ class VoiceSession(private val app: SariApp) {
     fun announce(text: String) {
         if (wanted || !_soundOn.value) return
         val erhan = app.chips.byId("erhan") ?: return
-        oneShot(erhan, "Sen ERHAN'sın: samimi, doğal bir erkek asistan. Aşağıdaki duyuruyu kullanıcıya kendi sesinle, kısa ve samimi bir şekilde Türkçe söyle; ekleme yapma.\nDUYURU: $text", "Duyuruyu söyle.")
+        oneShot(erhan, "Sen ERHAN'sın: samimi, doğal bir erkek asistan. Aşağıdaki duyuruyu kullanıcıya kendi sesinle, kısa ve samimi bir şekilde Türkçe söyle; ekleme yapma.\nDUYURU: ${text.replace("EROAİ", "Eroeyay")}", "Duyuruyu söyle.")
     }
 
     /** Karakter degistir: takma animasyonu + yeni ses/kisilik; devralinan soru yeni karaktere iletilir. */
@@ -216,6 +227,7 @@ class VoiceSession(private val app: SariApp) {
             _error.value = "${target.name} Premium üyelik gerektiriyor."; app.sfx.error(); return
         }
         transition.value = old to target
+        player.flush(); held.clear() // onceki karakterin sesi kalmasin
         app.chips.select(target.id)
         handoff = handoffQuestion?.takeIf { it.isNotBlank() }
         greetOnConnect = handoff == null && app.settings.greetOnSwitch
@@ -325,6 +337,9 @@ class VoiceSession(private val app: SariApp) {
             appendLine("Adın ${chip.name}. ${chip.title}. EROAİ uygulamasındaki karakterlerden birisin; uygulamayı ERHAN YAMAN tasarladı. Kullanıcıya \"$user\" diye hitap et.")
             if (personal.isNotBlank()) appendLine(personal)
             appendLine("Kişiliğin: ${chip.persona}")
+            appendLine(Universe.NAME_RULE)
+            appendLine(Universe.deliAwareness(chip.id))
+            if (chip.id == "deli") appendLine(Universe.sfxRule(if (!app.settings.deliSfx) "Hiç" else com.erhanyaman.sari.data.Personal.form(app, "deli")["sfx"] ?: "Arada bir"))
             appendLine("Uzmanlığın: ${chip.expertise}")
             appendLine(lang)
             appendLine("Gerçek bir insan gibi doğal konuş: kısa cümleler, doğal tonlama, yerinde duygu. Liste, madde işareti, emoji, link veya markdown okuma. Günlük sohbette cevapların 1-3 cümle olsun.")
@@ -379,7 +394,7 @@ class VoiceSession(private val app: SariApp) {
                 } else if (welcomeOnConnect) {
                     welcomeOnConnect = false
                     lastReplyEnd = System.currentTimeMillis()
-                    client.send(LiveProtocol.text("[Sistem: Uygulama yeni açıldı. Tek kısa cümleyle \"EROAİ hazır\" de, kendini adınla tanıt ve kullanıcıyı selamla. Sonra dinlemeye geç.]"))
+                    client.send(LiveProtocol.text("[Sistem: Uygulama yeni açıldı. Tek kısa cümleyle \"Eroeyay hazır\" de (EROAİ böyle okunur), kendini adınla tanıt ve kullanıcıyı selamla. Sonra dinlemeye geç.]"))
                     setState(LiveState.THINKING)
                 } else if (greetOnConnect) {
                     greetOnConnect = false

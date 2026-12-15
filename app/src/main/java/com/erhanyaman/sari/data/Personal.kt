@@ -54,6 +54,11 @@ object Personal {
             Field("level", "Seviyen", Kind.CHOICE, options = listOf("Yeni başlıyorum", "Orta", "Yazılımcıyım")),
             Field("interest", "İlgi alanın", Kind.MULTILINE, hint = "Örn. Kotlin, oyun, ağ"),
         )),
+        Form("deli", "Çılgın Tanışma", "Hahaha! Seni tanımam lazım, yoksa kafam karışır (zaten karışık)!", listOf(
+            Field("nick", "Sana hangi lakapla seslenmemi istersin?", Kind.TEXT, hint = "Örn. Kaptan, Paşa, Bıdık"),
+            Field("jokes", "Sevdiğin şaka türü", Kind.CHOICE, options = listOf("Fıkra", "Absürt", "Kelime oyunu", "Taklit", "Hepsi")),
+            Field("sfx", "Ses efektleri", Kind.CHOICE, options = listOf("Bol bol!", "Arada bir", "Hiç")),
+        )),
         Form("furkan", "İlişki Profilin", "Sana gerçekten yardımcı olabilmem için durumunu biraz anlat; bilgilerin şifreli kalır.", listOf(
             Field("status", "İlişki durumun", Kind.CHOICE, options = listOf("Bekâr", "Flört / yeni tanışma", "Sevgili", "Nişanlı", "Evli", "Ayrılık sonrası", "Karmaşık")),
             Field("goal", "Ne istiyorsun?", Kind.CHOICE, options = listOf("Birini bulmak", "İlişkimi güçlendirmek", "Sorunu çözmek", "Barışmak", "Unutmak", "Kendimi tanımak")),

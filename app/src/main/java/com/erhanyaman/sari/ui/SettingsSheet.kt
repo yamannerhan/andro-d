@@ -281,6 +281,12 @@ fun SoundPage(vm: MainViewModel) {
         }
         Hint("Açıkken yöneticinin gönderdiği duyurular saniyeler içinde gelir. Bildirim çubuğunda küçük, sessiz bir \"EROAİ\" simgesi durur. Kapalıyken en geç 15 dakikada gelir.")
     }
+    SectionLabel("DELİ karakteri")
+    Panel {
+        SwitchLine("DELİ ses efektleri (korna, tren, kahkaha…)", remember(tick) { s.deliSfx }) { s.deliSfx = it }
+        SwitchLine("DELİ ekran efektleri", remember(tick) { s.deliScreenFx }) { s.deliScreenFx = it }
+        Hint("Efektler konuşmanın arasına sıraya girer, konuşmayı kesmez. Ne sıklıkla çalacağını DELİ'nin ilk açılış sorusunda seçebilirsin.")
+    }
     SectionLabel("Mesajlar ve aramalar")
     Panel {
         SwitchLine("Gelen mesajları sesli söyle", remember(tick) { s.announceMessages }) { s.announceMessages = it }

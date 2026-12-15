@@ -98,6 +98,23 @@ class AdminCharactersTest {
         assertEquals(com.erhanyaman.sari.live.ChipDefaults.DEDE.persona, dede.persona)
         assertTrue(l.none { it.id == "falci" })
         assertTrue(l.any { it.id == "y_sef" })
-        assertEquals(13, com.erhanyaman.sari.live.RemoteChars.apply("").size)
+        assertEquals(14, com.erhanyaman.sari.live.RemoteChars.apply("").size)
+    }
+}
+
+class DeliTest {
+    @Test fun deliCharacterAndEffects() {
+        val d = com.erhanyaman.sari.live.ChipDefaults.DELI
+        assertTrue(d.exclusive && d.premium)
+        val vip = com.erhanyaman.sari.license.LicenseEngine.Status(true, "ok", "sinirsiz", "x", 0)
+        assertFalse(com.erhanyaman.sari.premium.PremiumRules.canUse(d, vip))
+        com.erhanyaman.sari.live.DeliSfx.KINDS.forEach { k ->
+            val pcm = com.erhanyaman.sari.live.DeliSfx.pcm(k)
+            assertTrue("efekt yok: $k", pcm != null && pcm.size > 4800)
+        }
+        assertNull(com.erhanyaman.sari.live.DeliSfx.pcm("yok"))
+        assertTrue(com.erhanyaman.sari.live.Universe.deliAwareness("dede").contains("çay"))
+        assertTrue(com.erhanyaman.sari.live.Universe.NAME_RULE.contains("Ero-ey-ay"))
+        assertEquals("deli", com.erhanyaman.sari.license.PassCodec.CHIPS.last())
     }
 }
