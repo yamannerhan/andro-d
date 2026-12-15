@@ -137,7 +137,7 @@ object Weather {
             var best: Location? = providers.mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time }
             if (best == null || System.currentTimeMillis() - best.time > 3 * 3600_000L) {
                 val p = listOf(LocationManager.NETWORK_PROVIDER, "fused", LocationManager.GPS_PROVIDER).firstOrNull { it in providers }
-                if (p != null) withTimeoutOrNull(12_000) {
+                if (p != null && android.os.Build.VERSION.SDK_INT >= 30) withTimeoutOrNull(12_000) {
                     suspendCancellableCoroutine<Location?> { cont ->
                         val cs = CancellationSignal(); cont.invokeOnCancellation { cs.cancel() }
                         runCatching { lm.getCurrentLocation(p, cs, app.mainExecutor) { l -> if (cont.isActive) cont.resume(l) } }

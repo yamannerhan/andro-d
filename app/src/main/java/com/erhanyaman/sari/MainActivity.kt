@@ -46,6 +46,11 @@ class MainActivity : ComponentActivity() {
 
     /** Ekrani uyandirir ve sistemin kendi kilit acma ekranini (parmak izi/yuz/sifre) getirir. Sifreyi uygulama girmez. */
     private fun unlockRequest() {
+        if (Build.VERSION.SDK_INT < 27) {
+            @Suppress("DEPRECATION")
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or android.view.WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD)
+            return
+        }
         setShowWhenLocked(true)
         setTurnScreenOn(true)
         val km = getSystemService(android.app.KeyguardManager::class.java)
