@@ -56,6 +56,45 @@ class Sfx(private val ctx: Context, private val settings: Settings) {
     private val vol: Float get() = settings.sfxVolume
 
     fun open(chip: Chip) { if (settings.sfxOn) playStatic(tones(base(chip) to 90, base(chip) * 1.5 to 90, base(chip) * 2 to 160), vol) }
+    /**
+     * Karakter gecis sesi; animasyonla ayni zaman cizelgesini kullanir:
+     * 0-0.40 eski enerji sonumlenir (alcalan ugultu), 0.33-0.58 isik/parcacik pariltilari,
+     * 0.52-0.82 yukselen sweep + goz acilis cini (0.62), 0.78-0.95 renk halkasi akoru.
+     */
+    fun transform(from: Chip, to: Chip, durationMs: Int) {
+        if (!settings.sfxOn) return
+        Thread {
+            val n = durationMs * rate / 1000
+            val out = ShortArray(n)
+            val rnd = java.util.Random(7)
+            val f0 = base(from) / 2; val f1 = base(to)
+            var ph1 = 0.0; var ph2 = 0.0
+            fun seg(v: Double, a: Double, b: Double) = ((v - a) / (b - a)).coerceIn(0.0, 1.0)
+            val sparkles = List(18) { 0.33 + rnd.nextDouble() * 0.27 to (1800.0 + rnd.nextDouble() * 2600.0) }
+            for (i in 0 until n) {
+                val v = i.toDouble() / n; val t = i.toDouble() / rate
+                var x = 0.0
+                // 1) eski enerji: alcalan ugultu
+                val d = seg(v, 0.0, 0.40)
+                if (d < 1.0) { ph1 += 2 * PI * f0 * (1.0 - 0.45 * d) / rate; x += sin(ph1) * 0.35 * sin(PI * minOf(1.0, d * 1.6 + 0.05)) * (1 - d) }
+                // 2) pariltilar
+                for ((st, f) in sparkles) { val dt = t - st * durationMs / 1000.0; if (dt in 0.0..0.25) x += sin(2 * PI * f * dt) * exp(-22 * dt) * 0.12 }
+                // 3) yukselen sweep
+                val w = seg(v, 0.48, 0.66)
+                if (w > 0 && w < 1) { ph2 += 2 * PI * (f1 * 0.5 + f1 * 1.2 * w * w) / rate; x += sin(ph2) * 0.22 * sin(PI * w) }
+                // 3b) goz acilisi cini
+                val te = t - 0.62 * durationMs / 1000.0
+                if (te > 0) x += (sin(2 * PI * f1 * 2 * te) * 0.35 + sin(2 * PI * f1 * 3 * te) * 0.12) * exp(-5 * te)
+                // 4) renk halkasi akoru
+                val tr = t - 0.80 * durationMs / 1000.0
+                if (tr > 0) x += (sin(2 * PI * f1 * tr) + sin(2 * PI * f1 * 1.25 * tr) * 0.8 + sin(2 * PI * f1 * 1.5 * tr) * 0.7) * 0.13 * exp(-3 * tr) * minOf(1.0, tr * 60)
+                val fade = minOf(1.0, (n - i) / (rate * 0.05))
+                out[i] = (x.coerceIn(-1.0, 1.0) * 32767 * 0.75 * fade).toInt().toShort()
+            }
+            playStatic(out, vol)
+        }.start()
+    }
+
     fun confirm() { if (settings.sfxOn) playStatic(tones(1318.5 to 70, 1760.0 to 110), vol) }
     fun error() { if (settings.sfxOn) playStatic(tones(392.0 to 140, 261.6 to 220, decay = 3.0), vol) }
     fun close() { if (settings.sfxOn) playStatic(tones(880.0 to 80, 587.3 to 140), vol * 0.8f) }

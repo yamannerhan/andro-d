@@ -16,6 +16,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -426,6 +428,16 @@ fun UpdatePage(vm: MainViewModel) {
     Panel {
         InfoLine("Yüklü sürüm", "${BuildConfig.VERSION_NAME} (kod ${BuildConfig.VERSION_CODE})")
         ToggleRow("Otomatik güncelleme kontrolü", remember(tick) { s.autoUpdateCheck }) { s.autoUpdateCheck = it }
+        Text("Güncelleme hatırlatma aralığı", color = Color.White)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(1 to "1 saat", 6 to "6 saat", 12 to "12 saat", 24 to "1 gün", 72 to "3 gün").forEach { (h, l) ->
+                val sel = remember(tick) { s.updateRemindHours } == h
+                Text(l, color = if (sel) Color.Black else Gold, fontSize = 13.sp,
+                    modifier = Modifier.background(if (sel) Gold else Color.Transparent, RoundedCornerShape(10.dp)).border(1.dp, Gold, RoundedCornerShape(10.dp))
+                        .clickable { s.updateRemindHours = h }.padding(horizontal = 8.dp, vertical = 6.dp))
+            }
+        }
+        Note("Yeni sürüm kurulana kadar seçtiğin aralıkla hatırlatılır. İndirilen dosyanın boyutu, SHA-256 özeti, sürümü ve imzası doğrulanmadan kurulum yapılmaz.")
         when (val x = st) {
             Updater.State.Idle -> Unit
             Updater.State.Checking -> LinearProgressIndicator(Modifier.fillMaxWidth())

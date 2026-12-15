@@ -94,6 +94,7 @@ private fun Item(icon: ImageVector, title: String, sub: String, color: Color = G
 @Composable
 fun SettingsMenu(vm: MainViewModel, nav: Nav) = Screen("Ayarlar", nav) {
     Item(Icons.Outlined.Extension, "Hesap ve Bağlantılar", "ChatGPT, Gemini, Claude, Lisans") { nav.go("connections") }
+    Item(Icons.Outlined.Badge, "Profilim ve Hitap", "Adın, hitap şekli, karakter bilgilerin") { nav.go("page:profile") }
     Item(Icons.AutoMirrored.Outlined.VolumeUp, "Ses ve Konuşma", "Ses, hız, ton, dil") { nav.go("page:sound") }
     Item(Icons.Outlined.Person, "Asistan ve Kişilik", "Karakter, hafıza, davranış") { nav.go("page:persona") }
     Item(Icons.Outlined.Psychology, "Hafıza", "Seni tanır, tercihlerini hatırlar") { nav.go("page:memory") }
@@ -173,7 +174,7 @@ fun ToolsScreen(vm: MainViewModel, nav: Nav) = Screen("Araçlar", nav) {
         Triple(Icons.Outlined.Image, "Görüntü\nOluştur", "image"), Triple(Icons.Outlined.EditNote, "Metin\nOluştur", "text"),
         Triple(Icons.Outlined.Description, "Dosya Analizi\n(PDF, Office)", "file"), Triple(Icons.Outlined.Public, "Web\nAraştırma", "research"),
         Triple(Icons.Outlined.PhoneAndroid, "Cihaz Bilgisi\n(Telefon)", "device"),
-    )
+    ).filter { com.erhanyaman.sari.util.FeatureFlags.toolVisible(it.third) }
     tools.chunked(3).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             row.forEach { (icon, label, id) ->
@@ -283,7 +284,7 @@ fun GenericPage(id: String, vm: MainViewModel, nav: Nav, activity: MainActivity)
         "license" to "Lisans ve Premium", "gemini" to "Gemini Anahtarı", "groups" to "WhatsApp Grupları", "memory" to "Hafıza", "auto" to "Hatırlatıcı ve Otomasyon",
         "perms" to "İzinler", "device" to "Cihaz Bilgisi", "update" to "Güncelleme", "logs" to "Kayıtlar", "apps" to "Uygulamalar", "sound" to "Ses ve Konuşma",
         "background" to "Arka Planda Çalışma", "lang" to "Dil", "story" to "Hikâye Modu", "history" to "Sohbet Geçmişi", "inbox" to "Bildirimler", "about" to "Hakkında",
-        "create" to "Yeni Karakter", "persona" to "Asistan ve Kişilik", "phone" to "Telefon Kontrolü", "advanced" to "Gelişmiş Ayarlar", "expertsettings" to "Uzman Ayarları",
+        "create" to "Yeni Karakter", "persona" to "Asistan ve Kişilik", "phone" to "Telefon Kontrolü", "advanced" to "Gelişmiş Ayarlar", "expertsettings" to "Uzman Ayarları", "profile" to "Profilim ve Hitap",
         "weight" to "Kilo Takibi", "water" to "Su Takibi", "workouts" to "Spor Takibi", "meds" to "İlaç / Takviye", "notes:not" to "Sağlık Notları",
         "notes:hastalik" to "Hastalık Takibi", "firstaid" to "İlk Yardım Bilgileri", "chart" to "Gelişim Grafiği",
     )
@@ -303,7 +304,8 @@ fun GenericPage(id: String, vm: MainViewModel, nav: Nav, activity: MainActivity)
             "background" -> BackgroundPage(vm)
             "lang" -> LanguagePage(vm)
             "story" -> StoryPage(vm)
-            "history" -> HistoryPage(vm)
+            "history" -> CharacterHistoryPage(vm)
+            "profile" -> ProfilePage(vm)
             "inbox" -> InboxPage(vm)
             "about" -> { AboutPage(); UpdatePage(vm) }
             "create" -> CreateChipPage(vm) { nav.back() }

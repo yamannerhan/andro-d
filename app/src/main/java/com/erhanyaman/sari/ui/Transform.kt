@@ -48,9 +48,11 @@ fun TransformOverlay(vm: MainViewModel) {
     val (from, to) = pair
     val hq = app.settings.highQuality
     val t = remember(pair) { Animatable(0f) }
+    val dur = if (hq) 2800 else 1600
     LaunchedEffect(pair) {
         t.snapTo(0f)
-        t.animateTo(1f, tween(if (hq) 2800 else 1200, easing = LinearEasing))
+        app.sfx.transform(from, to, dur)
+        t.animateTo(1f, tween(dur, easing = LinearEasing))
         app.voice.transition.value = null
     }
     val v = t.value
@@ -97,8 +99,19 @@ fun TransformOverlay(vm: MainViewModel) {
                 PortraitFiltered(from, ColorFilter.colorMatrix(m))
             }
         }
-        if (form > 0.35f) Box(Modifier.size(200.dp).alpha(((form - 0.35f) / 0.65f).coerceIn(0f, 1f)).graphicsLayer { scaleX = 0.8f + 0.2f * form; scaleY = 0.8f + 0.2f * form }) {
-            Portrait(to, Modifier.fillMaxSize())
+        if (form > 0.2f) Box(Modifier.size(240.dp).alpha(((form - 0.2f) / 0.5f).coerceIn(0f, 1f)).graphicsLayer { scaleX = 0.8f + 0.2f * form; scaleY = 0.8f + 0.2f * form }) {
+            // Dijital gozler once karanlikta acilir, sonra amblemin tamami belirir
+            val eyes = seg(0.55f, 0.68f)
+            val m = ColorMatrix().apply { val b = 0.25f + 0.75f * eyes; setToScale(b, b, b, 1f) }
+            PortraitFiltered(to, ColorFilter.colorMatrix(m))
+            Canvas(Modifier.fillMaxSize()) {
+                val ey = size.height * 0.47f
+                val open = sin(eyes * PI.toFloat())
+                if (open > 0.01f) for (ex in listOf(size.width * 0.34f, size.width * 0.66f)) {
+                    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.9f * open), cTo.copy(alpha = 0.7f * open), Color.Transparent), Offset(ex, ey), size.width * 0.13f), size.width * 0.13f, Offset(ex, ey))
+                    drawLine(cTo.copy(alpha = open), Offset(ex - size.width * 0.12f * open, ey), Offset(ex + size.width * 0.12f * open, ey), strokeWidth = 4f)
+                }
+            }
         }
         if (ring2 > 0.3f) Text("${to.name} TAKILDI", color = cTo, fontSize = 20.sp, fontWeight = FontWeight.Black,
             modifier = Modifier.align(Alignment.BottomCenter).alpha(ring2).graphicsLayer { translationY = -220f })

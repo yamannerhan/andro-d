@@ -415,7 +415,7 @@ fun CharacterImageControls(vm: MainViewModel, chip: Chip) {
         Text("Karakter görseli", color = Color.White, fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             TextButton(onClick = { pick.launch("image/*") }) { Text("Galeriden seç", color = Gold) }
-            TextButton(enabled = !busy, onClick = {
+            if (com.erhanyaman.sari.util.FeatureFlags.IMAGE_GENERATION) TextButton(enabled = !busy, onClick = {
                 busy = true; msg = "HD görsel üretiliyor…"
                 scope.launch {
                     msg = try {

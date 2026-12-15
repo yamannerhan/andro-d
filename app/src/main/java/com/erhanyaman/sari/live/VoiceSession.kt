@@ -43,6 +43,10 @@ class VoiceSession(private val app: SariApp) {
     val transition = MutableStateFlow<Pair<Chip, Chip>?>(null)
     private var handoff: String? = null
     private var introChip: Chip? = null
+    private var oneShotPrompt: String? = null
+    private var oneShotMsg: String = "Kendini tanıt."
+    private var greetOnConnect = false
+    private var vadEnabled = true
     val introPlaying: Boolean get() = introChip != null
 
     /** Mikrofon (gercekten kayit) ve asistan sesi birbirinden bagimsiz. */
@@ -132,10 +136,30 @@ class VoiceSession(private val app: SariApp) {
     }
 
     /** Premium karakterin tanitimini dinlet (uyelik gerekmez): kendini tanitir, sonra oturum kapanir. */
-    fun startIntro(chip: Chip) {
+    fun startIntro(chip: Chip) = oneShot(chip, null, "Kendini tanıt.")
+
+    /** Tek seferlik konusma (tanitim, karsilama, duyuru): mikrofon acilmaz, konusma bitince kapanir. */
+    fun oneShot(chip: Chip, system: String?, message: String) {
+        if (app.gemini.apiKey == null) return
         if (wanted) stop(sound = false)
         introChip = chip
+        oneShotPrompt = system
+        oneShotMsg = message
         startInternal()
+    }
+
+    /** Karakter degisince (konusma kapaliyken) yeni karakter kendi sesiyle kisa bir karsilama yapar. */
+    fun greet(chip: Chip) {
+        if (!app.settings.greetOnSwitch || !_soundOn.value) return
+        val p = com.erhanyaman.sari.data.Personal.address(app)
+        oneShot(chip, "Adın ${chip.name} (${chip.title}). Kişiliğin: ${chip.persona}\nŞimdi kullanıcı seni yeni taktı. Onu kendi tarzında, Türkçe, tek kısa ve sıcak cümleyle selamla (ona \"$p\" diye hitap et) ve ne konuda yardım edebileceğini söyle. Başka bir şey söyleme.", "Selamla.")
+    }
+
+    /** ERHAN'in sesiyle kisa duyuru (or. guncelleme). */
+    fun announce(text: String) {
+        if (wanted || !_soundOn.value) return
+        val erhan = app.chips.byId("erhan") ?: return
+        oneShot(erhan, "Sen ERHAN'sın: samimi, doğal bir erkek asistan. Aşağıdaki duyuruyu kullanıcıya kendi sesinle, kısa ve samimi bir şekilde Türkçe söyle; ekleme yapma.\nDUYURU: $text", "Duyuruyu söyle.")
     }
 
     /** Karakter degistir: takma animasyonu + yeni ses/kisilik; devralinan soru yeni karaktere iletilir. */
@@ -148,7 +172,9 @@ class VoiceSession(private val app: SariApp) {
         transition.value = old to target
         app.chips.select(target.id)
         handoff = handoffQuestion?.takeIf { it.isNotBlank() }
-        restartForChip()
+        greetOnConnect = handoff == null && app.settings.greetOnSwitch
+        // Animasyonun "goz acilisi" anina denk gelmesi icin yeniden baglanma biraz gecikmeli baslar
+        app.scope.launch { delay(if (app.settings.highQuality) 900 else 400); restartForChip() }
     }
 
     private fun startInternal() {
@@ -170,6 +196,7 @@ class VoiceSession(private val app: SariApp) {
     fun stop(sound: Boolean = true) {
         wanted = false
         introChip = null
+        oneShotPrompt = null
         reconnectJob?.cancel()
         client.close()
         mic.stop()
@@ -204,10 +231,11 @@ class VoiceSession(private val app: SariApp) {
         app.scope.launch {
             val r = relay
             val system = withContext(Dispatchers.IO) {
-                when { introChip != null -> introPrompt(chip); r != null -> relayPrompt(chip, r.title); else -> systemPrompt(chip) }
+                when { introChip != null -> oneShotPrompt ?: introPrompt(chip); r != null -> relayPrompt(chip, r.title); else -> systemPrompt(chip) }
             }
             val tools = if (r != null) relayTools() else app.tools.declarations()
-            val setup = LiveProtocol.setup(currentModel, chip.voice, system, tools, resumeHandle, searchEnabled && r == null)
+            val setup = LiveProtocol.setup(currentModel, chip.voice, system, if (introChip != null) org.json.JSONArray() else tools, resumeHandle,
+                searchEnabled && r == null && introChip == null, vad = vadEnabled)
             player.volume = if (_soundOn.value) app.settings.assistantVolume else 0f
             player.setVoiceParams(chip.pitch * app.settings.voicePitchAdj, chip.speed * app.settings.voiceSpeedAdj)
             player.start()
@@ -233,24 +261,27 @@ class VoiceSession(private val app: SariApp) {
             "Şu an yalnızca TANITIM yapıyorsun: kendini ve neler yapabileceğini 2-3 kısa, doğal cümleyle Türkçe tanıt; " +
             "sonunda ERHAN AI Premium üyelikle seninle konuşulabileceğini söyle. Başka hiçbir soruya cevap verme."
 
-    suspend fun systemPrompt(chip: Chip): String {
+    suspend fun systemPrompt(chip: Chip, withHistory: Boolean = true): String {
         val dao = app.db.dao()
         val allNotes = dao.notes()
         val notes = allNotes.filter { it.kind == "bilgi" || it.kind == chip.id }.take(40).joinToString("\n") { "- ${it.text}" }
         val apps = dao.apps().joinToString(", ") { it.sariName }
         val groups = dao.groups().joinToString(", ") { "${it.sariName} = ${it.realName}" }
-        val recent = _lines.value.takeLast(10).joinToString("\n") { (if (it.user) "Kullanıcı: " else "Asistan: ") + it.text }
+        val recent = if (!withHistory) "" else dao.lastMessages(chip.id, 16).reversed().joinToString("\n") { (if (it.role == "user") "Kullanıcı: " else "Sen: ") + it.text.take(600) }
         val lang = if (app.settings.replyLanguage == "en") "Always answer in English." else "Her zaman Türkçe konuş (kullanıcı başka dilde konuşmanı istemedikçe; dil derslerinde hedef dili kullanabilirsin)."
         val date = SimpleDateFormat("d MMMM yyyy EEEE, HH:mm", Locale("tr")).format(Date())
-        val user = app.settings.userName
+        val user = com.erhanyaman.sari.data.Personal.address(app)
+        val personal = com.erhanyaman.sari.data.Personal.promptBlock(app, chip.id)
         val others = app.chips.chips.value.filter { it.id != chip.id }
             .joinToString("\n") { "- ${it.id} (${it.name}, ${it.title}${if (it.premium) ", Premium" else ""}): ${it.expertise.take(140)}" }
         return buildString {
-            appendLine("Adın ${chip.name}. ${chip.title}. ERHAN AI uygulamasındaki karakterlerden birisin; uygulamayı ERHAN YAMAN tasarladı. Kullanıcının adı $user.")
+            appendLine("Adın ${chip.name}. ${chip.title}. ERHAN AI uygulamasındaki karakterlerden birisin; uygulamayı ERHAN YAMAN tasarladı. Kullanıcıya \"$user\" diye hitap et.")
+            if (personal.isNotBlank()) appendLine(personal)
             appendLine("Kişiliğin: ${chip.persona}")
             appendLine("Uzmanlığın: ${chip.expertise}")
             appendLine(lang)
-            appendLine("Gerçek bir insan gibi doğal konuş: kısa cümleler, doğal tonlama, yerinde duygu. Liste, madde işareti, emoji, link veya markdown okuma. Cevapların genelde 1-3 cümle olsun; kullanıcı ayrıntı isterse uzat.")
+            appendLine("Gerçek bir insan gibi doğal konuş: kısa cümleler, doğal tonlama, yerinde duygu. Liste, madde işareti, emoji, link veya markdown okuma. Günlük sohbette cevapların 1-3 cümle olsun.")
+            appendLine("UZUN ANLATIM: Hikâye, masal, ders veya uzun açıklama istenirse yarıda KESME; sonuna kadar anlat. Çok uzunsa bölüm bölüm, ara vermeden ve \"devam edeyim mi\" diye sormadan sürdür. Kullanıcı araya girerse dur, sonra \"kaldığımız yerden devam edeyim mi?\" diye sor.")
             if (chip.general) {
                 appendLine("Genel asistansın; her konuda yardım edebilirsin. Kullanıcı açıkça bir uzman isterse ya da konu derin uzmanlık gerektiriyorsa (ayrıntılı diyet planı, antrenman programı, rüya/fal yorumu, ders anlatımı, hukuki belge incelemesi, sağlık şikâyeti) uygun karakteri kısaca öner.")
             } else {
@@ -269,7 +300,7 @@ class VoiceSession(private val app: SariApp) {
             if (notes.isNotBlank()) appendLine("Hafızandaki bilgiler:\n$notes")
             if (apps.isNotBlank()) appendLine("Tanıtılmış uygulamalar: $apps")
             if (groups.isNotBlank()) appendLine("Tanıtılmış WhatsApp grupları: $groups")
-            if (recent.isNotBlank()) appendLine("Az önceki konuşma (aynı kullanıcıyla devam ediyorsun):\n$recent")
+            if (recent.isNotBlank()) appendLine("Seninle bu kullanıcı arasındaki son konuşma (kaldığın yerden devam et, kendini yeniden tanıtma):\n$recent")
         }
     }
 
@@ -277,6 +308,7 @@ class VoiceSession(private val app: SariApp) {
     private suspend fun handle(e: LiveProtocol.Event) {
         when (e) {
             LiveProtocol.Event.SetupComplete -> {
+                if (retries > 0) app.logger.log("canli", "Yeniden bağlandı ($retries deneme).")
                 retries = 0
                 _error.value = ""
                 app.logger.log("canli", "Bağlandı: $currentModel, ses ${app.chips.active.value.voice}, zeka: ${relay?.title ?: "Gemini"}")
@@ -287,7 +319,12 @@ class VoiceSession(private val app: SariApp) {
                 if (introChip != null) {
                     speakerMute = true
                     lastReplyEnd = System.currentTimeMillis()
-                    client.send(LiveProtocol.text("Kendini tanıt."))
+                    client.send(LiveProtocol.text(oneShotMsg))
+                } else if (greetOnConnect) {
+                    greetOnConnect = false
+                    lastReplyEnd = System.currentTimeMillis()
+                    client.send(LiveProtocol.text("[Sistem: Kullanıcı seni yeni taktı. Kendi tarzınla tek kısa cümleyle selamla ve nasıl yardım edebileceğini söyle.]"))
+                    setState(LiveState.THINKING)
                 } else handoff?.let { q ->
                     handoff = null
                     lastReplyEnd = System.currentTimeMillis()
@@ -395,13 +432,15 @@ class VoiceSession(private val app: SariApp) {
 
     private fun commitUser() {
         val t = userBuf.toString().trim()
-        if (t.isNotEmpty()) app.scope.launch(Dispatchers.IO) { app.db.dao().insertMessage(ChatMessage(role = "user", text = t)) }
+        val cid = currentChip().id
+        if (t.isNotEmpty()) app.scope.launch(Dispatchers.IO) { app.db.dao().insertMessage(ChatMessage(role = "user", text = t, chipId = cid)) }
         userBuf.clear(); liveLineId = 0L
     }
 
     private fun commitAssistant() {
         val t = asstBuf.toString().trim()
-        if (t.isNotEmpty() && gate != false) app.scope.launch(Dispatchers.IO) { app.db.dao().insertMessage(ChatMessage(role = "sari", text = t)) }
+        val cid = currentChip().id
+        if (t.isNotEmpty() && gate != false) app.scope.launch(Dispatchers.IO) { app.db.dao().insertMessage(ChatMessage(role = "sari", text = t, chipId = cid)) }
         asstBuf.clear(); liveLineId = 0L
     }
 
@@ -412,7 +451,7 @@ class VoiceSession(private val app: SariApp) {
         if (text.isBlank()) return
         val l = _lines.value + Line(true, text.trim()); _lines.value = l.takeLast(40)
         app.tools.lastUserUtterance = text; app.tools.lastUserUtteranceAt = System.currentTimeMillis()
-        app.scope.launch(Dispatchers.IO) { app.db.dao().insertMessage(ChatMessage(role = "user", text = text.trim())) }
+        app.scope.launch(Dispatchers.IO) { app.db.dao().insertMessage(ChatMessage(role = "user", text = text.trim(), chipId = currentChip().id)) }
         if (!wanted || !client.setupDone) {
             pendingText = text
             if (!wanted) start()
@@ -461,6 +500,11 @@ class VoiceSession(private val app: SariApp) {
         if (!wanted) return
         when {
             !wasSetup && LiveProtocol.isAuthProblem(reason) -> fail("API anahtarı geçersiz veya yetkisiz. Ayarlar > Gemini Anahtarı'ndan kontrol edin.")
+            !wasSetup && vadEnabled && code == 1007 && !LiveProtocol.isToolProblem(reason) -> {
+                app.logger.log("canli", "Hızlı konuşma algılama ayarı reddedildi, varsayılanla bağlanılıyor.")
+                vadEnabled = false
+                connect()
+            }
             !wasSetup && searchEnabled && (LiveProtocol.isToolProblem(reason) || code == 1007) -> {
                 // Bazi modeller arama aracini canli oturumda kabul etmez: aramasiz tekrar dene
                 app.logger.log("canli", "Arama aracı reddedildi, aramasız bağlanılıyor.")
@@ -480,10 +524,11 @@ class VoiceSession(private val app: SariApp) {
             else -> {
                 if (!wasSetup) resumeHandle = null
                 retries++
-                if (retries > 6) { fail(LiveProtocol.closeReason(code, reason)); return }
+                if (introChip != null) { stop(sound = false); return }
+                if (retries > 40) { fail(LiveProtocol.closeReason(code, reason)); return }
                 setState(LiveState.CONNECTING)
-                val wait = when { wasSetup && code == 1000 -> 200L; retries <= 2 -> 1200L; else -> 3000L * retries }
-                if (retries > 1) _error.value = LiveProtocol.closeReason(code, reason)
+                val wait = when { wasSetup && code == 1000 -> 150L; retries <= 2 -> 600L; retries <= 5 -> 2000L; else -> 8000L }
+                if (retries > 2) _error.value = LiveProtocol.closeReason(code, reason) + " Yeniden bağlanılıyor…"
                 reconnectJob?.cancel()
                 reconnectJob = app.scope.launch { delay(wait); if (wanted) connect() }
             }
@@ -510,6 +555,16 @@ class VoiceSession(private val app: SariApp) {
     } catch (e: Exception) { null }
 
     init {
+        // Ag geri gelince beklemeden yeniden baglan
+        runCatching {
+            app.getSystemService(android.net.ConnectivityManager::class.java).registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: android.net.Network) {
+                    app.scope.launch {
+                        if (wanted && !client.isOpen) { reconnectJob?.cancel(); retries = 0; connect() }
+                    }
+                }
+            })
+        }
         // Kurulum tamamlaninca bekleyen yazi/gorseli gonder
         app.scope.launch {
             state.collect { s ->

@@ -44,14 +44,14 @@ class Brain(private val app: SariApp) {
 
         val chip = app.chips.active.value
         val p = relayProvider() ?: TextAI.Provider.GEMINI
-        val system = app.voice.systemPrompt(chip) + """
+        val system = app.voice.systemPrompt(chip, withHistory = false) + """
 
 ŞU AN: Cevabın karakterin sesiyle yüksek sesle OKUNACAK. Kısa, doğal, konuşur gibi yaz; markdown, liste, emoji, link kullanma.
 Telefonda bir İŞLEM gerekiyorsa (uygulama açma, arama, mesaj, Play Store, cihaz bilgisi, ayar, ekran okuma, hatırlatma, hafızaya kaydetme, e-posta, web araştırması) cevabın SADECE tek satır olsun:
 ACTION:{"type":"...","target":"...","message":"...","query":"...","topic":"...","page":"...","minutes":0,"product":false}
 type: open_app, call, send_message, research, play_store, device_info, open_settings, read_screen, reminder, remember, email_compose, email_inbox.
 Alanının dışında bir soru gelirse kısa bir cümle söyle ve sonuna [[UZMAN:kimlik]] ekle."""
-        val hist = app.db.dao().lastMessages(12).reversed().filter { it.role != "system" }
+        val hist = app.db.dao().lastMessages(app.chips.active.value.id, 12).reversed().filter { it.role != "system" }
             .map { TextAI.Turn(it.role == "user", it.text) }.dropWhile { !it.user }
             .let { h -> if (h.lastOrNull()?.text == text && h.lastOrNull()?.user == true) h else h + TextAI.Turn(true, text) }
         val reply = try { app.textAI.chat(system, hist, p).text } catch (e: Exception) {

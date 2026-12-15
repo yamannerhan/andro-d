@@ -69,7 +69,6 @@ import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material.icons.outlined.Alarm
-import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -158,14 +157,38 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
     val micOn by app.voice.micOn.collectAsState()
     val soundOn by app.voice.soundOn.collectAsState()
     val inbox by app.inbox.items.collectAsState()
-    val msgs by app.db.dao().messagesFlow().collectAsState(initial = emptyList())
+    val msgs by remember(chip.id) { app.db.dao().messagesFlow(chip.id) }.collectAsState(initial = emptyList())
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     var panel by remember { mutableStateOf<String?>(null) }
     var input by rememberSaveable { mutableStateOf("") }
     val active = state != LiveState.OFF && state != LiveState.ERROR
     val ring = Color(chip.color)
-    LaunchedEffect(Unit) { if (app.settings.autoUpdateCheck) app.updater.check() }
+    var offer by remember { mutableStateOf<com.erhanyaman.sari.update.Updater.Release?>(null) }
+    LaunchedEffect(Unit) {
+        if (!app.settings.autoUpdateCheck) return@LaunchedEffect
+        val st = app.updater.check()
+        if (st is com.erhanyaman.sari.update.Updater.State.Available) {
+            val r = st.r
+            val first = app.settings.updateAnnounced != r.tag
+            if (first || app.updater.reminderDue()) {
+                kotlinx.coroutines.delay(1500)
+                offer = r
+                app.settings.updateAnnounced = r.tag
+                app.voice.announce("ERHAN AI için yeni bir güncelleme geldi, sürüm ${r.tag.removePrefix("v")}. Ekrandaki Güncelle düğmesine basarsan hemen kurabilirim.")
+            }
+        }
+    }
+    offer?.let { r ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { app.updater.snooze(); offer = null },
+            containerColor = CardFill,
+            title = { Text("Yeni güncelleme: ${r.tag.removePrefix("v")}", color = Color.White) },
+            text = { Text((r.notes.ifBlank { "Hata düzeltmeleri ve iyileştirmeler." }).take(600), color = Color(0xFFDAD2D6)) },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { offer = null; nav.go("page:update"); scope.launch { app.updater.download(r) } }) { Text("Güncelle", color = Gold) } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { app.updater.snooze(); offer = null }) { Text("Sonra hatırlat", color = TextDim) } },
+        )
+    }
 
     fun sendBytes(b: ByteArray) { if (app.voice.active) app.voice.sendImage(b, "Bu görüntüye bak ve kısaca ne gördüğünü anlat.") else vm.analyzeImage(b) }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { b -> b?.let { sendBytes(jpeg(it)) } }
@@ -279,7 +302,7 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
                     }
                     SmallIcon(Icons.Outlined.Image, "Fotoğraf") { gallery.launch("image/*") }
                     SmallIcon(Icons.Outlined.PhotoCamera, "Kamera") { camera.launch(null) }
-                    SmallIcon(Icons.Outlined.Description, "Dosya") { filePick.launch("*/*") }
+                    if (com.erhanyaman.sari.util.FeatureFlags.FILE_TOOLS) SmallIcon(Icons.Outlined.Description, "Dosya") { filePick.launch("*/*") }
                     Box(Modifier.size(44.dp).border(1.8.dp, GoldWarm, CircleShape).clip(CircleShape).clickable { send() }, contentAlignment = Alignment.Center) {
                         Icon(Icons.AutoMirrored.Filled.Send, "Gönder", tint = GoldWarm, modifier = Modifier.size(22.dp))
                     }
@@ -410,7 +433,7 @@ private fun AppDrawer(vm: MainViewModel, nav: Nav, close: () -> Unit) {
                 Triple(Icons.Outlined.RecordVoiceOver, "Ses Profilleri", "profiles"), Triple(Icons.Outlined.SupportAgent, "Uzmanlar", "experts"),
                 Triple(Icons.Outlined.FitnessCenter, "Spor & Diyet", "sport"), Triple(Icons.Outlined.Favorite, "Sağlık", "health"),
                 Triple(Icons.Outlined.School, "Eğitim", "edu"), Triple(Icons.Outlined.Celebration, "Eğlence", "fun"),
-                Triple(Icons.Outlined.Handyman, "Araçlar", "tools"), Triple(Icons.Outlined.Folder, "Dosyalar", "tool:file"),
+                Triple(Icons.Outlined.Handyman, "Araçlar", "tools"),
                 Triple(Icons.Outlined.Alarm, "Hatırlatıcı", "page:auto"), Triple(Icons.Outlined.PhoneAndroid, "Telefon Kontrolü ve Otomasyon", "page:phone"),
                 Triple(Icons.Outlined.Extension, "Yapay Zeka Bağlantıları", "connections"), Triple(Icons.Outlined.Palette, "Tema & Profil", "theme"),
                 Triple(Icons.Outlined.Settings, "Ayarlar", "settings"), Triple(Icons.Outlined.Info, "Hakkında", "page:about"),

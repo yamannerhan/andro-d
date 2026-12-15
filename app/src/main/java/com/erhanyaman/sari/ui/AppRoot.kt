@@ -38,7 +38,6 @@ import androidx.compose.material.icons.outlined.Celebration
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.FitnessCenter
-import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Handyman
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.NotificationsActive
@@ -107,6 +106,7 @@ fun ErhanAiApp(activity: MainActivity) {
             TransformOverlay(vm)
         }
         ConfirmDialog(vm)
+        CharacterFormDialog(vm)
         PremiumDialog(vm, nav)
     }
 }
@@ -114,7 +114,8 @@ fun ErhanAiApp(activity: MainActivity) {
 @Composable
 private fun Route(r: String, vm: MainViewModel, nav: Nav, activity: MainActivity) {
     when {
-        r == "splash" -> Splash(vm) { nav.replace("home") }
+        r == "splash" -> Splash(vm) { nav.replace(if (vm.app.settings.onboardingDone) "home" else "onboarding") }
+        r == "onboarding" -> OnboardingScreen(vm) { nav.replace("home") }
         r == "home" -> HomeScreenV2(vm, nav, activity)
         r == "chat" -> ChatScreen(vm, nav)
         r == "profiles" -> ProfilesScreen(vm, nav)

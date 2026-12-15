@@ -32,6 +32,7 @@ object LiveProtocol {
         functionDeclarations: JSONArray,
         resumeHandle: String?,
         googleSearch: Boolean,
+        vad: Boolean = false,
     ): JSONObject {
         val tools = JSONArray().put(JSONObject().put("functionDeclarations", functionDeclarations))
         if (googleSearch) tools.put(JSONObject().put("googleSearch", JSONObject()))
@@ -47,6 +48,14 @@ object LiveProtocol {
             .put("outputAudioTranscription", JSONObject())
             .put("contextWindowCompression", JSONObject().put("slidingWindow", JSONObject()))
             .put("sessionResumption", if (resumeHandle != null) JSONObject().put("handle", resumeHandle) else JSONObject())
+        if (vad) {
+            // Hizli konusma algilama: konusma baslangicini hassas yakala, kisa sessizlikte cevaba gec
+            setup.put("realtimeInputConfig", JSONObject().put("automaticActivityDetection", JSONObject()
+                .put("startOfSpeechSensitivity", "START_SENSITIVITY_HIGH")
+                .put("endOfSpeechSensitivity", "END_SENSITIVITY_HIGH")
+                .put("prefixPaddingMs", 120)
+                .put("silenceDurationMs", 550)))
+        }
         return JSONObject().put("setup", setup)
     }
 

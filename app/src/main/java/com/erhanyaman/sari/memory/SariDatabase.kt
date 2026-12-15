@@ -43,9 +43,13 @@ interface SariDao {
 
     // Sohbet
     @Query("SELECT * FROM messages ORDER BY time ASC, id ASC") fun messagesFlow(): Flow<List<ChatMessage>>
+    @Query("SELECT * FROM messages WHERE chipId = :chip ORDER BY time ASC, id ASC") fun messagesFlow(chip: String): Flow<List<ChatMessage>>
     @Query("SELECT * FROM messages ORDER BY time DESC, id DESC LIMIT :n") suspend fun lastMessages(n: Int): List<ChatMessage>
+    @Query("SELECT * FROM messages WHERE chipId = :chip ORDER BY time DESC, id DESC LIMIT :n") suspend fun lastMessages(chip: String, n: Int): List<ChatMessage>
     @Insert suspend fun insertMessage(m: ChatMessage): Long
     @Query("DELETE FROM messages") suspend fun clearMessages()
+    @Query("DELETE FROM messages WHERE chipId = :chip") suspend fun clearMessages(chip: String)
+    @Query("DELETE FROM notes WHERE kind = :kind") suspend fun clearNotes(kind: String)
 
     // Otomasyon
     @Query("SELECT * FROM automations ORDER BY id DESC") fun automationsFlow(): Flow<List<Automation>>
@@ -64,7 +68,7 @@ interface SariDao {
 
 @Database(
     entities = [AppAlias::class, GroupAlias::class, ContactAlias::class, MemoryNote::class, ChatMessage::class, Automation::class, LogEntry::class],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class SariDatabase : RoomDatabase() {
@@ -72,6 +76,13 @@ abstract class SariDatabase : RoomDatabase() {
 
     companion object {
         fun create(context: Context): SariDatabase =
-            Room.databaseBuilder(context, SariDatabase::class.java, "sari.db").build()
+            Room.databaseBuilder(context, SariDatabase::class.java, "sari.db").addMigrations(MIGRATION_1_2).build()
+
+        /** v2: karakter bazli sohbet gecmisi (eski mesajlar ERHAN'a aktarilir, hicbiri silinmez). */
+        val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE messages ADD COLUMN chipId TEXT NOT NULL DEFAULT 'erhan'")
+            }
+        }
     }
 }

@@ -32,7 +32,7 @@ import java.util.concurrent.TimeUnit
  * Android silmeden USTUNE kurar (veriler, API key, lisans korunur). Kurulumu kullanici onaylar.
  */
 class Updater(private val context: Context, private val http: OkHttpClient) {
-    data class Release(val versionCode: Int, val tag: String, val notes: String, val apkUrl: String, val apkSize: Long)
+    data class Release(val versionCode: Int, val tag: String, val notes: String, val apkUrl: String, val apkSize: Long, val sha256: String = "")
 
     sealed class State {
         object Idle : State()
@@ -49,6 +49,53 @@ class Updater(private val context: Context, private val http: OkHttpClient) {
 
     val currentVersion: Int get() = BuildConfig.VERSION_CODE
 
+    /** Son bulunan (kurulmamis) surum. */
+    @Volatile var latest: Release? = null
+        private set
+
+    /** Hatirlatma zamani geldi mi (kullanicinin sectigi araliga gore). */
+    fun reminderDue(): Boolean {
+        val s = (context.applicationContext as SariApp).settings
+        return System.currentTimeMillis() - s.updateLastRemind >= s.updateRemindHours * 3_600_000L
+    }
+
+    fun snooze() { (context.applicationContext as SariApp).settings.updateLastRemind = System.currentTimeMillis() }
+
+    /**
+     * Indirilen APK'yi dogrular: boyut, SHA-256 (yayinda varsa), paket adi, surum ve imza sertifikasi
+     * kurulu uygulamayla ayni olmali. Aksi halde dosya silinir ve kurulum yapilmaz.
+     */
+    fun verify(r: Release, f: File): String? {
+        if (!f.exists() || f.length() < 100_000) return "Dosya eksik indi."
+        if (r.apkSize > 0 && f.length() != r.apkSize) return "Dosya boyutu uyuşmuyor (${f.length()} / ${r.apkSize})."
+        if (r.sha256.isNotBlank()) {
+            val got = sha256(f)
+            if (!got.equals(r.sha256, ignoreCase = true)) return "Dosya doğrulaması başarısız (SHA-256 uyuşmuyor)."
+        }
+        val pm = context.packageManager
+        val flags = if (Build.VERSION.SDK_INT >= 28) android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES else @Suppress("DEPRECATION") android.content.pm.PackageManager.GET_SIGNATURES
+        val info = pm.getPackageArchiveInfo(f.absolutePath, flags) ?: return "APK okunamadı."
+        if (info.packageName != context.packageName) return "Paket adı farklı (${info.packageName})."
+        val code = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode.toInt() else @Suppress("DEPRECATION") info.versionCode
+        if (code <= currentVersion) return "İndirilen sürüm daha yeni değil ($code)."
+        val mine = certs(pm.getPackageInfo(context.packageName, flags))
+        val theirs = certs(info)
+        if (theirs.isEmpty() || mine.isEmpty() || theirs != mine) return "İmza uygulamanınkiyle aynı değil; güvenlik nedeniyle kurulmadı."
+        return null
+    }
+
+    private fun certs(i: android.content.pm.PackageInfo): Set<String> {
+        val sigs = if (Build.VERSION.SDK_INT >= 28) i.signingInfo?.let { if (it.hasMultipleSigners()) it.apkContentsSigners else it.signingCertificateHistory }
+        else @Suppress("DEPRECATION") i.signatures
+        return sigs.orEmpty().map { hex(java.security.MessageDigest.getInstance("SHA-256").digest(it.toByteArray())) }.toSet()
+    }
+
+    private fun sha256(f: File): String {
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        f.inputStream().use { inp -> val b = ByteArray(64 * 1024); while (true) { val n = inp.read(b); if (n < 0) break; md.update(b, 0, n) } }
+        return hex(md.digest())
+    }
+
     suspend fun fetchLatest(): Release? = withContext(Dispatchers.IO) {
         val req = Request.Builder().url("https://api.github.com/repos/${BuildConfig.UPDATE_REPO}/releases/latest")
             .header("Accept", "application/vnd.github+json").header("User-Agent", "SARI-Android").build()
@@ -59,14 +106,15 @@ class Updater(private val context: Context, private val http: OkHttpClient) {
             val tag = o.optString("tag_name")
             val code = tag.substringAfterLast('.').toIntOrNull() ?: return@withContext null
             val assets = o.optJSONArray("assets")
-            var url = ""; var size = 0L
+            var url = ""; var size = 0L; var digest = ""
             if (assets != null) for (i in 0 until assets.length()) {
                 val a = assets.getJSONObject(i)
                 val n = a.optString("name")
-                if (n.endsWith(".apk") && !n.contains("debug")) { url = a.optString("browser_download_url"); size = a.optLong("size") }
+                if (n.endsWith(".apk") && !n.contains("debug")) { url = a.optString("browser_download_url"); size = a.optLong("size"); digest = a.optString("digest") }
             }
             if (url.isBlank()) return@withContext null
-            Release(code, tag, o.optString("body"), url, size)
+            val body = o.optString("body")
+            Release(code, tag, cleanNotes(body), url, size, shaOf(body, digest))
         }
     }
 
@@ -77,6 +125,7 @@ class Updater(private val context: Context, private val http: OkHttpClient) {
             if (r != null && r.versionCode > currentVersion) {
                 (context.applicationContext as SariApp).inbox.message("guncelleme", "ERHAN AI için yeni güncelleme hazır",
                     "Sürüm ${r.tag.removePrefix("v")}. Yüklemek için Güncelle'ye dokun.\n${r.notes.take(400)}", action = "update", key = "upd:${r.tag}")
+                latest = r
                 State.Available(r)
             } else State.UpToDate
         } catch (e: Exception) {
@@ -111,7 +160,8 @@ class Updater(private val context: Context, private val http: OkHttpClient) {
                     }
                 }
             }
-            (context.applicationContext as SariApp).inbox.notify("indirme", "Güncelleme indirildi", "Sürüm ${r.tag.removePrefix("v")} kurulmaya hazır.", key = "dl:${r.tag}")
+            verify(r, f)?.let { f.delete(); throw Exception(it) }
+            (context.applicationContext as SariApp).inbox.notify("indirme", "Güncelleme indirildi ve doğrulandı", "Sürüm ${r.tag.removePrefix("v")} kurulmaya hazır.", key = "dl:${r.tag}")
             State.Ready(r, f).also { _state.value = it }
         } catch (e: Exception) {
             (context.applicationContext as SariApp).inbox.notify("hata", "Güncelleme indirilemedi", e.message ?: "")
@@ -136,10 +186,24 @@ class Updater(private val context: Context, private val http: OkHttpClient) {
 
     companion object {
         fun schedule(ctx: Context) {
-            val req = PeriodicWorkRequestBuilder<UpdateWorker>(12, TimeUnit.HOURS)
+            val wm = WorkManager.getInstance(ctx)
+            wm.cancelUniqueWork("sari_update_check")
+            val req = PeriodicWorkRequestBuilder<UpdateWorker>(1, TimeUnit.HOURS)
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
-            WorkManager.getInstance(ctx).enqueueUniquePeriodicWork("sari_update_check", ExistingPeriodicWorkPolicy.KEEP, req)
+            wm.enqueueUniquePeriodicWork("erhan_update_check_v2", ExistingPeriodicWorkPolicy.UPDATE, req)
         }
+
+        fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
+
+        /** Yayin notundaki "SHA256: ..." satirini veya GitHub'in "sha256:..." ozetini okur. */
+        fun shaOf(body: String, digest: String = ""): String {
+            Regex("SHA-?256\\W*([0-9a-fA-F]{64})", RegexOption.IGNORE_CASE).find(body)?.let { return it.groupValues[1].lowercase() }
+            if (digest.startsWith("sha256:") && digest.length == 71) return digest.substring(7).lowercase()
+            return ""
+        }
+
+        /** Kullaniciya gosterilen notlardan teknik satirlari (ozet, imza) cikarir. */
+        fun cleanNotes(body: String) = body.lines().filterNot { Regex("SHA-?256|sertifika|certificate", RegexOption.IGNORE_CASE).containsMatchIn(it) }.joinToString("\n").trim()
     }
 }
 
@@ -148,8 +212,9 @@ class UpdateWorker(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) 
         val app = applicationContext as SariApp
         if (!app.settings.autoUpdateCheck) return Result.success()
         val s = app.updater.check()
-        if (s is Updater.State.Available) {
-            Notifier.show(applicationContext, 9001, "ERHAN AI güncellemesi var", "Yeni sürüm ${s.r.tag.removePrefix("v")}. Mesaj kutuna bak.", Notifier.CH_UPDATE)
+        if (s is Updater.State.Available && app.updater.reminderDue()) {
+            app.updater.snooze()
+            Notifier.show(applicationContext, 9001, "ERHAN AI güncellemesi var", "Yeni sürüm ${s.r.tag.removePrefix("v")}. Güncellemek için dokun.", Notifier.CH_UPDATE)
         }
         return Result.success()
     }

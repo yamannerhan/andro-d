@@ -10,6 +10,9 @@ class Settings(context: Context) {
     private val _changes = MutableStateFlow(0)
     val changes: StateFlow<Int> = _changes
 
+    /** Ham tercih deposu (kucuk bayraklar icin). */
+    val raw get() = p
+
     private fun bump() { _changes.value = _changes.value + 1 }
 
     var model: String
@@ -46,8 +49,8 @@ class Settings(context: Context) {
         get() = p.getString("last_cmd", "") ?: ""
         set(v) { p.edit().putString("last_cmd", v).apply(); bump() }
     var onboardingDone: Boolean
-        get() = p.getBoolean("onboard", false)
-        set(v) { p.edit().putBoolean("onboard", v).apply(); bump() }
+        get() = p.getBoolean("onboard2", false)
+        set(v) { p.edit().putBoolean("onboard2", v).apply(); bump() }
 
     // ---- Canli ses (ERHAN AI) ----
     private fun b(k: String, d: Boolean) = p.getBoolean(k, d)
@@ -85,6 +88,11 @@ class Settings(context: Context) {
     var voiceSpeedAdj: Float get() = f("speed_adj", 1f); set(v) = setF("speed_adj", v)
     var shareTrackersWithAi: Boolean get() = b("share_trackers", false); set(v) = setB("share_trackers", v)
     var userName: String get() = s("user_name", "Erhan"); set(v) = setS("user_name", v)
+
+    var greetOnSwitch: Boolean get() = b("greet_switch", true); set(v) = setB("greet_switch", v)
+    var updateRemindHours: Int get() = p.getInt("upd_remind_h", 6); set(v) { p.edit().putInt("upd_remind_h", v).apply(); bump() }
+    var updateLastRemind: Long get() = p.getLong("upd_last_remind", 0); set(v) { p.edit().putLong("upd_last_remind", v).apply() }
+    var updateAnnounced: String get() = s("upd_announced", ""); set(v) = setS("upd_announced", v)
 
     companion object {
         const val DEFAULT_LIVE_MODEL = "gemini-2.5-flash-native-audio-latest"

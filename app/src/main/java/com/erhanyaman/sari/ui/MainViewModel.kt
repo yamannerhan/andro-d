@@ -26,12 +26,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val isPremium: Boolean get() = PremiumRules.isPremium(app.license.status.value)
 
     /** Karakter sec (gerekirse takma animasyonu). Premium kilitliyse Premium kartini acar ve false doner. */
+    /** Ilk secimde gosterilecek karakter formu (null = yok). */
+    var pendingForm by androidx.compose.runtime.mutableStateOf<String?>(null)
+
     fun selectCharacter(c: Chip, handoff: String? = null): Boolean {
         if (!canUse(c)) { app.tools.premiumPrompt.value = c; return false }
         val cur = app.chips.active.value
         if (cur.id == c.id) return true
         if (app.voice.active) app.voice.switchTo(c, handoff)
-        else { app.voice.transition.value = cur to c; app.chips.select(c.id) }
+        else {
+            app.voice.transition.value = cur to c; app.chips.select(c.id)
+            // Konusma kapaliyken yeni karakter kendi sesiyle selam verir (animasyonun goz acilisina denk gelir)
+            viewModelScope.launch { kotlinx.coroutines.delay(1100); if (app.chips.active.value.id == c.id && !app.voice.active) app.voice.greet(c) }
+        }
+        // Ilk secimde karakterin kisisellestirme formu
+        if (com.erhanyaman.sari.data.Personal.FORMS.containsKey(c.id) && !com.erhanyaman.sari.data.Personal.formAsked(app, c.id)) pendingForm = c.id
         return true
     }
 
@@ -53,16 +62,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         chatBusy = true
         viewModelScope.launch {
             val dao = app.db.dao()
-            dao.insertMessage(ChatMessage(role = "user", text = t))
+            dao.insertMessage(ChatMessage(role = "user", text = t, chipId = chip.id))
             try {
-                val system = app.voice.systemPrompt(chip) + "\nŞu an YAZILI sohbettesin: okunaklı yaz, gerekirse kısa başlık ve madde kullanabilirsin. " +
+                val system = app.voice.systemPrompt(chip, withHistory = false) + "\nŞu an YAZILI sohbettesin: okunaklı yaz, gerekirse kısa başlık ve madde kullanabilirsin. " +
                     "Alanının dışındaki bir soruda cevabın sonuna yalnızca uygun karakterin kimliğiyle [[UZMAN:kimlik]] ekle (ör. [[UZMAN:diyetisyen]])."
-                val hist = dao.lastMessages(16).reversed().filter { it.role != "system" }.map { TextAI.Turn(it.role == "user", it.text) }
+                val hist = dao.lastMessages(chip.id, 16).reversed().filter { it.role != "system" }.map { TextAI.Turn(it.role == "user", it.text) }
                     .dropWhile { !it.user }
                 val ans = app.textAI.chat(system, hist, search = app.textAI.active() == TextAI.Provider.GEMINI && needsSearch(t))
                 val m = Regex("\\[\\[UZMAN:([a-zA-Z0-9_]+)]]").find(ans.text)
                 val clean = ans.text.replace(Regex("\\[\\[UZMAN:[^]]*]]"), "").trim()
-                dao.insertMessage(ChatMessage(role = "sari", text = clean, sources = ans.sources.joinToString("\n") { "${it.title}\t${it.url}" }))
+                dao.insertMessage(ChatMessage(role = "sari", text = clean, chipId = chip.id, sources = ans.sources.joinToString("\n") { "${it.title}\t${it.url}" }))
                 if (app.settings.expertRouting) m?.groupValues?.get(1)?.let { id -> app.chips.byId(id)?.takeIf { it.id != chip.id }?.let { suggested = it } }
             } catch (e: Exception) {
                 chatError = e.message ?: "Bilinmeyen hata"
@@ -76,12 +85,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         chatBusy = true; chatError = ""
         viewModelScope.launch {
             val dao = app.db.dao()
-            dao.insertMessage(ChatMessage(role = "user", text = "📷 Fotoğraf gönderdim."))
+            dao.insertMessage(ChatMessage(role = "user", text = "📷 Fotoğraf gönderdim.", chipId = app.chips.active.value.id))
             try {
                 val chip = app.chips.active.value
                 val r = app.gemini.generate(app.voice.systemPrompt(chip) + "\nKullanıcı bir fotoğraf gönderdi; kendi karakterinle kısaca yorumla.",
                     listOf(com.erhanyaman.sari.ai.GeminiClient.Turn("user", "Bu fotoğrafta ne var?")), imagePng = jpeg, inlineMime = "image/jpeg")
-                dao.insertMessage(ChatMessage(role = "sari", text = r.text))
+                dao.insertMessage(ChatMessage(role = "sari", text = r.text, chipId = app.chips.active.value.id))
             } catch (e: Exception) { chatError = e.message ?: "Hata"; app.inbox.notify("hata", "Fotoğraf yorumlanamadı", chatError) }
             finally { chatBusy = false }
         }
@@ -93,10 +102,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val dao = app.db.dao()
             val name = uri.lastPathSegment?.substringAfterLast('/') ?: "dosya"
-            dao.insertMessage(ChatMessage(role = "user", text = "📄 Dosya gönderdim: $name"))
+            dao.insertMessage(ChatMessage(role = "user", text = "📄 Dosya gönderdim: $name", chipId = app.chips.active.value.id))
             try {
                 val r = analyzeFile(ctx, this@MainViewModel, uri, "Bu dosyayı özetle ve önemli noktaları çıkar.")
-                dao.insertMessage(ChatMessage(role = "sari", text = r))
+                dao.insertMessage(ChatMessage(role = "sari", text = r, chipId = app.chips.active.value.id))
                 app.inbox.message("dosya", "Dosya analizi tamamlandı", name, action = "chat")
             } catch (e: Exception) { chatError = e.message ?: "Hata"; app.inbox.notify("hata", "Dosya incelenemedi", chatError) }
             finally { chatBusy = false }

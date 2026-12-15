@@ -50,6 +50,8 @@ data class ChatMessage(
     val text: String,
     val sources: String = "", // "baslik\turl" satirlari
     val time: Long = System.currentTimeMillis(),
+    /** Her karakterin ayri sohbet gecmisi. */
+    @androidx.room.ColumnInfo(defaultValue = "erhan") val chipId: String = "erhan",
 )
 
 @Entity(tableName = "automations")

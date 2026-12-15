@@ -94,9 +94,9 @@ fun ToolPage(id: String, vm: MainViewModel, nav: Nav) {
             "research" -> SearchTool(vm, false)
             "camera" -> CameraTool(vm)
             "voicefx" -> VoiceFxTool(vm)
-            "image" -> ImageTool(vm)
-            "text" -> TextTool(vm)
-            "file" -> FileTool(vm)
+            "image" -> if (com.erhanyaman.sari.util.FeatureFlags.IMAGE_GENERATION) ImageTool(vm) else Hint("Bu özellik yakında.")
+            "text" -> if (com.erhanyaman.sari.util.FeatureFlags.TEXT_CREATION) TextTool(vm) else Hint("Bu özellik yakında.")
+            "file" -> if (com.erhanyaman.sari.util.FeatureFlags.FILE_TOOLS) FileTool(vm) else Hint("Bu özellik yakında.")
         }
     }
 }

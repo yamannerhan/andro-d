@@ -63,7 +63,7 @@ import java.util.Locale
 fun ChatScreen(vm: MainViewModel, nav: Nav) {
     val app = vm.app
     val chip by app.chips.active.collectAsState()
-    val msgs by app.db.dao().messagesFlow().collectAsState(initial = emptyList())
+    val msgs by androidx.compose.runtime.remember(chip.id) { app.db.dao().messagesFlow(chip.id) }.collectAsState(initial = emptyList())
     var input by rememberSaveable { mutableStateOf("") }
     val list = rememberLazyListState()
     val tick by app.settings.changes.collectAsState()

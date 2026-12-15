@@ -25,7 +25,7 @@ object CharacterImages {
     fun save(ctx: Context, id: String, bytes: ByteArray) { file(ctx, id).writeBytes(bytes); version++ }
     fun clear(ctx: Context, id: String) { file(ctx, id).delete(); version++ }
 
-    fun heroRes(id: String): Int? = when (id) { "dede" -> R.drawable.hero_dede; "erhan" -> R.drawable.hero_erhan; else -> null }
+    fun heroRes(id: String): Int? = portraitRes(id)
 
     /** HD uretim istemleri (Gemini gorsel modeliyle). */
     fun prompt(id: String, name: String, title: String): String = when (id) {

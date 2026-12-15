@@ -116,16 +116,18 @@ fun Logo(size: TextUnit = 34.sp) {
 }
 
 fun portraitRes(id: String): Int? = when (id) {
-    "erhan" -> R.drawable.portrait_erhan
-    "lina" -> R.drawable.portrait_lina
-    "dede" -> R.drawable.portrait_dede
-    "diyetisyen" -> R.drawable.portrait_diyetisyen
-    "falci" -> R.drawable.portrait_falci
-    "ogretmen" -> R.drawable.portrait_ogretmen
-    "cocuk" -> R.drawable.portrait_cocuk
-    "sporcu" -> R.drawable.portrait_sporcu
-    "doktor" -> R.drawable.portrait_doktor
-    "avukat" -> R.drawable.portrait_avukat
+    "erhan" -> R.drawable.emblem_erhan
+    "lina" -> R.drawable.emblem_lina
+    "dede" -> R.drawable.emblem_dede
+    "diyetisyen" -> R.drawable.emblem_diyetisyen
+    "falci" -> R.drawable.emblem_falci
+    "ogretmen" -> R.drawable.emblem_ogretmen
+    "cocuk" -> R.drawable.emblem_cocuk
+    "sporcu" -> R.drawable.emblem_sporcu
+    "doktor" -> R.drawable.emblem_doktor
+    "avukat" -> R.drawable.emblem_avukat
+    "teknoloji" -> R.drawable.emblem_teknoloji
+    "uzman" -> R.drawable.emblem_uzman
     else -> null
 }
 
