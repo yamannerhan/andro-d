@@ -60,6 +60,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
@@ -159,7 +160,7 @@ private fun Splash(vm: MainViewModel, onDone: () -> Unit) {
             // donen enerji halkalari
             for (k in 0 until 3) {
                 val rr = r * (0.95f + 0.08f * k)
-                drawArc(listOf(Color(0xFFFF3B30), Color(0xFFFFC14D), Color(0xFFFF6A00))[k].copy(alpha = 0.8f * appear), spin * (if (k % 2 == 0) 1 else -1) + k * 40f, 70f + 50f * appear, false,
+                drawArc(listOf(Color(0xFFFF3B30), Color(0xFFFFC14D), Color(0xFFFF6A00))[k].copy(alpha = 0.8f * appear), spin * (if (k % 2 == 0) 1f else -1f) + k * 40f, 70f + 50f * appear, false,
                     androidx.compose.ui.geometry.Offset(c.x - rr, c.y - rr), androidx.compose.ui.geometry.Size(rr * 2, rr * 2), style = androidx.compose.ui.graphics.drawscope.Stroke(6f - k))
             }
             // gozlerin parlamasi
