@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.Sari" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/sari_black</item>
+        <item name="android:statusBarColor">@color/sari_black</item>
+        <item name="android:navigationBarColor">@color/sari_black</item>
+    </style>
+    <color name="sari_black">#0A0A08</color>
+    <color name="sari_gold">#FFC933</color>
+</resources>

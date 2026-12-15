@@ -1,0 +1,73 @@
+package com.erhanyaman.sari
+
+import android.app.Application
+import com.erhanyaman.sari.ai.GeminiClient
+import com.erhanyaman.sari.apps.AppRepository
+import com.erhanyaman.sari.command.Assistant
+import com.erhanyaman.sari.email.EmailHelper
+import com.erhanyaman.sari.license.LicenseManager
+import com.erhanyaman.sari.memory.SariDatabase
+import com.erhanyaman.sari.messaging.Messaging
+import com.erhanyaman.sari.phone.PhoneCore
+import com.erhanyaman.sari.security.SecureStore
+import com.erhanyaman.sari.update.Updater
+import com.erhanyaman.sari.util.Logger
+import com.erhanyaman.sari.util.Notifier
+import com.erhanyaman.sari.util.Settings
+import com.erhanyaman.sari.voice.VoiceEngine
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
+
+/** Basit elle bagimlilik enjeksiyonu (Hilt yerine; tek modul, daha az derleme riski). */
+class SariApp : Application() {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    lateinit var db: SariDatabase; private set
+    lateinit var settings: Settings; private set
+    lateinit var secure: SecureStore; private set
+    lateinit var logger: Logger; private set
+    lateinit var http: OkHttpClient; private set
+    lateinit var gemini: GeminiClient; private set
+    lateinit var license: LicenseManager; private set
+    lateinit var apps: AppRepository; private set
+    lateinit var phone: PhoneCore; private set
+    lateinit var voice: VoiceEngine; private set
+    lateinit var messaging: Messaging; private set
+    lateinit var email: EmailHelper; private set
+    lateinit var updater: Updater; private set
+    lateinit var assistant: Assistant; private set
+
+    @Volatile var inForeground = false
+
+    override fun onCreate() {
+        super.onCreate()
+        db = SariDatabase.create(this)
+        settings = Settings(this)
+        secure = SecureStore(this)
+        logger = Logger(db.dao())
+        http = OkHttpClient.Builder()
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(90, TimeUnit.SECONDS)
+            .callTimeout(120, TimeUnit.SECONDS)
+            .build()
+        gemini = GeminiClient(http, secure, settings, logger)
+        license = LicenseManager(secure, http, BuildConfig.LICENSE_REPO)
+        apps = AppRepository(this, db.dao())
+        phone = PhoneCore(this)
+        voice = VoiceEngine(this, settings)
+        messaging = Messaging(this, db.dao())
+        email = EmailHelper(this)
+        updater = Updater(this, http)
+        assistant = Assistant(this)
+        Notifier.createChannels(this)
+        Updater.schedule(this)
+        voice.init()
+        scope.launch {
+            runCatching { license.refresh() }.onFailure { logger.log("lisans", "Kontrol hatası: ${it.message}") }
+        }
+    }
+}

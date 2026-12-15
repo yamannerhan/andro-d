@@ -1,0 +1,182 @@
+package com.erhanyaman.sari.ai
+
+import android.util.Base64
+import com.erhanyaman.sari.security.SecureStore
+import com.erhanyaman.sari.util.Logger
+import com.erhanyaman.sari.util.Settings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Google Gemini REST API (generativelanguage.googleapis.com/v1beta).
+ * Model adi kodda sabit DEGIL: liste API'den cekilir, kullanici Ayarlar'dan secer.
+ * API key yalnizca SecureStore'da (Android Keystore ile sifreli) tutulur.
+ */
+class GeminiClient(
+    private val http: OkHttpClient,
+    private val secure: SecureStore,
+    private val settings: Settings,
+    private val logger: Logger,
+) {
+    data class Turn(val role: String, val text: String) // role: user | model
+
+    data class Source(val title: String, val url: String)
+
+    data class Reply(val text: String, val sources: List<Source> = emptyList(), val searchQueries: List<String> = emptyList())
+
+    class GeminiException(val kind: String, message: String) : Exception(message)
+
+    private val base = "https://generativelanguage.googleapis.com/v1beta"
+    private val json = "application/json; charset=utf-8".toMediaType()
+
+    var apiKey: String?
+        get() = secure.get("gemini_api_key")?.takeIf { it.isNotBlank() }
+        set(v) { if (v.isNullOrBlank()) secure.delete("gemini_api_key") else secure.put("gemini_api_key", v.trim()) }
+
+    val isConfigured: Boolean get() = apiKey != null
+
+    /** generateContent destekleyen modelleri API'den listeler. */
+    suspend fun listModels(keyOverride: String? = null): List<String> = withContext(Dispatchers.IO) {
+        val key = keyOverride ?: apiKey ?: throw GeminiException("anahtar", "Gemini API anahtarı girilmemiş.")
+        val out = ArrayList<String>()
+        var token: String? = null
+        do {
+            val url = "$base/models?pageSize=100" + (token?.let { "&pageToken=$it" } ?: "")
+            val req = Request.Builder().url(url).header("x-goog-api-key", key).get().build()
+            http.newCall(req).execute().use { r ->
+                val body = r.body?.string() ?: ""
+                if (!r.isSuccessful) throw error(r.code, body)
+                val o = JSONObject(body)
+                val arr = o.optJSONArray("models") ?: JSONArray()
+                for (i in 0 until arr.length()) {
+                    val m = arr.getJSONObject(i)
+                    val methods = m.optJSONArray("supportedGenerationMethods")?.toString() ?: ""
+                    if ("generateContent" in methods) out += m.optString("name").removePrefix("models/")
+                }
+                token = o.optString("nextPageToken").takeIf { it.isNotBlank() }
+            }
+        } while (token != null)
+        out
+    }
+
+    /** Listeden makul bir varsayilan secer (sohbet icin hizli "flash" ailesi); kullanici degistirebilir. */
+    fun pickDefault(models: List<String>): String? {
+        val bad = listOf("image", "tts", "audio", "live", "embedding", "aqa", "vision", "learnlm", "robotics", "computer-use")
+        val chat = models.filter { m -> bad.none { m.contains(it) } && m.startsWith("gemini") }
+        fun ver(m: String) = Regex("gemini-(\\d+(?:\\.\\d+)?)").find(m)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0
+        val stable = chat.filter { !it.contains("exp") && !it.contains("preview") }
+        val pool = stable.ifEmpty { chat }
+        return pool.filter { it.contains("flash") && !it.contains("lite") }.maxByOrNull { ver(it) }
+            ?: pool.maxByOrNull { ver(it) }
+    }
+
+    suspend fun ensureModel(): String {
+        settings.model.takeIf { it.isNotBlank() }?.let { return it }
+        val picked = pickDefault(listModels()) ?: throw GeminiException("model", "Kullanılabilir Gemini modeli bulunamadı.")
+        settings.model = picked
+        return picked
+    }
+
+    /** Baglanti testi: gercek bir istek atar. */
+    suspend fun test(key: String): String {
+        val models = listModels(key)
+        if (models.isEmpty()) throw GeminiException("model", "Anahtar geçerli ama model listesi boş.")
+        return "Bağlantı başarılı. ${models.size} model erişilebilir."
+    }
+
+    suspend fun generate(
+        system: String,
+        history: List<Turn>,
+        useSearch: Boolean = false,
+        imagePng: ByteArray? = null,
+        temperature: Double = 0.6,
+    ): Reply = withContext(Dispatchers.IO) {
+        val key = apiKey ?: throw GeminiException("anahtar", "Gemini API anahtarı girilmemiş. Ayarlar > Gemini API bölümünden ekleyin.")
+        val model = ensureModel()
+        val contents = JSONArray()
+        history.forEachIndexed { i, t ->
+            val parts = JSONArray().put(JSONObject().put("text", t.text))
+            if (imagePng != null && i == history.lastIndex) {
+                parts.put(JSONObject().put("inline_data", JSONObject()
+                    .put("mime_type", "image/png")
+                    .put("data", Base64.encodeToString(imagePng, Base64.NO_WRAP))))
+            }
+            contents.put(JSONObject().put("role", t.role).put("parts", parts))
+        }
+        val body = JSONObject()
+            .put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system))))
+            .put("contents", contents)
+            .put("generationConfig", JSONObject().put("temperature", temperature))
+        if (useSearch) body.put("tools", JSONArray().put(JSONObject().put("google_search", JSONObject())))
+
+        val req = Request.Builder()
+            .url("$base/models/$model:generateContent")
+            .header("x-goog-api-key", key)
+            .post(body.toString().toRequestBody(json))
+            .build()
+        val started = System.currentTimeMillis()
+        try {
+            http.newCall(req).execute().use { r ->
+                val txt = r.body?.string() ?: ""
+                if (!r.isSuccessful) throw error(r.code, txt)
+                val reply = parseReply(txt)
+                logger.log("gemini", "OK $model ${System.currentTimeMillis() - started} ms, arama=$useSearch, kaynak=${reply.sources.size}")
+                reply
+            }
+        } catch (e: GeminiException) {
+            logger.log("gemini", "HATA [${e.kind}] ${e.message}")
+            throw e
+        } catch (e: java.io.IOException) {
+            logger.log("gemini", "BAĞLANTI ${e.message}")
+            throw GeminiException("baglanti", "İnternet bağlantısı kurulamadı: ${e.message ?: "bilinmeyen"}")
+        }
+    }
+
+    private fun error(code: Int, body: String): GeminiException {
+        val msg = runCatching { JSONObject(body).getJSONObject("error").optString("message") }.getOrNull().orEmpty()
+        return when {
+            code == 400 && msg.contains("API key", true) -> GeminiException("anahtar", "API anahtarı geçersiz.")
+            code == 401 || code == 403 -> GeminiException("anahtar", "Yetkilendirme hatası (anahtar veya izin): $msg")
+            code == 404 -> GeminiException("model", "Seçili model bulunamadı. Ayarlar'dan başka model seçin. $msg")
+            code == 429 -> GeminiException("kota", "Kota / hız sınırı aşıldı. Biraz sonra tekrar deneyin.")
+            code >= 500 -> GeminiException("sunucu", "Gemini sunucusu geçici hata verdi ($code).")
+            else -> GeminiException("bilinmeyen", "Gemini hatası $code: $msg")
+        }
+    }
+
+    companion object {
+        fun parseReply(txt: String): Reply {
+            val o = JSONObject(txt)
+            val cands = o.optJSONArray("candidates")
+            if (cands == null || cands.length() == 0) {
+                val block = o.optJSONObject("promptFeedback")?.optString("blockReason").orEmpty()
+                throw GeminiException("bos", if (block.isNotBlank()) "İstek güvenlik filtresine takıldı ($block)." else "Gemini boş yanıt döndü.")
+            }
+            val c = cands.getJSONObject(0)
+            val parts = c.optJSONObject("content")?.optJSONArray("parts") ?: JSONArray()
+            val sb = StringBuilder()
+            for (i in 0 until parts.length()) sb.append(parts.getJSONObject(i).optString("text"))
+            val sources = ArrayList<Source>()
+            val queries = ArrayList<String>()
+            c.optJSONObject("groundingMetadata")?.let { gm ->
+                gm.optJSONArray("groundingChunks")?.let { ch ->
+                    for (i in 0 until ch.length()) {
+                        val web = ch.getJSONObject(i).optJSONObject("web") ?: continue
+                        val uri = web.optString("uri")
+                        if (uri.isNotBlank() && sources.none { it.url == uri }) sources += Source(web.optString("title", uri), uri)
+                    }
+                }
+                gm.optJSONArray("webSearchQueries")?.let { q -> for (i in 0 until q.length()) queries += q.optString(i) }
+            }
+            val text = sb.toString().trim()
+            if (text.isEmpty()) throw GeminiException("bos", "Gemini boş yanıt döndü (${c.optString("finishReason")}).")
+            return Reply(text, sources, queries)
+        }
+    }
+}
