@@ -109,7 +109,8 @@ fun OnboardingScreen(vm: MainViewModel, onDone: () -> Unit) {
         Personal.PROFILE_FIELDS.filter { it.key == "age" || it.key == "height" },
         Personal.PROFILE_FIELDS.filter { it.key == "likes" || it.key == "about" },
     )
-    val erhan = app.chips.byId("erhan") ?: app.chips.active.value
+    val allChips by app.chips.chips.collectAsState()
+    val erhan = allChips.firstOrNull { it.id == "erhan" } ?: allChips.first()
     Box(Modifier.fillMaxSize()) {
         Backdrop()
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(22.dp),
