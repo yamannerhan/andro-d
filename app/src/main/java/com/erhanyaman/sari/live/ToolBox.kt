@@ -29,18 +29,6 @@ data class PendingAction(val title: String, val details: List<Pair<String, Strin
  * mesaj/arama/dokunma gibi islemler kullanicinin acik "evet"i olmadan CALISMAZ.
  */
 class ToolBox(private val app: SariApp) {
-    companion object {
-        val PAGES = linkedMapOf(
-            "ana_sayfa" to "home", "sohbet" to "chat", "ayarlar" to "settings", "tema" to "theme", "araclar" to "tools", "hava_durumu" to "page:weather",
-            "premium" to "page:store", "lisans" to "page:license", "promosyon" to "page:promo", "tam_yetki" to "page:wizard", "cihaz_bilgisi" to "page:device",
-            "gecmis" to "page:history", "profil" to "page:profile", "guncelleme" to "page:update", "ses_ayarlari" to "page:sound", "mesajlar_aramalar" to "page:phonelog",
-            "hakkinda" to "page:about", "karakterler" to "profiles",
-        )
-        val SETTING_KEYS = listOf("ortam_muzigi", "ortam_ses_seviyesi", "asistan_ses_seviyesi", "ses_efektleri", "efekt_ses_seviyesi", "deli_efektleri", "deli_ekran_efekti",
-            "hizli_cevap", "otomatik_dinleme", "arka_planda_dinleme", "mesajlari_seslendir", "aramalari_otomatik_cevapla", "acilis_karsilama", "karakter_degisince_selam",
-            "gurultu_filtresi", "mikrofon_hassasiyeti", "konusma_hizi", "ses_tonu", "titresim", "hava_uyarilari", "sesli_hava_uyarisi", "hikaye_modu", "anlik_bildirim", "hud_halkasi")
-    }
-
     /** Sesle istenen uygulama ici sayfa; AppRoot dinler. */
     val navRequest = MutableStateFlow<String?>(null)
 
@@ -472,6 +460,15 @@ class ToolBox(private val app: SariApp) {
     }
 
     companion object {
+        val PAGES = linkedMapOf(
+            "ana_sayfa" to "home", "sohbet" to "chat", "ayarlar" to "settings", "tema" to "theme", "araclar" to "tools", "hava_durumu" to "page:weather",
+            "premium" to "page:store", "lisans" to "page:license", "promosyon" to "page:promo", "tam_yetki" to "page:wizard", "cihaz_bilgisi" to "page:device",
+            "gecmis" to "page:history", "profil" to "page:profile", "guncelleme" to "page:update", "ses_ayarlari" to "page:sound", "mesajlar_aramalar" to "page:phonelog",
+            "hakkinda" to "page:about", "karakterler" to "profiles",
+        )
+        val SETTING_KEYS = listOf("ortam_muzigi", "ortam_ses_seviyesi", "asistan_ses_seviyesi", "ses_efektleri", "efekt_ses_seviyesi", "deli_efektleri", "deli_ekran_efekti",
+            "hizli_cevap", "otomatik_dinleme", "arka_planda_dinleme", "mesajlari_seslendir", "aramalari_otomatik_cevapla", "acilis_karsilama", "karakter_degisince_selam",
+            "gurultu_filtresi", "mikrofon_hassasiyeti", "konusma_hizi", "ses_tonu", "titresim", "hava_uyarilari", "sesli_hava_uyarisi", "hikaye_modu", "anlik_bildirim", "hud_halkasi")
         val SENSITIVE = Regex("\\b(sifre|parola|password|pin|iban|kart|kredi karti|cvv|tc kimlik|kimlik no|hesap no)")
     }
 }
