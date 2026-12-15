@@ -78,7 +78,7 @@ private fun CircuitPanel(seed: String, color: Color, modifier: Modifier) {
     }
     Canvas(modifier.clip(RoundedCornerShape(12.dp))) {
         drawRect(Brush.linearGradient(listOf(color.copy(alpha = 0.85f), color.copy(alpha = 0.45f)), Offset.Zero, Offset(size.width, size.height)))
-        val lc = Color.lerp(color, Color.White, 0.55f)
+        val lc = androidx.compose.ui.graphics.lerp(color, Color.White, 0.55f)
         lines.forEach { (x, y, h, len, bend) ->
             val a = Offset(x * size.width, y * size.height)
             val b = if (h > 0.5f) Offset(minOf(size.width, a.x + len * size.width), a.y) else Offset(a.x, minOf(size.height, a.y + len * size.height))
