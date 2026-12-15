@@ -164,6 +164,7 @@ fun ChipEditDialog(vm: MainViewModel, chip: Chip, onDone: () -> Unit) {
                 OutlinedTextField(name, { name = it.take(10) }, label = { Text("Ad (2–10 harf)") }, singleLine = true)
                 VoicePicker(voice) { voice = it }
                 OutlinedTextField(persona, { persona = it }, label = { Text("Karakter / konuşma tarzı") }, minLines = 3, maxLines = 6)
+                CharacterImageControls(vm, chip)
                 if (err.isNotBlank()) Text(err, color = Color(0xFFFF8A80))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (chip.builtin) TextButton(onClick = { app.chips.resetBuiltin(chip.id); onDone(); if (app.chips.active.value.id == chip.id) app.voice.restartForChip() }) { Text("Varsayılana dön", color = TextDim) }
@@ -392,5 +393,41 @@ fun InfoLine(k: String, v: String) {
     Row {
         Text("$k: ", color = TextDim, fontSize = 15.sp)
         Text(v, color = Color(0xFFEDE9E1), fontSize = 15.sp)
+    }
+}
+
+
+/** Karakter gorseli: galeriden HD gorsel sec, Gemini ile HD uret veya varsayilana don. */
+@Composable
+fun CharacterImageControls(vm: MainViewModel, chip: Chip) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var msg by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri ->
+        uri?.let { u ->
+            runCatching { ctx.contentResolver.openInputStream(u)?.use { it.readBytes() } }.getOrNull()?.let { b ->
+                if (android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size) != null) { CharacterImages.save(ctx, chip.id, b); msg = "Görsel güncellendi." } else msg = "Görsel okunamadı."
+            }
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Karakter görseli", color = Color.White, fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            TextButton(onClick = { pick.launch("image/*") }) { Text("Galeriden seç", color = Gold) }
+            TextButton(enabled = !busy, onClick = {
+                busy = true; msg = "HD görsel üretiliyor…"
+                scope.launch {
+                    msg = try {
+                        val (img, txt) = vm.app.gemini.generateImage(CharacterImages.prompt(chip.id, chip.name, chip.title))
+                        if (img != null) { CharacterImages.save(ctx, chip.id, img); vm.app.inbox.message("dosya", "${chip.name} için yeni HD görsel oluşturuldu"); "HD görsel oluşturuldu." }
+                        else "Görsel üretilmedi. ${txt.take(120)}"
+                    } catch (e: Exception) { "Üretilemedi: ${e.message} (Görsel üretimi ücretsiz Gemini katmanında kapalı olabilir.)" }
+                    busy = false
+                }
+            }) { Text("Gemini ile HD üret", color = Gold) }
+        }
+        if (CharacterImages.hasCustom(ctx, chip.id)) TextButton(onClick = { CharacterImages.clear(ctx, chip.id); msg = "Varsayılan görsele dönüldü." }) { Text("Varsayılan görsel", color = TextDim) }
+        if (msg.isNotBlank()) Text(msg, color = TextDim, fontSize = 12.sp)
     }
 }

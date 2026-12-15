@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
@@ -132,8 +133,14 @@ fun portraitRes(id: String): Int? = when (id) {
 @Composable
 fun Portrait(chip: Chip, modifier: Modifier, shape: androidx.compose.ui.graphics.Shape = CircleShape) {
     val res = portraitRes(chip.id)
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val custom = androidx.compose.runtime.remember(chip.id, CharacterImages.version) {
+        val f = CharacterImages.file(ctx, chip.id)
+        if (f.exists()) runCatching { android.graphics.BitmapFactory.decodeFile(f.path)?.asImageBitmap() }.getOrNull() else null
+    }
     Box(modifier.clip(shape).background(Brush.radialGradient(listOf(Color(chip.color).copy(alpha = 0.6f), Color(0xFF0A0506)))), contentAlignment = Alignment.Center) {
-        if (res != null) Image(painterResource(res), chip.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (custom != null) Image(custom, chip.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
+        else if (res != null) Image(painterResource(res), chip.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         else Text(chip.name.take(1), color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Black)
     }
 }

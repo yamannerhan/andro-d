@@ -45,6 +45,37 @@ class VoiceSession(private val app: SariApp) {
     private var introChip: Chip? = null
     val introPlaying: Boolean get() = introChip != null
 
+    /** Mikrofon (gercekten kayit) ve asistan sesi birbirinden bagimsiz. */
+    private val _micOn = MutableStateFlow(true)
+    val micOn: StateFlow<Boolean> = _micOn
+    private val _soundOn = MutableStateFlow(true)
+    val soundOn: StateFlow<Boolean> = _soundOn
+    @Volatile private var discardTurn = false
+    private var relay: com.erhanyaman.sari.ai.TextAI.Provider? = null
+
+    fun setMic(on: Boolean) {
+        _micOn.value = on
+        if (!on) { mic.stop(); _level.value = 0f }
+        else if (wanted && client.setupDone && introChip == null) mic.start()
+        app.sfx.tick()
+        LiveService.update(app)
+    }
+
+    fun setSound(on: Boolean) {
+        _soundOn.value = on
+        player.volume = if (on) app.settings.assistantVolume else 0f
+        app.sfx.tick()
+    }
+
+    /** Konusmayi durdur: calan sesi keser, bu turun geri kalanini atar; oturum ve mikrofon acik kalir. */
+    fun stopSpeaking() {
+        player.flush()
+        held.clear()
+        discardTurn = true
+        commitAssistant()
+        if (wanted) setState(LiveState.LISTENING)
+    }
+
     @Volatile private var wanted = false
     private var resumeHandle: String? = null
     private var retries = 0
@@ -169,15 +200,33 @@ class VoiceSession(private val app: SariApp) {
         setState(LiveState.CONNECTING)
         currentModel = app.settings.liveModel.ifBlank { com.erhanyaman.sari.util.Settings.DEFAULT_LIVE_MODEL }
         val chip = currentChip()
+        relay = if (introChip == null) app.brain.relayProvider() else null
         app.scope.launch {
-            val system = withContext(Dispatchers.IO) { if (introChip != null) introPrompt(chip) else systemPrompt(chip) }
-            val setup = LiveProtocol.setup(currentModel, chip.voice, system, app.tools.declarations(), resumeHandle, searchEnabled)
-            player.volume = app.settings.assistantVolume
+            val r = relay
+            val system = withContext(Dispatchers.IO) {
+                when { introChip != null -> introPrompt(chip); r != null -> relayPrompt(chip, r.title); else -> systemPrompt(chip) }
+            }
+            val tools = if (r != null) relayTools() else app.tools.declarations()
+            val setup = LiveProtocol.setup(currentModel, chip.voice, system, tools, resumeHandle, searchEnabled && r == null)
+            player.volume = if (_soundOn.value) app.settings.assistantVolume else 0f
             player.setVoiceParams(chip.pitch * app.settings.voicePitchAdj, chip.speed * app.settings.voiceSpeedAdj)
             player.start()
             client.connect(key, setup)
         }
     }
+
+    /** Ses motoru (Gemini Live) yalnizca seslendirici: dusunmeyi secilen zeka motoru yapar. */
+    private fun relayPrompt(chip: Chip, engine: String): String =
+        "Sen ${chip.name} karakterinin SESİSİN. Kişiliğin ve ses tonun: ${chip.persona}\n" +
+            "KURAL 1: Kullanıcı her konuştuğunda veya yazdığında kendi cevabını ÜRETME. Kullanıcının söylediğini olduğu gibi, Türkçe metin olarak 'beyin' aracına gönder. Selamlaşma dahil HER şeyi gönder.\n" +
+            "KURAL 2: Aracın döndürdüğü 'cevap' metnini HİÇ DEĞİŞTİRMEDEN, eksiksiz ve karakterinin sesi, duygusu ve tonuyla oku. Ekleme yapma, özetleme, yorumlama.\n" +
+            "KURAL 3: Araç cevabı gelmeden konuşma. Zeka motoru: $engine."
+
+    private fun relayTools(): org.json.JSONArray = org.json.JSONArray().put(org.json.JSONObject()
+        .put("name", "beyin").put("description", "Kullanıcının sözünü zeka motoruna iletir ve okunacak cevabı döndürür.")
+        .put("parameters", org.json.JSONObject().put("type", "OBJECT")
+            .put("properties", org.json.JSONObject().put("metin", org.json.JSONObject().put("type", "STRING").put("description", "Kullanıcının söylediği tam metin")))
+            .put("required", org.json.JSONArray().put("metin"))))
 
     private fun introPrompt(chip: Chip): String =
         "Adın ${chip.name} (${chip.title}). Kişiliğin: ${chip.persona}\nUzmanlığın: ${chip.expertise}\n" +
@@ -230,9 +279,10 @@ class VoiceSession(private val app: SariApp) {
             LiveProtocol.Event.SetupComplete -> {
                 retries = 0
                 _error.value = ""
-                app.logger.log("canli", "Bağlandı: $currentModel, ses ${app.chips.active.value.voice}")
+                app.logger.log("canli", "Bağlandı: $currentModel, ses ${app.chips.active.value.voice}, zeka: ${relay?.title ?: "Gemini"}")
+                if (retries == 0 && introChip == null) app.inbox.notify("baglanti", "Gemini ses bağlantısı başarılı", "Zeka motoru: ${relay?.title ?: "Gemini"}", key = "conn:" + (System.currentTimeMillis() / 3_600_000))
                 speakerMute = !AudioRoute.headsetConnected(app)
-                if (introChip == null && !mic.start()) { _error.value = "Mikrofon açılamadı (izin veya başka uygulama kullanıyor)."; app.sfx.error(); stop(false); _state.value = LiveState.ERROR; return }
+                if (introChip == null && _micOn.value && !mic.start()) { _error.value = "Mikrofon açılamadı (izin veya başka uygulama kullanıyor)."; app.sfx.error(); stop(false); _state.value = LiveState.ERROR; return }
                 setState(LiveState.LISTENING)
                 if (introChip != null) {
                     speakerMute = true
@@ -247,6 +297,7 @@ class VoiceSession(private val app: SariApp) {
             }
             is LiveProtocol.Event.InputText -> {
                 if (introChip != null) return
+                discardTurn = false
                 if (asstBuf.isNotEmpty()) commitAssistant()
                 userBuf.append(e.text)
                 app.tools.lastUserUtterance = userBuf.toString()
@@ -257,6 +308,7 @@ class VoiceSession(private val app: SariApp) {
             is LiveProtocol.Event.Audio -> {
                 thinkJob?.cancel()
                 if (userBuf.isNotEmpty()) commitUser()
+                if (discardTurn) return
                 if (gate == false) return
                 if (!gateAllows()) { if (gate == null) held += e.pcm; return }
                 if (_state.value != LiveState.SPEAKING) { setState(LiveState.SPEAKING); app.sfx.tick() }
@@ -265,7 +317,7 @@ class VoiceSession(private val app: SariApp) {
             is LiveProtocol.Event.OutputText -> {
                 if (userBuf.isNotEmpty()) commitUser()
                 asstBuf.append(e.text)
-                if (gate != false) showLive(false, asstBuf.toString())
+                if (gate != false && !discardTurn) showLive(false, asstBuf.toString())
             }
             LiveProtocol.Event.Interrupted -> {
                 player.flush()
@@ -274,6 +326,7 @@ class VoiceSession(private val app: SariApp) {
                 setState(LiveState.LISTENING)
             }
             LiveProtocol.Event.TurnComplete -> {
+                discardTurn = false
                 if (introChip != null) {
                     asstBuf.clear(); userBuf.clear()
                     app.scope.launch { while (player.playing || player.pending) delay(200); delay(400); if (introChip != null) stop(sound = false) }
@@ -287,7 +340,11 @@ class VoiceSession(private val app: SariApp) {
             LiveProtocol.Event.GenerationComplete -> Unit
             is LiveProtocol.Event.ToolCall -> {
                 setState(LiveState.THINKING)
-                val results = e.calls.map { c -> Triple(c.id, c.name, app.tools.execute(c.name, c.args)) }
+                discardTurn = false
+                val results = e.calls.map { c ->
+                    if (c.name == "beyin") Triple(c.id, c.name, JSONObject().put("cevap", app.brain.answer(c.args.optString("metin").ifBlank { app.tools.lastUserUtterance })))
+                    else Triple(c.id, c.name, app.tools.execute(c.name, c.args))
+                }
                 client.send(LiveProtocol.toolResponse(results))
             }
             is LiveProtocol.Event.ToolCancel -> Unit
@@ -388,7 +445,7 @@ class VoiceSession(private val app: SariApp) {
         }
     }
 
-    fun refreshVolume() { player.volume = app.settings.assistantVolume }
+    fun refreshVolume() { player.volume = if (_soundOn.value) app.settings.assistantVolume else 0f }
 
     /** Ses degistirici: ton/hiz anlik uygulanir. */
     fun refreshVoiceParams() {
@@ -435,6 +492,7 @@ class VoiceSession(private val app: SariApp) {
 
     private fun fail(msg: String) {
         _error.value = msg
+        app.inbox.notify("hata", "Sesli konuşma başlatılamadı", msg)
         app.sfx.error()
         wanted = false
         client.close(); mic.stop(); player.stop()

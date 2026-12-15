@@ -119,7 +119,7 @@ fun LicensePage(vm: MainViewModel) {
         if (st.plan.isNotBlank()) InfoLine("Tür", "${st.tier} (${st.plan})")
         if (st.id.isNotBlank()) InfoLine("Anahtar kimliği", st.id)
         if (st.expires > 0) InfoLine("Bitiş", SimpleDateFormat("d MMMM yyyy HH:mm", Locale("tr")).format(Date(st.expires * 1000)))
-        Note("Kayıt defteri: github.com/${app.license.repo}/blob/main/licenses.json")
+        Note("Lisans anahtarı imzalıdır ve güvenli lisans sunucusundan doğrulanır. Pro ve Sınırsız lisanslar Premium karakterleri açar.")
     }
     Panel {
         OutlinedTextField(key, { key = it }, Modifier.fillMaxWidth(), label = { Text("Seri anahtar (SARI-XXXXX-…)") }, minLines = 2)
@@ -133,16 +133,6 @@ fun LicensePage(vm: MainViewModel) {
         if (st.plan.isNotBlank()) OutlinedButton(onClick = { scope.launch { msg = app.license.remove() } }) { Text("Lisansı bu telefondan kaldır") }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (msg.isNotBlank()) Text(msg)
-    }
-    Panel {
-        Text("GitHub erişim jetonu (isteğe bağlı)", fontWeight = FontWeight.SemiBold)
-        Note("Lisans deposu özel (private) ise okuma yetkili bir jeton girin. Jeton şifreli saklanır.")
-        var tok by remember { mutableStateOf("") }
-        OutlinedTextField(tok, { tok = it }, Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation(), label = { Text("ghp_… / github_pat_…") })
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(enabled = tok.isNotBlank(), onClick = { app.secure.put("github_token", tok.trim()); tok = ""; msg = "Jeton kaydedildi." }) { Text("Kaydet") }
-            OutlinedButton(onClick = { app.secure.delete("github_token"); msg = "Jeton silindi." }) { Text("Sil") }
-        }
     }
 }
 
@@ -435,7 +425,6 @@ fun UpdatePage(vm: MainViewModel) {
     val tick by s.changes.collectAsState()
     Panel {
         InfoLine("Yüklü sürüm", "${BuildConfig.VERSION_NAME} (kod ${BuildConfig.VERSION_CODE})")
-        InfoLine("Kaynak", "github.com/${BuildConfig.UPDATE_REPO}/releases")
         ToggleRow("Otomatik güncelleme kontrolü", remember(tick) { s.autoUpdateCheck }) { s.autoUpdateCheck = it }
         when (val x = st) {
             Updater.State.Idle -> Unit

@@ -43,6 +43,9 @@ class SariApp : Application() {
     lateinit var sfx: Sfx; private set
     lateinit var textAI: com.erhanyaman.sari.ai.TextAI; private set
     lateinit var trackers: com.erhanyaman.sari.data.Trackers; private set
+    lateinit var inbox: com.erhanyaman.sari.data.Inbox; private set
+    lateinit var chatgpt: com.erhanyaman.sari.ai.ChatGptAccount; private set
+    lateinit var brain: com.erhanyaman.sari.ai.Brain; private set
     lateinit var messaging: Messaging; private set
     lateinit var email: EmailHelper; private set
     lateinit var updater: Updater; private set
@@ -52,6 +55,7 @@ class SariApp : Application() {
     override fun onCreate() {
         super.onCreate()
         db = SariDatabase.create(this)
+        inbox = com.erhanyaman.sari.data.Inbox(this)
         settings = Settings(this)
         secure = SecureStore(this)
         logger = Logger(db.dao())
@@ -70,9 +74,11 @@ class SariApp : Application() {
         chips = ChipStore(settings)
         sfx = Sfx(this, settings)
         tools = ToolBox(this)
-        textAI = com.erhanyaman.sari.ai.TextAI(http, secure, settings, gemini, logger)
+        chatgpt = com.erhanyaman.sari.ai.ChatGptAccount(this, http, secure, logger)
+        textAI = com.erhanyaman.sari.ai.TextAI(http, secure, settings, gemini, logger, chatgpt)
         trackers = com.erhanyaman.sari.data.Trackers(this)
         voice = VoiceSession(this)
+        brain = com.erhanyaman.sari.ai.Brain(this)
         Notifier.createChannels(this)
         Updater.schedule(this)
         scope.launch {

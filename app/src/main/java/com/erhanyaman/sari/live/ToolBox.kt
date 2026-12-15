@@ -230,6 +230,29 @@ class ToolBox(private val app: SariApp) {
 
     var moveToBack: (() -> Unit)? = null
 
+    /** Ayri bir zeka motorunun (ChatGPT/Claude) ACTION onerisini ayni guvenlik hattindan calistirir; sesli okunacak metin doner. */
+    suspend fun runCommand(c: com.erhanyaman.sari.command.Command): String {
+        val (name, args) = when (c) {
+            is com.erhanyaman.sari.command.Command.OpenApp -> "uygulama_ac" to JSONObject().put("ad", c.target)
+            is com.erhanyaman.sari.command.Command.Call -> "telefon_ara" to JSONObject().put("kisi", c.target)
+            is com.erhanyaman.sari.command.Command.SendMessage -> "whatsapp_mesaj" to JSONObject().put("alici", c.target).put("mesaj", c.message)
+            is com.erhanyaman.sari.command.Command.PlayStore -> "uygulama_indir" to JSONObject().put("ad", c.query)
+            is com.erhanyaman.sari.command.Command.DeviceInfo -> "cihaz_bilgisi" to JSONObject().put("konu", c.topic)
+            is com.erhanyaman.sari.command.Command.OpenSettings -> "ayar_ac" to JSONObject().put("sayfa", c.page)
+            is com.erhanyaman.sari.command.Command.Reminder -> "hatirlatici" to JSONObject().put("dakika", c.minutes).put("metin", c.text)
+            is com.erhanyaman.sari.command.Command.Remember -> "hafizaya_kaydet" to JSONObject().put("bilgi", c.text)
+            is com.erhanyaman.sari.command.Command.Email -> "eposta" to JSONObject().put("islem", if (c.action == "yaz") "taslak" else "ac").put("alici", c.target).put("metin", c.body)
+            com.erhanyaman.sari.command.Command.ReadScreen -> "ekrani_oku" to JSONObject()
+            is com.erhanyaman.sari.command.Command.Research -> return try {
+                app.gemini.generate("Güncel bilgiyi Google aramasıyla bul ve 2-4 cümlelik, sesli okunacak düz bir Türkçe özet yaz. Bulamazsan uydurma.",
+                    listOf(com.erhanyaman.sari.ai.GeminiClient.Turn("user", c.query)), useSearch = true).text.replace(Regex("[*#`_>|]"), "")
+            } catch (e: Exception) { "Araştırma için Gemini anahtarı gerekiyor." }
+            else -> return "Bunu şu an yapamıyorum."
+        }
+        val r = execute(name, args)
+        return if (r.optString("durum") == "onay_bekliyor") "${r.optString("ozet")}. Onaylıyor musun?" else r.optString("sonuc")
+    }
+
     /** Premium gerektiren bir karaktere yonlendirme olunca arayuz Premium kartini gosterir. */
     val premiumPrompt = MutableStateFlow<com.erhanyaman.sari.live.Chip?>(null)
 

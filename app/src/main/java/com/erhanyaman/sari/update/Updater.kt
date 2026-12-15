@@ -54,7 +54,7 @@ class Updater(private val context: Context, private val http: OkHttpClient) {
             .header("Accept", "application/vnd.github+json").header("User-Agent", "SARI-Android").build()
         http.newCall(req).execute().use { r ->
             if (r.code == 404) return@withContext null
-            if (!r.isSuccessful) throw Exception("GitHub yanıtı: ${r.code}")
+            if (!r.isSuccessful) throw Exception("güncelleme sunucusu yanıt vermedi (${r.code})")
             val o = JSONObject(r.body?.string() ?: "{}")
             val tag = o.optString("tag_name")
             val code = tag.substringAfterLast('.').toIntOrNull() ?: return@withContext null
@@ -74,7 +74,11 @@ class Updater(private val context: Context, private val http: OkHttpClient) {
         _state.value = State.Checking
         val s = try {
             val r = fetchLatest()
-            if (r != null && r.versionCode > currentVersion) State.Available(r) else State.UpToDate
+            if (r != null && r.versionCode > currentVersion) {
+                (context.applicationContext as SariApp).inbox.message("guncelleme", "ERHAN AI için yeni güncelleme hazır",
+                    "Sürüm ${r.tag.removePrefix("v")}. Yüklemek için Güncelle'ye dokun.\n${r.notes.take(400)}", action = "update", key = "upd:${r.tag}")
+                State.Available(r)
+            } else State.UpToDate
         } catch (e: Exception) {
             State.Error("Güncelleme kontrol edilemedi: ${e.message}")
         }
@@ -107,8 +111,10 @@ class Updater(private val context: Context, private val http: OkHttpClient) {
                     }
                 }
             }
+            (context.applicationContext as SariApp).inbox.notify("indirme", "Güncelleme indirildi", "Sürüm ${r.tag.removePrefix("v")} kurulmaya hazır.", key = "dl:${r.tag}")
             State.Ready(r, f).also { _state.value = it }
         } catch (e: Exception) {
+            (context.applicationContext as SariApp).inbox.notify("hata", "Güncelleme indirilemedi", e.message ?: "")
             State.Error("Güncelleme indirilemedi: ${e.message}").also { _state.value = it }
         }
     }
@@ -143,7 +149,7 @@ class UpdateWorker(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) 
         if (!app.settings.autoUpdateCheck) return Result.success()
         val s = app.updater.check()
         if (s is Updater.State.Available) {
-            Notifier.show(applicationContext, 9001, "ERHAN AI güncellemesi var", "Yeni sürüm ${s.r.tag}. Güncellemek için dokunun.", Notifier.CH_UPDATE)
+            Notifier.show(applicationContext, 9001, "ERHAN AI güncellemesi var", "Yeni sürüm ${s.r.tag.removePrefix("v")}. Mesaj kutuna bak.", Notifier.CH_UPDATE)
         }
         return Result.success()
     }

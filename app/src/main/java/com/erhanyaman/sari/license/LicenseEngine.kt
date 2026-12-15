@@ -96,7 +96,7 @@ class LicenseEngine(
                     val ok = r.statuses[d.id] == "active"
                     last = Last(wall, ok)
                     saveLast(last)
-                    if (!ok) return Status(false, "Bu anahtar GitHub kayıt defterinde yok veya iptal edilmiş.", plan.name, d.id)
+                    if (!ok) return Status(false, "Bu anahtar lisans kayıt defterinde yok veya iptal edilmiş.", plan.name, d.id)
                 }
                 RegistryResult.Missing -> {
                     last = Last(wall, true)

@@ -321,7 +321,7 @@ fun GenericPage(id: String, vm: MainViewModel, nav: Nav, activity: MainActivity)
                 NeonRow({ IconGlyph(Icons.Outlined.SmartToy) }, "Gemini Anahtarı ve Canlı Model", vm.app.settings.liveModel) { nav.go("page:gemini") }
                 NeonRow({ IconGlyph(Icons.Outlined.Language) }, "Dil", "Asistanın konuşma dili") { nav.go("page:lang") }
                 NeonRow({ IconGlyph(Icons.Outlined.Book) }, "Hikâye Modu", "Uzun, canlı hikâyeler") { nav.go("page:story") }
-                NeonRow({ IconGlyph(Icons.Outlined.SystemUpdate) }, "Güncelleme", "GitHub'dan yeni sürüm") { nav.go("page:update") }
+                NeonRow({ IconGlyph(Icons.Outlined.SystemUpdate) }, "Güncelleme", "Yeni sürümleri kontrol et") { nav.go("page:update") }
                 NeonRow({ IconGlyph(Icons.AutoMirrored.Outlined.ListAlt) }, "Kayıtlar", "API ve hata kayıtları") { nav.go("page:logs") }
                 NameOnlyPanel(vm)
             }

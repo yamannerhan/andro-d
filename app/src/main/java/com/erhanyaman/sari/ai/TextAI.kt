@@ -17,7 +17,7 @@ import org.json.JSONObject
  * Hepsi kullanicinin KENDI API anahtariyla, resmi REST uclariyla calisir. Hesap girisi taklit edilmez.
  * Canli (sesli) konusma her zaman Gemini Live ile yapilir.
  */
-class TextAI(private val http: OkHttpClient, private val secure: SecureStore, private val settings: Settings, private val gemini: GeminiClient, private val logger: Logger) {
+class TextAI(private val http: OkHttpClient, private val secure: SecureStore, private val settings: Settings, private val gemini: GeminiClient, private val logger: Logger, val chatgpt: ChatGptAccount) {
     enum class Provider(val id: String, val title: String) { GEMINI("gemini", "Gemini"), OPENAI("openai", "ChatGPT"), CLAUDE("claude", "Claude") }
 
     data class Turn(val user: Boolean, val text: String)
@@ -39,7 +39,7 @@ class TextAI(private val http: OkHttpClient, private val secure: SecureStore, pr
         }
     }
 
-    fun connected(p: Provider) = key(p) != null
+    fun connected(p: Provider) = key(p) != null || (p == Provider.OPENAI && chatgpt.status.value.planUsage)
 
     /** Ayarlardaki secim; "auto" ise bagli olan ilk saglayici (ChatGPT > Gemini > Claude). */
     fun active(): Provider? {
@@ -97,8 +97,11 @@ class TextAI(private val http: OkHttpClient, private val secure: SecureStore, pr
 
     suspend fun chat(system: String, history: List<Turn>, provider: Provider? = active(), search: Boolean = false): Answer = withContext(Dispatchers.IO) {
         val p = provider ?: throw Exception("Bağlı yapay zekâ yok. Ayarlar > Hesap ve Bağlantılar'dan bir API anahtarı ekleyin.")
-        val k = key(p) ?: throw Exception("${p.title} bağlı değil.")
         logger.log("sohbet", "${p.title} isteği")
+        if (p == Provider.OPENAI && chatgpt.status.value.planUsage) {
+            return@withContext Answer(chatgpt.respond(system, history.map { it.user to it.text }), p)
+        }
+        val k = key(p) ?: throw Exception("${p.title} bağlı değil.")
         when (p) {
             Provider.GEMINI -> {
                 val r = gemini.generate(system, history.map { GeminiClient.Turn(if (it.user) "user" else "model", it.text) }, useSearch = search)

@@ -70,6 +70,39 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Mikrofon kapaliyken/oturum yokken: fotografi Gemini ile yorumla, sohbete yaz. */
+    fun analyzeImage(jpeg: ByteArray) {
+        if (chatBusy) return
+        chatBusy = true; chatError = ""
+        viewModelScope.launch {
+            val dao = app.db.dao()
+            dao.insertMessage(ChatMessage(role = "user", text = "📷 Fotoğraf gönderdim."))
+            try {
+                val chip = app.chips.active.value
+                val r = app.gemini.generate(app.voice.systemPrompt(chip) + "\nKullanıcı bir fotoğraf gönderdi; kendi karakterinle kısaca yorumla.",
+                    listOf(com.erhanyaman.sari.ai.GeminiClient.Turn("user", "Bu fotoğrafta ne var?")), imagePng = jpeg, inlineMime = "image/jpeg")
+                dao.insertMessage(ChatMessage(role = "sari", text = r.text))
+            } catch (e: Exception) { chatError = e.message ?: "Hata"; app.inbox.notify("hata", "Fotoğraf yorumlanamadı", chatError) }
+            finally { chatBusy = false }
+        }
+    }
+
+    fun analyzeFileToChat(ctx: android.content.Context, uri: android.net.Uri) {
+        if (chatBusy) return
+        chatBusy = true; chatError = ""
+        viewModelScope.launch {
+            val dao = app.db.dao()
+            val name = uri.lastPathSegment?.substringAfterLast('/') ?: "dosya"
+            dao.insertMessage(ChatMessage(role = "user", text = "📄 Dosya gönderdim: $name"))
+            try {
+                val r = analyzeFile(ctx, this@MainViewModel, uri, "Bu dosyayı özetle ve önemli noktaları çıkar.")
+                dao.insertMessage(ChatMessage(role = "sari", text = r))
+                app.inbox.message("dosya", "Dosya analizi tamamlandı", name, action = "chat")
+            } catch (e: Exception) { chatError = e.message ?: "Hata"; app.inbox.notify("hata", "Dosya incelenemedi", chatError) }
+            finally { chatBusy = false }
+        }
+    }
+
     private fun needsSearch(t: String): Boolean {
         val n = com.erhanyaman.sari.command.TurkishText.normalize(t)
         return listOf("guncel", "bugun", "haber", "fiyat", "kac tl", "son dakika", "hava", "mevzuat", "kanun", "yonetmelik", "2026", "su an", "simdi").any { it in n }

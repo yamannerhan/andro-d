@@ -285,7 +285,7 @@ private fun FileTool(vm: MainViewModel) {
         name = uri.lastPathSegment ?: "dosya"
         j.busy = true; j.error = ""; j.result = ""
         scope.launch {
-            try { j.result = analyze(ctx, vm, uri, q) } catch (e: Exception) { j.error = e.message ?: "Hata" }
+            try { j.result = analyzeFile(ctx, vm, uri, q) } catch (e: Exception) { j.error = e.message ?: "Hata" }
             j.busy = false
         }
     }
@@ -298,7 +298,7 @@ private fun FileTool(vm: MainViewModel) {
     ResultView(j)
 }
 
-private suspend fun analyze(ctx: Context, vm: MainViewModel, uri: Uri, q: String): String {
+suspend fun analyzeFile(ctx: Context, vm: MainViewModel, uri: Uri, q: String): String {
     val mime = ctx.contentResolver.getType(uri).orEmpty()
     val bytes = withContext(Dispatchers.IO) { ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() } } ?: throw Exception("Dosya okunamadı.")
     if (bytes.size > 18_000_000) throw Exception("Dosya çok büyük (en fazla ~18 MB).")

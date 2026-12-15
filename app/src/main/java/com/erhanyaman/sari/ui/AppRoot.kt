@@ -115,7 +115,7 @@ fun ErhanAiApp(activity: MainActivity) {
 private fun Route(r: String, vm: MainViewModel, nav: Nav, activity: MainActivity) {
     when {
         r == "splash" -> Splash(vm) { nav.replace("home") }
-        r == "home" -> Home(vm, nav, activity)
+        r == "home" -> HomeScreenV2(vm, nav, activity)
         r == "chat" -> ChatScreen(vm, nav)
         r == "profiles" -> ProfilesScreen(vm, nav)
         r == "experts" -> ExpertsScreen(vm, nav)
@@ -129,7 +129,7 @@ private fun Route(r: String, vm: MainViewModel, nav: Nav, activity: MainActivity
         r == "theme" -> ThemeProfileScreen(vm, nav)
         r.startsWith("tool:") -> ToolPage(r.removePrefix("tool:"), vm, nav)
         r.startsWith("page:") -> GenericPage(r.removePrefix("page:"), vm, nav, activity)
-        else -> Home(vm, nav, activity)
+        else -> HomeScreenV2(vm, nav, activity)
     }
 }
 
@@ -161,96 +161,6 @@ private fun Splash(vm: MainViewModel, onDone: () -> Unit) {
                 Text("%${(p * 100).toInt()}", color = Color.White, modifier = Modifier.padding(start = 10.dp))
             }
             Spacer(Modifier.height(20.dp))
-        }
-    }
-}
-
-@Composable
-private fun Home(vm: MainViewModel, nav: Nav, activity: MainActivity) {
-    val app = vm.app
-    val chip by app.chips.active.collectAsState()
-    val state by app.voice.state.collectAsState()
-    val level by app.voice.level.collectAsState()
-    val lines by app.voice.lines.collectAsState()
-    val err by app.voice.error.collectAsState()
-    val update by app.updater.state.collectAsState()
-    LaunchedEffect(Unit) { if (app.settings.autoUpdateCheck) app.updater.check() }
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { b -> b?.let { app.voice.sendImage(jpeg(it), "Bu görüntüye bak ve kısaca ne gördüğünü anlat.") } }
-    val ring = Color(chip.color)
-    val on = state != LiveState.OFF && state != LiveState.ERROR
-
-    Box(Modifier.fillMaxSize()) {
-        Backdrop()
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(42.dp).border(1.5.dp, Gold, CircleShape).clip(CircleShape).clickable { nav.go("settings") }, contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.Menu, "Menü", tint = Color.White)
-                }
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Crown(Gold, Modifier.size(40.dp, 24.dp))
-                    Logo(30.sp)
-                }
-                Box(Modifier.size(42.dp).clip(CircleShape).clickable { nav.go("page:inbox") }, contentAlignment = Alignment.Center) {
-                    Icon(if (update is Updater.State.Available) Icons.Outlined.NotificationsActive else Icons.Outlined.NotificationsNone, "Bildirimler", tint = RealGold, modifier = Modifier.size(28.dp))
-                }
-            }
-            Text("Kişisel Yapay Zeka Asistanın", color = Color.White, fontSize = 15.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                // Karakter + neon halka
-                Box(Modifier.fillMaxWidth(0.66f).aspectRatio(1f).padding(top = 8.dp).clickable { nav.go("profiles") }, contentAlignment = Alignment.Center) {
-                    Orb(state, level, ring, app.settings.highQuality, Modifier.fillMaxSize())
-                    Portrait(chip, Modifier.fillMaxSize(0.72f).border(2.dp, ring, CircleShape))
-                }
-                Text("${chip.name} · ${chip.title}", color = ring, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(10.dp))
-                // Karsilama balonu
-                Row(Modifier.fillMaxWidth().neon(Gold, 30.dp).clip(RoundedCornerShape(30.dp)).clickable { activity.toggleVoice() }.padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(44.dp).border(1.5.dp, Gold, CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(if (on) Icons.Filled.Mic else Icons.Filled.MicOff, null, tint = Color.White)
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    val last = lines.lastOrNull()
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            when {
-                                err.isNotBlank() && !on -> err
-                                last != null -> last.text.take(160)
-                                else -> "Merhaba ${app.settings.userName},\nSenin için ne yapabilirim?"
-                            },
-                            color = if (err.isNotBlank() && !on) Color(0xFFFF8A80) else Color.White, fontSize = 16.sp, maxLines = 4,
-                        )
-                        if (on) Text(state.label, color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                val grid = listOf(
-                    Triple(Icons.Outlined.ChatBubbleOutline, "Sohbet", "chat"), Triple(Icons.Outlined.RecordVoiceOver, "Ses Profilleri", "profiles"),
-                    Triple(Icons.Outlined.SupportAgent, "Uzmanlar", "experts"), Triple(Icons.Outlined.FitnessCenter, "Spor & Diyet", "sport"),
-                    Triple(Icons.Outlined.Favorite, "Sağlık", "health"), Triple(Icons.Outlined.School, "Eğitim", "edu"),
-                    Triple(Icons.Outlined.Celebration, "Eğlence", "fun"), Triple(Icons.Outlined.Handyman, "Araçlar", "tools"),
-                    Triple(Icons.Outlined.Alarm, "Hatırlatıcı", "page:auto"), Triple(Icons.Outlined.Folder, "Dosyalar", "tool:file"),
-                    Triple(Icons.Outlined.AutoMode, "Otomasyon", "page:phone"), Triple(Icons.Outlined.Settings, "Ayarlar", "settings"),
-                )
-                grid.chunked(4).forEach { row ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        row.forEach { (icon, label, route) -> GridButton(icon, label, Modifier.weight(1f)) { nav.go(route) } }
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-            }
-            // Alt cubuk
-            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp).neon(Gold, 22.dp).padding(horizontal = 18.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.Keyboard, "Yaz", tint = Color.White, modifier = Modifier.size(30.dp).clickable { nav.go("chat") })
-                Spacer(Modifier.weight(1f))
-                Box(Modifier.size(66.dp).shadow(18.dp, CircleShape, spotColor = Gold, ambientColor = Gold).background(Color(0xFF14070B), CircleShape).border(2.5.dp, Gold, CircleShape)
-                    .clip(CircleShape).clickable { app.sfx.tick(); activity.toggleVoice() }, contentAlignment = Alignment.Center) {
-                    Icon(if (on) Icons.Filled.Mic else Icons.Filled.MicOff, "Mikrofon", tint = Gold, modifier = Modifier.size(34.dp))
-                }
-                Spacer(Modifier.weight(1f))
-                Icon(Icons.Outlined.PhotoCamera, "Kamera", tint = Color.White, modifier = Modifier.size(30.dp).clickable { camera.launch(null) })
-            }
         }
     }
 }

@@ -194,20 +194,38 @@ fun ConnectionsScreen(vm: MainViewModel, nav: Nav) {
     var dialog by remember { mutableStateOf<TextAI.Provider?>(null) }
     Screen("Yapay Zeka Bağlantıları", nav) {
         Text("Kullanmak istediğin yapay zekâları bağla", color = Color.White, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-        ProviderCard("ChatGPT (Ana Motor)", "OpenAI API anahtarınla bağla (platform.openai.com). Yazılı sohbette kullanılır.", "🤖", Color(0xFFFF2D55), remember(tick, dialog) { ai.connected(TextAI.Provider.OPENAI) }) { dialog = TextAI.Provider.OPENAI }
+        val gpt by vm.app.chatgpt.status.collectAsState()
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        var gptBusy by remember { mutableStateOf(false) }
+        ProviderCard("ChatGPT Hesabı", if (gpt.signedIn) "Bağlı: ${gpt.email.ifBlank { gpt.name }}${if (!gpt.planUsage) " (plan kullanımı izni yok)" else ""}"
+            else "Resmî \"Sign in with ChatGPT\" ile bağlan (ChatGPT Plus/Pro). API anahtarı gerekmez.", "🤖", Color(0xFFFF2D55), gpt.signedIn && gpt.planUsage) {
+            if (gpt.signedIn) vm.app.chatgpt.signOut() else if (!gptBusy) {
+                gptBusy = true
+                scope.launch {
+                    val st = vm.app.chatgpt.signIn()
+                    vm.app.inbox.notify(if (st.planUsage) "baglanti" else "hata", "ChatGPT hesabı", st.message)
+                    gptBusy = false
+                }
+            }
+        }
+        if (gptBusy) Hint("Tarayıcıda OpenAI girişi açıldı. Girişi ve izni tamamladıktan sonra ERHAN AI'ye geri dön.")
+        if (gpt.message.isNotBlank()) Hint(gpt.message)
+        ProviderCard("ChatGPT (API anahtarı)", "OpenAI API anahtarınla bağla (platform.openai.com). Kullanım OpenAI tarafından ücretlendirilir.", "🔑", Color(0xFFFF2D55), remember(tick, dialog) { ai.key(TextAI.Provider.OPENAI) != null }) { dialog = TextAI.Provider.OPENAI }
         ProviderCard("Google Gemini (API)", "Kendi API anahtarınla bağla. Doğal sesli canlı konuşma için gerekli.", "✦", Color(0xFF7C5CFF), remember(tick, dialog) { ai.connected(TextAI.Provider.GEMINI) }) { nav.go("page:gemini") }
         ProviderCard("Diğer Modeller", "Claude (Anthropic API anahtarı). Llama ve Mistral bu sürümde yok.", "∞", Color(0xFFFF2D55), remember(tick, dialog) { ai.connected(TextAI.Provider.CLAUDE) }) { dialog = TextAI.Provider.CLAUDE }
-        SectionTitle("Aktif Model")
+        SectionTitle("Zeka Motoru (beyin)")
         Column(Modifier.fillMaxWidth().neon(Gold, 16.dp, glow = false).padding(vertical = 4.dp)) {
             val sel = remember(tick) { vm.app.settings.textProvider }
             listOf("openai" to "ChatGPT (Önerilen)", "gemini" to "Gemini", "claude" to "Claude", "auto" to "Otomatik (Duruma göre en uygun)").forEach { (k, t) ->
-                Row(Modifier.fillMaxWidth().clickable { vm.app.settings.textProvider = k }.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(sel == k, { vm.app.settings.textProvider = k }, colors = RadioButtonDefaults.colors(selectedColor = Gold))
+                val pick = { vm.app.settings.textProvider = k; if (vm.app.voice.active) vm.app.voice.restartForChip() }
+                Row(Modifier.fillMaxWidth().clickable { pick() }.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(sel == k, { pick() }, colors = RadioButtonDefaults.colors(selectedColor = Gold))
                     Text(t, color = Color.White)
                 }
             }
         }
-        Hint("Sesli konuşma her zaman Gemini Live ile (doğal sesler) yapılır. Seçilen model bağlı değilse otomatik olarak bağlı olan kullanılır. Hesap girişi (Google ile ChatGPT'ye giriş gibi) resmî olarak desteklenmediği için yalnızca API anahtarıyla bağlanılır.")
+        Hint("SES MOTORU her zaman Gemini'dir: konuşmanı duyar ve cevabı karakterin kendi sesiyle (ERHAN, LİNA, DEDE…) okur. ZEKA MOTORU değişebilir: ChatGPT veya Claude seçersen sözün Gemini ile metne çevrilir, cevabı seçtiğin motor üretir, yine Gemini karakterin sesiyle okur. Gemini seçiliyse en hızlı yanıtı Gemini Live doğrudan verir. Sesli konuşma için Gemini anahtarı her durumda gereklidir.")
+        Hint("Google ile ERHAN AI'ye giriş, Gemini API bağlantısından ayrıdır ve otomatik olarak ChatGPT hesabına erişim sağlamaz. ChatGPT hesabı yalnızca OpenAI'nin resmî giriş ekranıyla bağlanır; şifren veya çerezlerin uygulamaya hiç gelmez.")
     }
     dialog?.let { p -> ProviderKeyDialog(vm, p) { dialog = null } }
 }
