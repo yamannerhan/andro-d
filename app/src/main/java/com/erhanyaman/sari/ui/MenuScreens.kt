@@ -310,7 +310,7 @@ fun GenericPage(id: String, vm: MainViewModel, nav: Nav, activity: MainActivity)
             "promo" -> PromoPage(vm)
             "inbox" -> InboxPage(vm)
             "about" -> { AboutPage(); UpdatePage(vm) }
-            "create" -> CreateChipPage(vm) { nav.back() }
+            "create" -> Hint("Yeni karakterleri yalnızca yönetici ekleyebilir.")
             "persona" -> PersonaPage(vm, nav)
             "expertsettings" -> ExpertSettingsPage(vm)
             "phone" -> {
@@ -357,9 +357,8 @@ private fun NameOnlyPanel(vm: MainViewModel) {
 private fun PersonaPage(vm: MainViewModel, nav: Nav) {
     val chips by vm.app.chips.chips.collectAsState()
     val active by vm.app.chips.active.collectAsState()
-    var editing by remember { androidx.compose.runtime.mutableStateOf<com.erhanyaman.sari.live.Chip?>(null) }
     chips.forEach { c ->
-        Row(Modifier.fillMaxWidth().neon(Color(c.color), 16.dp, glow = c.id == active.id).clip(RoundedCornerShape(16.dp)).clickable { editing = c }.padding(10.dp),
+        Row(Modifier.fillMaxWidth().neon(Color(c.color), 16.dp, glow = c.id == active.id).clip(RoundedCornerShape(16.dp)).clickable { vm.selectCharacter(c) }.padding(10.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Portrait(c, Modifier.size(48.dp))
             Spacer(Modifier.width(12.dp))
@@ -370,11 +369,10 @@ private fun PersonaPage(vm: MainViewModel, nav: Nav) {
                 }
                 Text("${c.title} · Ses: ${c.voice}", color = Color(0xFFCFC6CB), fontSize = 12.sp)
             }
-            Text("Düzenle", color = Gold, fontSize = 13.sp)
+            Text(if (c.id == active.id) "Takılı" else "Tak", color = Gold, fontSize = 13.sp)
         }
     }
     NeonRow({ IconGlyph(Icons.Outlined.AccountCircle) }, "Uzman Ayarları", "Otomatik yönlendirme, onay, veri paylaşımı") { nav.go("page:expertsettings") }
-    editing?.let { ChipEditDialog(vm, it) { editing = null } }
 }
 
 @Composable

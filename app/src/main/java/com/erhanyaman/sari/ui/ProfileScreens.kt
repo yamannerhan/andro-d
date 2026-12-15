@@ -99,7 +99,6 @@ fun ProfilesScreen(vm: MainViewModel, nav: Nav) {
     val chips by app.chips.chips.collectAsState()
     val active by app.chips.active.collectAsState()
     var tab by remember { mutableIntStateOf(0) }
-    var editing by remember { mutableStateOf<Chip?>(null) }
     Screen("Ses Profilleri", nav) {
         PillTabs(listOf("Ana Profiller (Ücretsiz)", "Premium Uzmanlar"), tab) { tab = it }
         val free = chips.filter { !it.premium }
@@ -107,7 +106,7 @@ fun ProfilesScreen(vm: MainViewModel, nav: Nav) {
         if (tab == 0) {
             free.chunked(3).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEach { ProfileCard(vm, it, it.id == active.id, Modifier.weight(1f), onPicked = { nav.home() }) { editing = it } }
+                    row.forEach { ProfileCard(vm, it, it.id == active.id, Modifier.weight(1f), onPicked = { nav.home() }) { vm.app.voice.startIntro(it) } }
                     repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
@@ -119,22 +118,13 @@ fun ProfilesScreen(vm: MainViewModel, nav: Nav) {
         val list = prem.chunked(3)
         list.forEachIndexed { idx, row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { ProfileCard(vm, it, it.id == active.id, Modifier.weight(1f), onPicked = { nav.home() }) { editing = it } }
-                if (idx == list.lastIndex && row.size < 3) {
-                    Column(Modifier.weight((3 - row.size).toFloat()).height(150.dp).neon(NeonPurple, 14.dp).clip(RoundedCornerShape(14.dp)).clickable { nav.go("page:create") },
-                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Icon(Icons.Filled.Add, null, tint = NeonPurple, modifier = Modifier.size(40.dp))
-                        Text("Kendi Sesini Ekle", color = Color.White, fontWeight = FontWeight.Bold)
-                        Text("Özel profil oluştur", color = Color(0xFFCFC6CB), fontSize = 12.sp)
-                    }
-                }
+                row.forEach { ProfileCard(vm, it, it.id == active.id, Modifier.weight(1f), onPicked = { nav.home() }) { vm.app.voice.startIntro(it) } }
+                if (idx == list.lastIndex && row.size < 3) Spacer(Modifier.weight((3 - row.size).toFloat()))
             }
         }
-        if (prem.size % 3 == 0) NeonRow({ IconGlyph(Icons.Filled.Add, NeonPurple) }, "Kendi Sesini Ekle", "Özel profil oluştur", NeonPurple) { nav.go("page:create") }
-        Text("Dokun: karakteri tak. Basılı tut: ad, ses ve karakteri düzenle. Premium uzmanlar Pro/Sınırsız lisansla kullanılır; tanıtımlarını herkes dinleyebilir.",
+        Text("Dokun: karakteri tak. Premium uzmanlar lisans veya kartla açılır; UZMAN yalnızca özel kodla açılır. Tanıtımlarını herkes dinleyebilir.",
             color = TextDim, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     }
-    editing?.let { ChipEditDialog(vm, it) { editing = null } }
 }
 
 fun expertIcon(id: String): Pair<ImageVector, Color> = when (id) {
@@ -165,7 +155,6 @@ fun ExpertsScreen(vm: MainViewModel, nav: Nav) {
             }
         }
         NeonRow({ IconGlyph(Icons.Outlined.Settings) }, "Uzman Ayarları", "Uzmanların yetki ve davranışları") { nav.go("page:expertsettings") }
-        NeonRow({ IconGlyph(Icons.Outlined.AddBox) }, "Yeni Uzman Ekle", "Kendi uzman karakterini oluştur") { nav.go("page:create") }
     }
 }
 

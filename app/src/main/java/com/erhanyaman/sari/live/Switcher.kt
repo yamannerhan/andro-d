@@ -19,3 +19,21 @@ object Switcher {
         return c?.takeIf { it.id != current }
     }
 }
+
+
+/** Calan muzik/video icin aninda sesli komut: "durdur", "devam et", "sonraki", "sesi kis". */
+object MediaIntent {
+    fun match(text: String): String? {
+        val n = TurkishText.normalize(text).replace(Regex("\\b(muzigi|muzik|videoyu|video|sarkiyi|sarki|sunu|bunu|lutfen|hemen)\\b"), " ").trim().replace(Regex("\\s+"), " ")
+        if (n.split(' ').size > 3) return null
+        return when (n) {
+            "dur", "durdur", "duraklat", "sus", "kapat", "stop", "beklet" -> "duraklat"
+            "devam", "devam et", "oynat", "baslat", "ac", "cal" -> "oynat"
+            "sonraki", "gec", "atla", "siradaki" -> "sonraki"
+            "onceki", "geri" -> "onceki"
+            "sesi ac", "sesi artir", "yukselt" -> "ses_ac"
+            "sesi kis", "sesi azalt", "kis" -> "ses_kis"
+            else -> null
+        }
+    }
+}

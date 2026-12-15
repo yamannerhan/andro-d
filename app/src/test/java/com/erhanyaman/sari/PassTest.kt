@@ -74,3 +74,18 @@ class PassTest {
         assertNotNull(PassCodec.UNITS[6])
     }
 }
+
+class ExclusiveTest {
+    @Test fun uzmanLockedAndRemoteChars() {
+        val uzman = com.erhanyaman.sari.live.ChipDefaults.UZMAN
+        assertTrue(uzman.exclusive)
+        val sinirsiz = com.erhanyaman.sari.license.LicenseEngine.Status(true, "ok", "sinirsiz", "x", 0)
+        assertFalse(com.erhanyaman.sari.premium.PremiumRules.canUse(uzman, sinirsiz))
+        assertTrue(com.erhanyaman.sari.premium.PremiumRules.canUse(com.erhanyaman.sari.live.ChipDefaults.DEDE, sinirsiz))
+        val r = com.erhanyaman.sari.live.RemoteChars.decode("""{"characters":[{"id":"y_sef","name":"şef","title":"Yemek","voice":"Puck","color":4294198070,"persona":"neşeli","premium":false},{"id":"dede","name":"X"}]}""")
+        assertEquals(1, r.size); assertEquals("ŞEF", r[0].name); assertFalse(r[0].builtin)
+        assertTrue(com.erhanyaman.sari.live.MediaIntent.match("müziği durdur") == "duraklat")
+        assertTrue(com.erhanyaman.sari.live.MediaIntent.match("sonraki") == "sonraki")
+        assertNull(com.erhanyaman.sari.live.MediaIntent.match("bana bugünkü hava durumunu söyle"))
+    }
+}

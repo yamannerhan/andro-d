@@ -58,7 +58,45 @@ class AppControl(private val app: SariApp) {
         return svc.searchInForeground(q)?.let { "$label açıldı. $it" } ?: "$label'da \"$q\" arandı."
     }
 
-    /** Uygulamaya metin yazar (or. Notlar). */
+    /** Aranan videoyu/sarkiyi bulur ve OYNATIR (ilk uygun sonuca dokunur). */
+    suspend fun play(query: String, appName: String = ""): String {
+        val q = query.trim()
+        if (q.isBlank()) return "Ne açılacağı belirtilmedi."
+        val pref = listOf("com.google.android.apps.youtube.music", "com.spotify.music", "com.google.android.youtube")
+        val pkg = if (appName.isNotBlank()) pkgOf(appName)?.first else pref.firstOrNull { installed(it) }
+        pkg ?: return "Müzik/video uygulaması bulunamadı."
+        val svc = SariAccessibilityService.instance
+        val i = when (pkg) {
+            "com.google.android.youtube", "com.google.android.apps.youtube.music" -> Intent(Intent.ACTION_SEARCH).setPackage(pkg).putExtra("query", q)
+            "com.spotify.music" -> Intent(Intent.ACTION_VIEW, Uri.parse("spotify:search:" + Uri.encode(q)))
+            else -> null
+        }
+        val label = runCatching { ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
+        if (i == null || !start(i)) {
+            val r = search(appName.ifBlank { label }, q)
+            if (svc == null) return r
+        }
+        svc ?: return "$label'da \"$q\" arandı. Otomatik oynatmak için Erişilebilirlik iznini aç."
+        if (!svc.waitForPackage(pkg)) return "$label açılamadı."
+        delay(1500)
+        return svc.openFirstResult(q)?.let { "$label'da \"$q\" arandı ama: $it" } ?: "$label'da \"$q\" açılıyor."
+    }
+
+    /** Ekrandaki ogeye dokunur. */
+    fun tap(text: String): String {
+        val svc = SariAccessibilityService.instance ?: return "Ekrana dokunmak için Erişilebilirlik izni gerekli."
+        val (ok, label) = svc.tapText(text)
+        return if (ok) "\"$label\" öğesine dokunuldu." else label
+    }
+
+    fun screenText(): String {
+        val svc = SariAccessibilityService.instance ?: return "Ekranı okumak için Erişilebilirlik izni gerekli."
+        val pkg = svc.currentPackage().orEmpty()
+        val txt = svc.readScreen(3500)
+        return if (txt.isBlank()) "Ekranda okunacak yazı yok." else "Ön plandaki uygulama ($pkg) ekranı:\n$txt"
+    }
+
+        /** Uygulamaya metin yazar (or. Notlar). */
     suspend fun write(appName: String, text: String): String {
         val t = text.trim()
         if (t.isBlank()) return "Yazılacak metin boş."

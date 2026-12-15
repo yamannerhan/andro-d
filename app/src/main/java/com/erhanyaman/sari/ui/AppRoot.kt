@@ -205,12 +205,13 @@ private fun PremiumDialog(vm: MainViewModel, nav: Nav) {
                 Portrait(chip, Modifier.size(110.dp).border(2.dp, Color(chip.color), CircleShape))
                 Text(chip.title, color = Color(chip.color), fontWeight = FontWeight.Bold)
                 Text(chip.expertise.substringBefore(". ") + ".", color = Color(0xFFDAD2D6), fontSize = 14.sp)
-                Text("Uzman karakterler ERHAN AI Premium (Pro veya Sınırsız seri anahtar) ile kullanılır. Ücretsiz karakterler: ERHAN, LİNA, DEDE.", color = TextDim, fontSize = 13.sp)
+                Text(if (chip.exclusive) "${chip.name} kilitli bir karakterdir; Premium üyelik açmaz. Yalnızca yöneticinin sana özel verdiği kodla açılır (Menü > Promosyon Kodu)."
+                    else "Uzman karakterler ERHAN AI Premium veya karakter kartı ile kullanılır. Ücretsiz karakterler: ERHAN, LİNA, DEDE.", color = TextDim, fontSize = 13.sp)
             }
         },
         confirmButton = {
-            Button(onClick = { app.tools.premiumPrompt.value = null; nav.go("page:license") }, colors = ButtonDefaults.buttonColors(containerColor = RealGold, contentColor = Color.Black)) {
-                Text("Premium'a geç")
+            Button(onClick = { app.tools.premiumPrompt.value = null; nav.go(if (chip.exclusive) "page:promo" else "page:license") }, colors = ButtonDefaults.buttonColors(containerColor = RealGold, contentColor = Color.Black)) {
+                Text(if (chip.exclusive) "Kod gir" else "Premium'a geç")
             }
         },
         dismissButton = {

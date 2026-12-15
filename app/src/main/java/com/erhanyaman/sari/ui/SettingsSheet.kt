@@ -279,6 +279,21 @@ fun SoundPage(vm: MainViewModel) {
         }
         Hint("Açıkken yöneticinin gönderdiği duyurular saniyeler içinde gelir. Bildirim çubuğunda küçük, sessiz bir \"ERHAN AI\" simgesi durur. Kapalıyken en geç 15 dakikada gelir.")
     }
+    SectionLabel("Mesajlar ve aramalar")
+    Panel {
+        SwitchLine("Gelen mesajları sesli söyle", remember(tick) { s.announceMessages }) { s.announceMessages = it }
+        Hint("Konuşma açıkken yeni WhatsApp/SMS mesajını okur. Söylenen mesaj bir daha söylenmez. \"Mesajlarımı oku\", \"cevapsız aramalar var mı\" diye de sorabilirsin.")
+        SwitchLine("Gelen aramaları otomatik yanıtla", remember(tick) { s.autoAnswer }) { s.autoAnswer = it }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            val sec = remember(tick) { s.autoAnswerSeconds }
+            Text("Yanıtlama gecikmesi", color = Color.White, modifier = Modifier.weight(1f))
+            listOf(3, 5, 10, 15).forEach { v ->
+                Text("$v sn", color = if (sec == v) Color.Black else Gold, fontSize = 13.sp, modifier = Modifier.padding(2.dp)
+                    .background(if (sec == v) Gold else Color.Transparent, RoundedCornerShape(10.dp)).clickable { s.autoAnswerSeconds = v }.padding(horizontal = 8.dp, vertical = 5.dp))
+            }
+        }
+        Hint("Aramada sesli asistan kendiliğinden susar, arama bitince devam eder; cevapsız arama olduysa söyler.")
+    }
     SectionLabel("Ortam sesi (ambiyans)")
     Panel {
         SwitchLine("Karaktere göre ortam sesi/müziği", remember(tick) { s.ambienceOn }) { s.ambienceOn = it; if (it) vm.app.ambience.playForChip(vm.app.chips.active.value.id) else vm.app.ambience.stop() }

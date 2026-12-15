@@ -235,7 +235,41 @@ class SariAccessibilityService : AccessibilityService() {
         return null
     }
 
-    /** On plandaki uygulamada (or. not uygulamasi) metin yazar; gerekirse "yeni not" dugmesine basar. */
+    /**
+     * Arama sonuclarindan ilkini (veya sorguya en cok benzeyeni) acar. Arama cubugu, filtre ve sekme gibi ust
+     * ogeler atlanir; ekranin ust %18'i ve 120 px'ten kisa ogeler sonuc sayilmaz.
+     */
+    suspend fun openFirstResult(query: String): String? {
+        val dm = resources.displayMetrics
+        val skip = setOf("ara", "search", "filtreler", "filters", "tümü", "all", "shorts", "videolar", "videos", "kanallar", "channels", "çalma listeleri", "playlists", "geri", "back", "daha fazla", "more options", "diğer seçenekler")
+        repeat(16) {
+            delay(400)
+            val cands = allNodes().filter { n ->
+                if (!n.isVisibleToUser || n.isEditable) return@filter false
+                val r = Rect().also { n.getBoundsInScreen(it) }
+                r.top > dm.heightPixels * 0.18 && r.height() > 120 && r.width() > dm.widthPixels * 0.45 && (n.isClickable || clickableAncestor(n) != null)
+            }.mapNotNull { n ->
+                val label = ((n.contentDescription ?: n.text)?.toString() ?: "").trim()
+                val lower = label.lowercase(java.util.Locale("tr"))
+                if (label.isBlank() || lower in skip || lower.startsWith("reklam") || lower.startsWith("sponsor") || lower.contains("ad ·")) null
+                else Triple(if (n.isClickable) n else clickableAncestor(n)!!, label, TurkishText.similarity(query, label))
+            }
+            if (cands.isNotEmpty()) {
+                val top = cands.sortedWith(compareByDescending<Triple<AccessibilityNodeInfo, String, Double>> { it.third >= 0.6 }.thenBy {
+                    val r = Rect(); it.first.getBoundsInScreen(r); r.top }).first()
+                return if (click(top.first)) null else "Sonuca dokunulamadı."
+            }
+        }
+        return "Açılacak sonuç bulunamadı."
+    }
+
+    /** Ekranda verilen yaziya/aciklamaya en cok benzeyen dokunulabilir ogeye dokunur. */
+    fun tapText(text: String): Pair<Boolean, String> {
+        val t = findTargets(text).firstOrNull() ?: return false to "\"$text\" ekranda bulunamadı."
+        return click(t.node) to t.label
+    }
+
+        /** On plandaki uygulamada (or. not uygulamasi) metin yazar; gerekirse "yeni not" dugmesine basar. */
     suspend fun typeInForeground(text: String, newNote: Boolean): String? {
         var box = editables().lastOrNull()
         if (box == null && newNote) {

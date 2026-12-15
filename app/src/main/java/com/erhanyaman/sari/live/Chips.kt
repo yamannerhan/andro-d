@@ -21,6 +21,8 @@ data class Chip(
     val speed: Float = 1f,
     val general: Boolean = false,
     val title: String = "",
+    /** Yalnizca acikca bu karakter icin uretilmis SINIRSIZ ozel kodla acilir (premium lisans acmaz). */
+    val exclusive: Boolean = false,
 )
 
 /** Gemini Live API'nin 30 HD sesinden (Chirp 3 HD) secilebilenler: ad, Turkce tarif, cinsiyet. */
@@ -123,7 +125,7 @@ object ChipDefaults {
         expertise = "Yazılım geliştirme (Kotlin, Python, Java, web), bilgisayar ve telefon sorunları, işletim sistemleri, ağ ve internet, siber güvenlik temelleri, cihaz önerileri ve teknik karşılaştırmalar. Kod örneklerini kısa ve çalışır ver; zararlı yazılım, şifre kırma veya izinsiz erişim konularında yardım etme.",
     )
     val UZMAN = Chip(
-        id = "uzman", name = "UZMAN", title = "Tüm Alanlar", voice = "Rasalgethi", color = 0xFF7B5CFF, subtitle = "Tüm Alanlar", premium = true, general = true,
+        id = "uzman", name = "UZMAN", title = "Tüm Alanlar", voice = "Rasalgethi", color = 0xFF7B5CFF, subtitle = "Tüm Alanlar", premium = true, general = true, exclusive = true,
         persona = "Çok yönlü, derin bilgili, sakin ve analitik bir uzmansın. Cevaplarını yapılandırır, artı-eksi ve riskleri dengeli anlatırsın.",
         expertise = "Bütün alanlarda derinlemesine danışmanlık: araştırma, analiz, karar verme, planlama, karşılaştırma. Sağlık ve hukuk gibi konularda genel bilgi verdiğini ve profesyonele başvurulması gerektiğini belirt.",
     )
@@ -153,7 +155,7 @@ object ChipRules {
             put(JSONObject().put("id", it.id).put("name", it.name).put("voice", it.voice)
                 .put("color", it.color).put("persona", it.persona).put("builtin", it.builtin).put("premium", it.premium)
                 .put("subtitle", it.subtitle).put("expertise", it.expertise).put("pitch", it.pitch.toDouble()).put("speed", it.speed.toDouble())
-                .put("general", it.general).put("title", it.title).put("v", SCHEMA))
+                .put("general", it.general).put("title", it.title).put("exclusive", it.exclusive).put("v", SCHEMA))
         }
     }.toString()
 
@@ -168,7 +170,7 @@ object ChipRules {
             }.map { o ->
                 Chip(o.getString("id"), o.getString("name"), o.getString("voice"), o.getLong("color"), o.getString("persona"), o.optBoolean("builtin", false),
                     o.optBoolean("premium", false), o.optString("subtitle"), o.optString("expertise"), o.optDouble("pitch", 1.0).toFloat(),
-                    o.optDouble("speed", 1.0).toFloat(), o.optBoolean("general", false), o.optString("title"))
+                    o.optDouble("speed", 1.0).toFloat(), o.optBoolean("general", false), o.optString("title"), o.optBoolean("exclusive", false))
             }.filter { c -> !c.builtin || ChipDefaults.ALL.any { it.id == c.id } }
             // Eksik yerlesik cip varsa geri ekle (guncellemelerde kaybolmasin)
             val missing = ChipDefaults.ALL.filter { d -> list.none { it.id == d.id } }
@@ -180,7 +182,8 @@ object ChipRules {
 }
 
 class ChipStore(private val settings: Settings) {
-    private val _chips = MutableStateFlow(ChipRules.fromJson(settings.chipsJson))
+    // Hazir karakterler degistirilemez; ek karakterleri yalnizca yonetici yayinlar (characters.json)
+    private val _chips = MutableStateFlow(ChipDefaults.ALL + RemoteChars.decode(settings.remoteChars))
     val chips: StateFlow<List<Chip>> = _chips
     private val _active = MutableStateFlow(resolveActive())
     val active: StateFlow<Chip> = _active
@@ -192,6 +195,14 @@ class ChipStore(private val settings: Settings) {
     private fun save(list: List<Chip>) {
         _chips.value = list
         settings.chipsJson = ChipRules.toJson(list)
+        _active.value = resolveActive()
+    }
+
+    /** Yoneticinin yayinladigi karakterler (hazir karakterlerin yerine gecemez). */
+    fun setRemote(json: String) {
+        val remote = RemoteChars.decode(json)
+        settings.remoteChars = json
+        _chips.value = ChipDefaults.ALL + remote
         _active.value = resolveActive()
     }
 
@@ -231,4 +242,20 @@ class ChipStore(private val settings: Settings) {
         val d = ChipDefaults.ALL.firstOrNull { it.id == id } ?: return
         save(_chips.value.map { if (it.id == id) d else it })
     }
+}
+
+
+/** Yoneticinin GitHub'daki characters.json ile yayinladigi karakterler. */
+object RemoteChars {
+    fun decode(json: String): List<Chip> = runCatching {
+        val a = JSONObject(json.ifBlank { "{}" }).optJSONArray("characters") ?: return emptyList()
+        (0 until a.length()).mapNotNull { a.optJSONObject(it) }.mapNotNull { o ->
+            val id = o.optString("id").lowercase().filter { it.isLetterOrDigit() || it == '_' }
+            if (id.isBlank() || ChipDefaults.ALL.any { it.id == id } || o.optString("status", "active") != "active") return@mapNotNull null
+            Chip(id, ChipRules.normalizeName(o.optString("name", id)), o.optString("voice", "Achird").takeIf { v -> Voices.find(v) != null } ?: "Achird",
+                o.optLong("color", 0xFF7B5CFF), o.optString("persona"), builtin = false, premium = o.optBoolean("premium", true),
+                subtitle = o.optString("subtitle"), expertise = o.optString("expertise"), pitch = o.optDouble("pitch", 1.0).toFloat(), speed = o.optDouble("speed", 1.0).toFloat(),
+                general = o.optBoolean("general", false), title = o.optString("title"), exclusive = o.optBoolean("exclusive", false))
+        }.distinctBy { it.id }
+    }.getOrDefault(emptyList())
 }

@@ -145,4 +145,14 @@ class Admin(context: Context) {
         localMessages(removeId = id)
         if (hasToken) runCatching { gh.update("messages.json", "Duyuru sil") { Registry.removeMessage(it, id) } }
     }
+
+    suspend fun characters(): List<Registry.CharRow> = withContext(Dispatchers.IO) { Registry.characters(gh.read("characters.json").text) }
+    suspend fun saveCharacter(c: Registry.CharRow) = withContext(Dispatchers.IO) {
+        needGitHub("Karakter yayınlamak")
+        gh.update("characters.json", "Karakter: ${c.name}") { Registry.putCharacter(it, c) }
+    }
+    suspend fun deleteCharacter(id: String) = withContext(Dispatchers.IO) {
+        needGitHub("Karakter silmek")
+        gh.update("characters.json", "Karakter sil: $id") { Registry.removeCharacter(it, id) }
+    }
 }

@@ -115,6 +115,7 @@ fun OnboardingScreen(vm: MainViewModel, onDone: () -> Unit) {
     val perms = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { onDone() }
     val permList = buildList {
         add(android.Manifest.permission.RECORD_AUDIO); add(android.Manifest.permission.READ_CONTACTS); add(android.Manifest.permission.CALL_PHONE)
+        add(android.Manifest.permission.READ_CALL_LOG); add(android.Manifest.permission.READ_PHONE_STATE); add(android.Manifest.permission.ANSWER_PHONE_CALLS)
         if (android.os.Build.VERSION.SDK_INT >= 33) add(android.Manifest.permission.POST_NOTIFICATIONS)
     }.toTypedArray()
     Box(Modifier.fillMaxSize()) {

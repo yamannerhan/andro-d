@@ -378,6 +378,12 @@ fun PermissionsPage(vm: MainViewModel, activity: MainActivity) {
             PermRow("Erişilebilirlik (ERHAN AI Ekran Asistanı)", "Uygulamalara yazma, arama, kapatma, ekran okuma, WhatsApp gönderimi", SariAccessibilityService.isEnabled(ctx)) {
                 ctx.startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
+            PermRow("Bildirim erişimi (mesajları okuma)", "Gelen WhatsApp/SMS mesajlarını sesli okuyabilmek için", com.erhanyaman.sari.phone.Incoming.hasListenerAccess(ctx)) {
+                ctx.startActivity(Intent(AndroidSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            PermRow("Arama kaydı", "Cevapsız aramaları söyleyebilmek için", granted(Manifest.permission.READ_CALL_LOG)) { launcher.launch(Manifest.permission.READ_CALL_LOG) }
+            PermRow("Telefon durumu", "Aramada asistanı duraklatmak için", granted(Manifest.permission.READ_PHONE_STATE)) { launcher.launch(Manifest.permission.READ_PHONE_STATE) }
+            PermRow("Aramaları yanıtlama", "Gelen aramayı otomatik yanıtlamak için", granted(Manifest.permission.ANSWER_PHONE_CALLS)) { launcher.launch(Manifest.permission.ANSWER_PHONE_CALLS) }
             PermRow("Kullanım erişimi", "En çok kullanılan uygulamaları göstermek için", vm.app.phone.hasUsageAccess()) { vm.app.phone.openSettings("kullanim") }
             PermRow("Bilinmeyen uygulama yükleme", "Güncellemeleri kurabilmek için", vm.app.updater.canInstall()) { vm.app.updater.openInstallPermission() }
             OutlinedButton(onClick = { refresh++ }) { Text("Durumu yenile") }

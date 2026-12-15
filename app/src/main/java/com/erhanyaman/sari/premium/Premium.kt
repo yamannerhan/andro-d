@@ -12,5 +12,5 @@ import com.erhanyaman.sari.live.Chip
 object PremiumRules {
     val PREMIUM_PLANS = setOf("haftalik", "yillik", "sinirsiz")
     fun isPremium(s: LicenseEngine.Status): Boolean = s.valid && s.plan in PREMIUM_PLANS
-    fun canUse(chip: Chip, s: LicenseEngine.Status): Boolean = !chip.premium || isPremium(s)
+    fun canUse(chip: Chip, s: LicenseEngine.Status): Boolean = !chip.exclusive && (!chip.premium || isPremium(s))
 }

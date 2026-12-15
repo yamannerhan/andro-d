@@ -47,7 +47,7 @@ class Ambience(private val app: SariApp) {
         if (!app.settings.ambienceOn) { stop(); return }
         if (res == current && player != null) { player?.setVolume(level, level); return }
         stop()
-        val mp = runCatching { MediaPlayer.create(app, res, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build(), 0) }.getOrNull() ?: return
+        val mp = runCatching { MediaPlayer.create(app, res, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build(), 0) }.getOrNull() ?: return
         mp.isLooping = true
         mp.setVolume(0f, 0f)
         mp.start()

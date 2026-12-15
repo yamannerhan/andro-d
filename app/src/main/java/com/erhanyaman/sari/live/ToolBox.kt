@@ -76,6 +76,15 @@ class ToolBox(private val app: SariApp) {
                     "neden" to ("STRING" to "Kısa gerekçe")), listOf("karakter")))
             .put(fn("uygulamada_ara", "Bir uygulamayı açıp içinde arama yapar (YouTube'da video, Spotify'da şarkı, Instagram'da kişi, Haritalar'da yer vb.).",
                 mapOf("uygulama" to ("STRING" to "Uygulama adı"), "sorgu" to ("STRING" to "Aranacak metin")), listOf("uygulama", "sorgu")))
+            .put(fn("oynat", "Müzik, şarkı, video vb. açıp OYNATIR (YouTube Music/Spotify/YouTube'da arar ve ilk sonuca dokunur). \"Tarkan'ın Kuzu Kuzu şarkısını aç\" gibi.",
+                mapOf("sorgu" to ("STRING" to "Ne çalınacak"), "uygulama" to ("STRING" to "İsteğe bağlı uygulama adı")), listOf("sorgu")))
+            .put(fn("ekrana_bak", "Şu an ekranda (ön plandaki uygulamada) ne yazdığını okur. Ekranda ne olduğu sorulursa veya bir yere dokunmadan önce kullan."))
+            .put(fn("dokun", "Ekrandaki yazısı/açıklaması verilen öğeye dokunur (düğme, video, bağlantı, sekme). Ödeme, satın alma, silme, gönderme için KULLANMA.",
+                mapOf("metin" to ("STRING" to "Dokunulacak öğenin yazısı")), listOf("metin")))
+            .put(fn("kaydir", "Ekranı kaydırır.", mapOf("yon" to ("STRING" to "asagi veya yukari")), listOf("yon"), mapOf("yon" to listOf("asagi", "yukari"))))
+            .put(fn("geri", "Telefonda geri tuşuna basar."))
+            .put(fn("mesajlari_oku", "Gelen ve henüz söylenmemiş son mesajları (WhatsApp, SMS vb.) getirir; okunanlar bir daha söylenmez."))
+            .put(fn("cevapsiz_aramalar", "Henüz söylenmemiş cevapsız aramaları getirir; söylenenler bir daha söylenmez."))
             .put(fn("uygulamaya_yaz", "Bir uygulamaya metin yazar; varsayılan Notlar (yeni not açıp yazar). Mesaj GÖNDERMEK için değil, whatsapp_mesaj kullan.",
                 mapOf("uygulama" to ("STRING" to "Uygulama adı, örn. notlar"), "metin" to ("STRING" to "Yazılacak metin")), listOf("metin")))
             .put(fn("uygulama_kapat", "Açık bir uygulamayı kapatır (YouTube'u kapat, notları kapat).", mapOf("ad" to ("STRING" to "Uygulama adı")), listOf("ad")))
@@ -247,10 +256,22 @@ class ToolBox(private val app: SariApp) {
             Automations.schedule(app, au.copy(id = id))
             ok("Hatırlatıcı kuruldu: " + SimpleDateFormat("HH:mm", Locale("tr")).format(Date(at)))
         }
+        "oynat" -> { app.voice.mediaTouchedAt = System.currentTimeMillis(); ok(app.control.play(a.optString("sorgu"), a.optString("uygulama"))) }
+        "ekrana_bak" -> ok(app.control.screenText())
+        "dokun" -> {
+            val t = a.optString("metin")
+            val risky = Regex("(gonder|odeme|ode|satin|sil|kaldir|onayla|bagis|transfer|siparis|abone ol)")
+            if (risky.containsMatchIn(com.erhanyaman.sari.command.TurkishText.normalize(t))) action("ekrana_dokun", a)
+            else ok(app.control.tap(t))
+        }
+        "kaydir" -> ok(SariAccessibilityService.instance?.let { if (it.scroll(a.optString("yon") != "yukari")) "Kaydırıldı." else "Kaydırılamadı." } ?: "Erişilebilirlik izni gerekli.")
+        "geri" -> ok(SariAccessibilityService.instance?.let { it.goBack(); "Geri gidildi." } ?: "Erişilebilirlik izni gerekli.")
+        "mesajlari_oku" -> ok(com.erhanyaman.sari.phone.Incoming.unreadMessages(app))
+        "cevapsiz_aramalar" -> ok(com.erhanyaman.sari.phone.Incoming.missedCalls(app))
         "uygulamada_ara" -> ok(app.control.search(a.optString("uygulama"), a.optString("sorgu")))
         "uygulamaya_yaz" -> ok(app.control.write(a.optString("uygulama", "notlar"), a.optString("metin")))
         "uygulama_kapat" -> ok(app.control.close(a.optString("ad")))
-        "medya" -> ok(app.control.media(a.optString("islem")))
+        "medya" -> { app.voice.mediaTouchedAt = System.currentTimeMillis(); ok(app.control.media(a.optString("islem"))) }
         "eposta" -> if (a.optString("islem") == "taslak") {
             app.email.compose(a.optString("alici"), a.optString("konu"), a.optString("metin")); ok("Taslak mail uygulamasında açıldı; gönder'e kullanıcı basmalı.")
         } else {

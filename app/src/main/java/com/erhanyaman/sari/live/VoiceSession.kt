@@ -100,6 +100,25 @@ class VoiceSession(private val app: SariApp) {
     /** Uzun anlatim (hikaye/masal/ders): anlatirken mikrofon sesi gonderilmez, parca bitince otomatik devam edilir. */
     @Volatile private var narrating = false
     private var switchAsked = false
+    @Volatile var mediaTouchedAt = 0L
+    private val audioManager by lazy { app.getSystemService(android.media.AudioManager::class.java) }
+    private var focusReq: android.media.AudioFocusRequest? = null
+
+    /** Baska bir uygulama muzik/video caliyor mu (asistanin kendi sesi ve ortam sesi haric)? */
+    fun externalMediaPlaying(): Boolean = runCatching {
+        audioManager.activePlaybackConfigurations.any { val u = it.audioAttributes.usage; u == android.media.AudioAttributes.USAGE_MEDIA || u == android.media.AudioAttributes.USAGE_GAME }
+    }.getOrDefault(false)
+
+    /** Asistan konusurken calan muzigi kis (bitince geri acilir). */
+    private fun duckOthers(on: Boolean) {
+        runCatching {
+            if (on && focusReq == null) {
+                val r = android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                    .setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_ASSISTANT).setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build()).build()
+                audioManager.requestAudioFocus(r); focusReq = r
+            } else if (!on) focusReq?.let { audioManager.abandonAudioFocusRequest(it); focusReq = null }
+        }
+    }
     private var continuations = 0
     private var resumeNarration = false
 
@@ -124,6 +143,7 @@ class VoiceSession(private val app: SariApp) {
     private val player = Player(onLevel = { l -> _level.value = l }, onIdle = {
         app.scope.launch {
             if (_state.value == LiveState.SPEAKING) setState(LiveState.LISTENING)
+            duckOthers(false)
         }
     })
 
@@ -376,6 +396,12 @@ class VoiceSession(private val app: SariApp) {
                 discardTurn = false
                 if (asstBuf.isNotEmpty()) commitAssistant()
                 userBuf.append(e.text)
+                // Calan medya icin aninda komut (durdur/devam/sonraki)
+                if (userBuf.length < 40 && (externalMediaPlaying() || System.currentTimeMillis() - mediaTouchedAt < 10 * 60_000)) MediaIntent.match(userBuf.toString())?.let { act ->
+                    discardTurn = true; player.flush()
+                    app.scope.launch { app.control.media(act); mediaTouchedAt = System.currentTimeMillis() }
+                    return
+                }
                 // Sesli karakter degistirme: model beklenmeden aninda gecilir
                 if (!switchAsked && userBuf.length < 80) Switcher.match(userBuf.toString(), app.chips.chips.value, app.chips.active.value.id)?.let { target ->
                     switchAsked = true
@@ -394,7 +420,7 @@ class VoiceSession(private val app: SariApp) {
                 if (discardTurn) return
                 if (gate == false) return
                 if (!gateAllows()) { if (gate == null) held += e.pcm; return }
-                if (_state.value != LiveState.SPEAKING) { setState(LiveState.SPEAKING); app.sfx.tick() }
+                if (_state.value != LiveState.SPEAKING) { setState(LiveState.SPEAKING); app.sfx.tick(); duckOthers(true) }
                 player.enqueue(e.pcm)
             }
             is LiveProtocol.Event.OutputText -> {
@@ -464,7 +490,8 @@ class VoiceSession(private val app: SariApp) {
 
     /** "Yalniz adini soyleyince cevap ver": ad gecmiyorsa ve son cevaptan beri 8 sn gectiyse bu turun sesi calinmaz. */
     private fun gateAllows(): Boolean {
-        if (!app.settings.nameOnly) return true
+        // Telefonda muzik/video caliyorsa, o sesleri komut sanmamak icin yalnizca ad soylenince cevap verilir
+        if (!app.settings.nameOnly && !externalMediaPlaying()) return true
         gate?.let { return it }
         val name = TurkishText.normalize(app.chips.active.value.name)
         val heard = TurkishText.normalize(app.tools.lastUserUtterance)

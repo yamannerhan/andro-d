@@ -37,6 +37,10 @@ class Passes(private val store: SecureStore, private val http: OkHttpClient, pri
     fun allows(chipId: String, now: Long = System.currentTimeMillis()): Boolean =
         _list.value.any { it.valid(now) && it.pass.id !in revoked && it.pass.opens(chipId) }
 
+    /** Ozel (kilitli) karakter: yalnizca bu karakteri ACIKCA iceren SINIRSIZ kart acar. */
+    fun allowsExclusive(chipId: String, now: Long = System.currentTimeMillis()): Boolean =
+        _list.value.any { it.valid(now) && it.pass.id !in revoked && it.pass.unlimited && chipId in it.pass.chips }
+
     fun fullPremium(now: Long = System.currentTimeMillis()) = _list.value.any { it.valid(now) && it.pass.id !in revoked && it.pass.all }
 
     fun activate(key: String, registry: LicenseEngine.RegistryResult, now: Long = System.currentTimeMillis()): String {

@@ -134,8 +134,8 @@ private fun UpdateBanner() {
 
 @Composable
 private fun Home(admin: Admin) {
-    var tab by remember { mutableIntStateOf(if (admin.hasKey) 0 else 3) }
-    val tabs = listOf("🔑 Kod Üret", "🔔 Bildirim", "📋 Kayıtlar", "⚙ Ayarlar")
+    var tab by remember { mutableIntStateOf(if (admin.hasKey) 0 else 4) }
+    val tabs = listOf("🔑 Kod", "🔔 Bildirim", "🎭 Karakter", "📋 Kayıt", "⚙ Ayarlar")
     Column(Modifier.fillMaxSize().systemBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("ERHAN AI", color = Red, fontWeight = FontWeight.Black, fontSize = 22.sp)
@@ -148,11 +148,12 @@ private fun Home(admin: Admin) {
             tabs.forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t, fontSize = 12.sp, maxLines = 1) }) }
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (tab != 3 && !admin.hasKey) Text("Önce ⚙ Ayarlar sekmesinden anahtar dosyasını seç.", color = Red)
+            if (tab != 4 && !admin.hasKey) Text("Önce ⚙ Ayarlar sekmesinden anahtar dosyasını seç.", color = Red)
             when (tab) {
                 0 -> CodeTab(admin)
                 1 -> MessageTab(admin)
-                2 -> RecordsTab(admin)
+                2 -> CharacterTab(admin)
+                3 -> RecordsTab(admin)
                 else -> SettingsTab(admin)
             }
         }
@@ -202,7 +203,8 @@ private fun CodeTab(admin: Admin) {
     }
     if (kind != 2) Box2 {
         Text("Hangi karakterler açılsın?", color = Gold, fontWeight = FontWeight.Bold)
-        CharacterPicker(all, sel.toSet(), onAll = { all = true; sel.clear() }) { id -> all = false; if (id in sel) sel.remove(id) else sel.add(id); if (sel.isEmpty()) all = true }
+        CharacterPicker(all, sel.toSet(), onAll = { all = true; sel.clear() }) { id -> all = false; if (id in sel) sel.remove(id) else sel.add(id); if (sel.isEmpty()) all = true; if (id == "uzman" && id in sel) unit = 6 }
+        Text("Not: \"Tüm karakterler\" UZMAN'ı açmaz. UZMAN yalnızca ayrıca seçilip Sınırsız verilirse açılır.", color = Dim, fontSize = 12.sp)
         Text("Süre", color = Gold, fontWeight = FontWeight.Bold)
         Chips(Crypto.UNITS.values.toList(), unit - 1) { unit = it + 1 }
         if (unit != 6) Field(amount, "Kaç ${unitWord[unit]}?", { amount = it.filter { c -> c.isDigit() }.take(4) }, number = true)
@@ -226,6 +228,7 @@ private fun CodeTab(admin: Admin) {
                 runCatching {
                     val n = amount.toIntOrNull()?.coerceAtLeast(1) ?: 1
                     val chips = if (all) emptyList() else sel.toList()
+                    if (kind != 2 && "uzman" in chips && unit != 6) error("UZMAN yalnızca SINIRSIZ kodla açılır; süreyi Sınırsız seç.")
                     val r = when (kind) {
                         0 -> { if (!admin.hasToken) error("Promosyon kodu için GitHub bağlantısı gerekli. ⚙ Ayarlar > \"GitHub'a bağlan\" ile bir kez bağla."); admin.createPromo(code, admin.createMulti(unit, n, chips, "promo $code", 0), expires, note) }
                         1 -> admin.createMulti(unit, n, chips, note, 365)
@@ -308,6 +311,63 @@ private fun MessageTab(admin: Admin) {
                 Text(f.format(Date(m.time)) + when { m.to.isNotBlank() -> " · kişi: ${m.to}"; m.chip.isNotBlank() -> " · ${m.chip}"; else -> " · herkes" }, color = Gold, fontSize = 12.sp, modifier = Modifier.weight(1f))
                 TextButton(onClick = { scope.launch { runCatching { admin.deleteMessage(m.id) }; reload() } }) { Text("Sil", color = Red) }
             }
+        }
+    }
+}
+
+private val VOICES = listOf("Achird", "Puck", "Sadachbia", "Zubenelgenubi", "Umbriel", "Iapetus", "Orus", "Charon", "Algenib", "Fenrir", "Alnilam", "Enceladus",
+    "Rasalgethi", "Sadaltager", "Algieba", "Schedar", "Leda", "Aoede", "Sulafat", "Achernar", "Vindemiatrix", "Laomedeia", "Zephyr", "Autonoe", "Callirrhoe",
+    "Despina", "Erinome", "Kore", "Gacrux", "Pulcherrima")
+private val COLORS = listOf(0xFFFF3B30, 0xFFB44DFF, 0xFFF5A623, 0xFF39E75F, 0xFF2F8CFF, 0xFFFF8A1F, 0xFF2EC7FF, 0xFF7B5CFF, 0xFFFF4FA3, 0xFF1ED3B5)
+
+@Composable
+private fun CharacterTab(admin: Admin) {
+    var name by remember { mutableStateOf("") }
+    var title by remember { mutableStateOf("") }
+    var voice by remember { mutableIntStateOf(0) }
+    var color by remember { mutableIntStateOf(0) }
+    var persona by remember { mutableStateOf("") }
+    var expertise by remember { mutableStateOf("") }
+    var access by remember { mutableIntStateOf(1) } // 0 ucretsiz, 1 premium, 2 ozel kodla (kilitli)
+    var busy by remember { mutableStateOf(false) }
+    var msg by remember { mutableStateOf("") }
+    var list by remember { mutableStateOf<List<Registry.CharRow>>(emptyList()) }
+    val scope = rememberCoroutineScope()
+    fun reload() = scope.launch { runCatching { admin.characters() }.onSuccess { list = it }.onFailure { msg = it.message ?: "" } }
+    LaunchedEffect(Unit) { reload() }
+    Box2 {
+        Text("Yeni karakter ekle", color = Gold, fontWeight = FontWeight.Bold)
+        Text("Hazır 12 karakter değiştirilemez; kullanıcılar karakter oluşturamaz. Buradan eklediğin karakter tüm kullanıcılara birkaç dakika içinde gelir.", color = Dim, fontSize = 13.sp)
+        Field(name, "Adı (ör. ŞEF)", { name = it.uppercase().take(14) })
+        Field(title, "Unvanı (ör. Yemek Uzmanı)", { title = it.take(40) })
+        Text("Ses", color = Color.White); Chips(VOICES, voice) { voice = it }
+        Text("Renk", color = Color.White)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            COLORS.forEachIndexed { i, c -> Box(Modifier.size(30.dp).background(Color(c), RoundedCornerShape(15.dp)).border(if (i == color) 3.dp else 0.dp, Color.White, RoundedCornerShape(15.dp)).clickable { color = i }) }
+        }
+        Field(persona, "Kişiliği (nasıl konuşur)", { persona = it.take(600) }, lines = 3)
+        Field(expertise, "Uzmanlık alanı", { expertise = it.take(800) }, lines = 3)
+        Text("Erişim", color = Color.White); Chips(listOf("Ücretsiz", "Premium"), access) { access = it }
+        Button(enabled = !busy && name.length >= 2 && persona.isNotBlank(), onClick = {
+            busy = true; msg = ""
+            scope.launch {
+                runCatching {
+                    admin.saveCharacter(Registry.CharRow(Registry.idOf(name), name.trim(), title.trim(), VOICES[voice], COLORS[color], persona.trim(), expertise.trim(),
+                        premium = access != 0, exclusive = access == 2, subtitle = title.trim()))
+                }.onSuccess { msg = "Yayınlandı ✓"; name = ""; title = ""; persona = ""; expertise = ""; reload() }.onFailure { msg = "Hata: " + (it.message ?: "") }
+                busy = false
+            }
+        }) { Text(if (busy) "Yayınlanıyor…" else "Yayınla") }
+        if (msg.isNotBlank()) Text(msg, color = if (msg.startsWith("Yayınlandı")) Color(0xFF6BE38A) else Red)
+    }
+    list.forEach { c ->
+        Box2 {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(16.dp).background(Color(c.color), RoundedCornerShape(8.dp)))
+                Text("  ${c.name} · ${c.title}", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                TextButton(onClick = { scope.launch { runCatching { admin.deleteCharacter(c.id) }.onFailure { msg = it.message ?: "" }; reload() } }) { Text("Kaldır", color = Red) }
+            }
+            Text("Ses: ${c.voice} · " + when { c.exclusive -> "kilitli (özel kod)"; c.premium -> "premium"; else -> "ücretsiz" } + " · kimlik: ${c.id}", color = Dim, fontSize = 12.sp)
         }
     }
 }

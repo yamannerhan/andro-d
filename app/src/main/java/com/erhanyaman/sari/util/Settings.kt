@@ -97,6 +97,10 @@ class Settings(context: Context) {
         ("ERH-" + (1..6).map { al[r.nextInt(al.length)] }.joinToString("")).also { p.edit().putString("install_id", it).apply() }
     }
     var instantPush: Boolean get() = b("instant_push", true); set(v) = setB("instant_push", v)
+    var announceMessages: Boolean get() = b("announce_msgs", true); set(v) = setB("announce_msgs", v)
+    var autoAnswer: Boolean get() = b("auto_answer", false); set(v) = setB("auto_answer", v)
+    var autoAnswerSeconds: Int get() = p.getInt("auto_answer_s", 5); set(v) { p.edit().putInt("auto_answer_s", v).apply(); bump() }
+    var remoteChars: String get() = s("remote_chars", ""); set(v) = setS("remote_chars", v)
     var autoListen: Boolean get() = b("auto_listen", true); set(v) = setB("auto_listen", v)
     var micGain: Float get() = p.getFloat("mic_gain2", 1.5f); set(v) { p.edit().putFloat("mic_gain2", v).apply(); bump() }
     var noiseGate: Boolean get() = b("noise_gate", true); set(v) = setB("noise_gate", v)

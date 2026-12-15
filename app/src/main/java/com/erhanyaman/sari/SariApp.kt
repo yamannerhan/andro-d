@@ -37,7 +37,8 @@ class SariApp : Application() {
     val push by lazy { com.erhanyaman.sari.data.PushClient(this) }
     /** Karakter kullanilabilir mi: Premium seri anahtar VEYA karakter/sureli kart. */
     fun canUse(chip: com.erhanyaman.sari.live.Chip): Boolean =
-        com.erhanyaman.sari.premium.PremiumRules.canUse(chip, license.status.value) || passes.allows(chip.id)
+        if (chip.exclusive) passes.allowsExclusive(chip.id)
+        else com.erhanyaman.sari.premium.PremiumRules.canUse(chip, license.status.value) || passes.allows(chip.id)
     val passes by lazy { com.erhanyaman.sari.license.Passes(secure, http, BuildConfig.LICENSE_REPO) }
     lateinit var logger: Logger; private set
     lateinit var http: OkHttpClient; private set
