@@ -194,6 +194,16 @@ class VoiceSession(private val app: SariApp) {
         oneShot(erhan, "Sen EROAİ'sin (\"Ero-ey-ay\" diye okunur); ERHAN YAMAN'ın tasarladığı kişisel yapay zekâ asistanı. Doğal, sıcak bir erkek sesiyle Türkçe, tek kısa cümleyle \"Eroeyay hazır\" de ve kullanıcıyı \"$p\" diye selamla. Başka bir şey söyleme.", "Açılış selamı.")
     }
 
+    /** Konusma sirasinda ses rengi (hikayede kral/cocuk, DELİ'nin kafasina gore): karakterin kendi sesi uzerine carpan. */
+    @Volatile var voiceStyle = "normal"
+    fun setVoiceStyle(style: String): Boolean {
+        val m = Universe.VOICE_STYLES[style] ?: return false
+        voiceStyle = style
+        val c = app.chips.active.value
+        player.enqueueParams(c.pitch * app.settings.voicePitchAdj * m.first, c.speed * app.settings.voiceSpeedAdj * m.second)
+        return true
+    }
+
     /** DELİ ses efekti: konusma kuyruguna eklenir (konusmayi kesmez, cakismaz). Oturum yoksa ayri calar. */
     fun playEffect(kind: String): Boolean {
         val pcm = DeliSfx.pcm(kind) ?: return false
@@ -296,7 +306,7 @@ class VoiceSession(private val app: SariApp) {
             val setup = LiveProtocol.setup(currentModel, chip.voice, system, if (introChip != null) null else tools, resumeHandle,
                 searchEnabled && r == null && introChip == null, vad = vadEnabled)
             player.volume = if (_soundOn.value) app.settings.assistantVolume else 0f
-            player.setVoiceParams(chip.pitch * app.settings.voicePitchAdj, chip.speed * app.settings.voiceSpeedAdj)
+            voiceStyle = "normal"; player.setVoiceParams(chip.pitch * app.settings.voicePitchAdj, chip.speed * app.settings.voiceSpeedAdj)
             player.start()
             client.connect(key, setup)
         }
@@ -341,7 +351,8 @@ class VoiceSession(private val app: SariApp) {
             appendLine("BU TELEFON (gerçek, sistemden okundu): ${app.phone.identity()}. Telefonun markası/modeli sorulursa YALNIZCA bunu söyle, asla tahmin etme; ayrıntı için cihaz_bilgisi aracını kullan.")
             appendLine("EKRAN VE AYAR: \"Bu ekranda ne var\" denirse ekrana_bak ile oku, kısaca ne olduğunu anlat ve kullanıcıya ne yapabileceğini söyleyerek yönlendir. \"Şuna tıkla\" denirse dokun (görünmüyorsa bul_ve_ac). EROAİ'nin kendi ayarları için uygulama_ayari, sayfaları için sayfa_ac; hava için hava_durumu; \"telefonu kilitle\" için ekrani_kilitle; \"kilidi aç\" için kilidi_ac kullan.")
             appendLine(Universe.deliAwareness(chip.id))
-            if (chip.id == "deli" && app.settings.deliSfx) appendLine("GÖMÜLÜ SESLERİN (deli_ses aracı): gulme (kahkaha), deli_dj (DJ anonsu), muzik1/muzik2/muzik3 (kısa komik müzikler), roman1/roman2 (oynak roman havası), damar (arabesk damar), cay_yok, iyi_yemissiniz, limon_hiyar, korkusuz (Kemal Sunal replikleri). Konuya uygun düştüğünde arada bir çal (her cevapta değil), aynı sesi art arda kullanma; ses çalarken konuşma. \"DELİ FM\" denince deli_radyo kullan.")
+            Universe.voiceActing(chip.id)?.let { appendLine(it) }
+            if (chip.id == "deli" && app.settings.deliSfx) appendLine("GÖMÜLÜ SESLERİN (deli_ses aracı): gulme (kahkaha), deli_dj (DJ anonsu), muzik1/muzik2/muzik3 (kısa komik müzikler), roman1/roman2 (oynak roman havası), damar (arabesk damar), cay_yok, iyi_yemissiniz, limon_hiyar, korkusuz (Kemal Sunal replikleri), aglama (ağlama), korku (korku müziği), joker (Joker kahkahası), teke (teke düşürme), tezgah (\"tezgâh lan buuu\"), zula (giriş müziği). Konuya uygun düştüğünde arada bir çal (her cevapta değil), aynı sesi art arda kullanma; ses çalarken konuşma. \"DELİ FM\" denince deli_radyo kullan.")
             if (chip.id == "deli") appendLine(Universe.sfxRule(if (!app.settings.deliSfx) "Hiç" else com.erhanyaman.sari.data.Personal.form(app, "deli")["sfx"] ?: "Arada bir"))
             appendLine("Uzmanlığın: ${chip.expertise}")
             appendLine(lang)
@@ -618,7 +629,7 @@ class VoiceSession(private val app: SariApp) {
     /** Ses degistirici: ton/hiz anlik uygulanir. */
     fun refreshVoiceParams() {
         val c = currentChip()
-        player.setVoiceParams(c.pitch * app.settings.voicePitchAdj, c.speed * app.settings.voiceSpeedAdj)
+        voiceStyle = "normal"; player.setVoiceParams(c.pitch * app.settings.voicePitchAdj, c.speed * app.settings.voiceSpeedAdj)
     }
 
     // ------------------------------------------------------------------ kapanma / yeniden baglanma

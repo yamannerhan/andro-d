@@ -88,6 +88,7 @@ data class ThemeDef(val id: String, val name: String, val kind: Int, val a: Long
 
 object Themes {
     const val WAVES = 0; const val SMOKE = 1; const val SPACE = 2; const val FOREST = 3; const val MATRIX = 4
+    const val AURORA = 5; const val HEX = 6; const val SYNTH = 7; const val BUBBLES = 8; const val PLASMA = 9; const val EQUALIZER = 10; const val PRISM = 11
     val ALL = listOf(
         ThemeDef("klasik_mavi", "Klasik Mavi", WAVES, 0xFF1E6BFF, 0xFF22D3EE, 0xFF38BDF8),
         ThemeDef("mor_enerji", "Mor Enerji", WAVES, 0xFF7C3AED, 0xFFE879F9, 0xFFC084FC),
@@ -101,6 +102,18 @@ object Themes {
         ThemeDef("gun_batimi", "Gün Batımı", WAVES, 0xFFFB7185, 0xFFFBBF24, 0xFFFB923C),
         ThemeDef("okyanus", "Okyanus", SMOKE, 0xFF0369A1, 0xFF2DD4BF, 0xFF2DD4BF),
         ThemeDef("neon_pembe", "Neon Pembe", WAVES, 0xFFDB2777, 0xFF22D3EE, 0xFFF472B6),
+        ThemeDef("kuzey_isiklari", "Kuzey Işıkları", AURORA, 0xFF10B981, 0xFF8B5CF6, 0xFF34D399),
+        ThemeDef("kutup_gecesi", "Kutup Gecesi", AURORA, 0xFF06B6D4, 0xFFF472B6, 0xFF67E8F9),
+        ThemeDef("petek_hud", "Petek HUD", HEX, 0xFF0EA5E9, 0xFF22D3EE, 0xFF38BDF8),
+        ThemeDef("altin_petek", "Altın Petek", HEX, 0xFFF59E0B, 0xFFFDE047, 0xFFFBBF24),
+        ThemeDef("synthwave", "Synthwave 80'ler", SYNTH, 0xFFEC4899, 0xFF8B5CF6, 0xFFF472B6),
+        ThemeDef("siber_sehir", "Siber Şehir", SYNTH, 0xFF22D3EE, 0xFFA855F7, 0xFF22D3EE),
+        ThemeDef("neon_baloncuk", "Neon Baloncuk", BUBBLES, 0xFF3B82F6, 0xFFEC4899, 0xFF60A5FA),
+        ThemeDef("plazma", "Plazma Enerji", PLASMA, 0xFFEF4444, 0xFF3B82F6, 0xFFF87171),
+        ThemeDef("lav", "Lav Akışı", PLASMA, 0xFFF97316, 0xFFDC2626, 0xFFFB923C),
+        ThemeDef("ekolayzer", "Ekolayzer (ERO FM)", EQUALIZER, 0xFF2F6BFF, 0xFFFF2D55, 0xFF3B82F6),
+        ThemeDef("prizma", "Prizma Kristal", PRISM, 0xFF8B5CF6, 0xFF22D3EE, 0xFFC4B5FD),
+        ThemeDef("kirmizi_mavi", "Kırmızı-Mavi Neon", PRISM, 0xFFFF1744, 0xFF2979FF, 0xFFFF4D6D),
     )
     fun byId(id: String) = ALL.firstOrNull { it.id == id } ?: ALL.first()
 }
@@ -120,6 +133,13 @@ fun ThemeFx(theme: ThemeDef, modifier: Modifier, speed: Float = 1f, intensity: F
             Themes.SMOKE -> smoke(t, ca, cb, seeds, intensity)
             Themes.SPACE -> space(t, ca, cb, seeds, intensity)
             Themes.FOREST -> forest(t, ca, cb, seeds, intensity)
+            Themes.AURORA -> aurora(t, ca, cb, seeds, intensity)
+            Themes.HEX -> hex(t, ca, cb, seeds, intensity)
+            Themes.SYNTH -> synth(t, ca, cb, seeds, intensity)
+            Themes.BUBBLES -> bubbles(t, ca, cb, seeds, intensity)
+            Themes.PLASMA -> plasma(t, ca, cb, seeds, intensity)
+            Themes.EQUALIZER -> equalizer(t, ca, cb, seeds, intensity)
+            Themes.PRISM -> prism(t, ca, cb, seeds, intensity)
             else -> matrix(t, ca, cb, seeds, intensity)
         }
     }
@@ -196,6 +216,134 @@ private fun DrawScope.forest(t: Float, a: Color, b: Color, seeds: List<FloatArra
         val g = 0.5f + 0.5f * sin(t * 3f * (0.5f + s) + ph * 6)
         drawCircle(Color(0xFFFDE68A).copy(alpha = g * k), 2.2f, Offset(x, y))
         drawCircle(Color(0xFFFDE68A).copy(alpha = 0.25f * g * k), 8f, Offset(x, y))
+    }
+}
+
+private fun DrawScope.aurora(t: Float, a: Color, b: Color, seeds: List<FloatArray>, k: Float) {
+    val w = size.width; val h = size.height
+    drawRect(Brush.verticalGradient(listOf(Color(0xFF020617), Color(0xFF0B1024), Color.Black)))
+    seeds.take(50).forEach { (x0, y0, s, ph) -> drawCircle(Color.White.copy(alpha = (0.3f + 0.5f * (0.5f + 0.5f * sin(t * 2 + ph * 6))) * k), 0.7f + s * 1.3f, Offset(w * x0, h * 0.6f * y0)) }
+    for (band in 0 until 4) {
+        val col = if (band % 2 == 0) a else b
+        val y0 = h * (0.22f + 0.09f * band)
+        var x = 0f
+        while (x <= w) {
+            val yy = y0 + h * 0.06f * sin(x / w * 5f + t * (0.25f + 0.07f * band) + band) + h * 0.03f * sin(x / w * 13f - t * 0.6f)
+            val len = h * (0.16f + 0.08f * sin(x / w * 7f + t * 0.4f + band))
+            drawLine(Brush.verticalGradient(listOf(Color.Transparent, col.copy(alpha = 0.32f * k), col.copy(alpha = 0.05f * k), Color.Transparent), yy - len * 0.2f, yy + len),
+                Offset(x, yy - len * 0.2f), Offset(x, yy + len), strokeWidth = w / 70f)
+            x += w / 90f
+        }
+    }
+}
+
+private fun DrawScope.hex(t: Float, a: Color, b: Color, seeds: List<FloatArray>, k: Float) {
+    val w = size.width; val h = size.height
+    drawRect(Brush.radialGradient(listOf(a.copy(alpha = 0.16f * k), Color.Black), Offset(w / 2, h * 0.45f), w))
+    val r = w / 11f; val dx = r * 1.732f; val dy = r * 1.5f
+    var row = 0; var y = -r
+    while (y < h + r) {
+        var x = if (row % 2 == 0) 0f else dx / 2
+        var col = 0
+        while (x < w + dx) {
+            val d = kotlin.math.hypot(x - w / 2, y - h * 0.45f) / w
+            val pulse = 0.5f + 0.5f * sin(t * 1.6f - d * 9f + (row * 7 + col) * 0.0f)
+            val p = Path()
+            for (i in 0..5) { val an = PI.toFloat() / 3f * i + PI.toFloat() / 6f; val px = x + r * 0.92f * cos(an); val py = y + r * 0.92f * sin(an); if (i == 0) p.moveTo(px, py) else p.lineTo(px, py) }
+            p.close()
+            val lit = ((row * 13 + col * 7 + (t * 0.8f).toInt()) % 17 == 0)
+            if (lit) drawPath(p, b.copy(alpha = 0.22f * k))
+            drawPath(p, (if (lit) b else a).copy(alpha = (0.12f + 0.35f * pulse) * k), style = Stroke(1.6f))
+            x += dx; col++
+        }
+        y += dy; row++
+    }
+}
+
+private fun DrawScope.synth(t: Float, a: Color, b: Color, seeds: List<FloatArray>, k: Float) {
+    val w = size.width; val h = size.height; val hz = h * 0.55f
+    drawRect(Brush.verticalGradient(listOf(Color(0xFF0B0221), b.copy(alpha = 0.35f), Color(0xFF12002B)), 0f, hz))
+    seeds.take(40).forEach { (x0, y0, s, ph) -> drawCircle(Color.White.copy(alpha = (0.25f + 0.5f * (0.5f + 0.5f * sin(t * 2 + ph * 6))) * k), 0.8f + s, Offset(w * x0, hz * 0.7f * y0)) }
+    val sc = Offset(w / 2, hz - w * 0.05f); val sr = w * 0.28f
+    drawCircle(Brush.verticalGradient(listOf(Color(0xFFFDE047), a, b), sc.y - sr, sc.y + sr), sr, sc)
+    for (i in 0 until 6) { val yy = sc.y + sr * (0.05f + i * 0.16f); drawRect(Color(0xFF12002B), Offset(sc.x - sr, yy), androidx.compose.ui.geometry.Size(sr * 2, 3f + i * 2.2f)) }
+    // dag silueti
+    val m = Path().apply { moveTo(0f, hz); lineTo(w * 0.15f, hz - h * 0.08f); lineTo(w * 0.3f, hz - h * 0.03f); lineTo(w * 0.42f, hz - h * 0.1f); lineTo(w * 0.55f, hz); close()
+        moveTo(w * 0.5f, hz); lineTo(w * 0.68f, hz - h * 0.07f); lineTo(w * 0.82f, hz - h * 0.12f); lineTo(w, hz - h * 0.04f); lineTo(w, hz); close() }
+    drawPath(m, Color(0xFF0B0221))
+    drawRect(Color(0xFF0B0221), Offset(0f, hz), androidx.compose.ui.geometry.Size(w, h - hz))
+    // perspektif izgara
+    val shift = (t * 0.6f) % 1f
+    for (i in 0 until 14) {
+        val f = ((i + shift) / 14f); val yy = hz + (h - hz) * f * f
+        drawLine(a.copy(alpha = (0.25f + 0.6f * f) * k), Offset(0f, yy), Offset(w, yy), strokeWidth = 1.5f + 2f * f)
+    }
+    for (i in -10..10) drawLine(a.copy(alpha = 0.55f * k), Offset(w / 2 + i * w * 0.012f, hz), Offset(w / 2 + i * w * 0.16f, h), strokeWidth = 1.6f)
+    drawLine(b.copy(alpha = 0.9f * k), Offset(0f, hz), Offset(w, hz), strokeWidth = 3f)
+}
+
+private fun DrawScope.bubbles(t: Float, a: Color, b: Color, seeds: List<FloatArray>, k: Float) {
+    val w = size.width; val h = size.height
+    drawRect(Brush.verticalGradient(listOf(Color(0xFF030712), a.copy(alpha = 0.12f), Color.Black)))
+    seeds.take(34).forEachIndexed { i, (x0, y0, s, ph) ->
+        val r = w * (0.02f + 0.07f * s)
+        val y = h + r - ((t * 0.035f * (0.4f + s) + y0) % 1f) * (h + 2 * r)
+        val x = w * x0 + w * 0.04f * sin(t * (0.6f + s) + ph * 6)
+        val c = if (i % 2 == 0) a else b
+        drawCircle(Brush.radialGradient(listOf(c.copy(alpha = 0.05f * k), c.copy(alpha = 0.18f * k)), Offset(x, y), r), r, Offset(x, y))
+        drawCircle(c.copy(alpha = 0.7f * k), r, Offset(x, y), style = Stroke(1.6f))
+        drawCircle(Color.White.copy(alpha = 0.6f * k), r * 0.16f, Offset(x - r * 0.4f, y - r * 0.4f))
+    }
+}
+
+private fun DrawScope.plasma(t: Float, a: Color, b: Color, seeds: List<FloatArray>, k: Float) {
+    val w = size.width; val h = size.height
+    val n = 10
+    for (gx in 0 until n) for (gy in 0 until (n * h / w).toInt() + 1) {
+        val x = (gx + 0.5f) * w / n; val y = (gy + 0.5f) * w / n
+        val v = (sin(x / w * 6f + t) + sin(y / h * 7f - t * 0.8f) + sin((x + y) / w * 4f + t * 0.6f)) / 3f
+        val c = androidx.compose.ui.graphics.lerp(a, b, 0.5f + 0.5f * v)
+        drawCircle(Brush.radialGradient(listOf(c.copy(alpha = 0.33f * k), Color.Transparent), Offset(x, y), w / n * 1.4f), w / n * 1.4f, Offset(x, y))
+    }
+    for (i in 0 until 3) {
+        val p = Path(); var x = 0f
+        while (x <= w) { val y = h * (0.3f + 0.2f * i) + h * 0.05f * sin(x / w * 9f + t * (2f + i)) * sin(t * 0.7f + i); if (x == 0f) p.moveTo(x, y) else p.lineTo(x, y); x += w / 50f }
+        drawPath(p, Color.White.copy(alpha = 0.25f * k), style = Stroke(1.5f))
+    }
+}
+
+private fun DrawScope.equalizer(t: Float, a: Color, b: Color, seeds: List<FloatArray>, k: Float) {
+    val w = size.width; val h = size.height
+    drawRect(Brush.horizontalGradient(listOf(a.copy(alpha = 0.22f), Color.Black, b.copy(alpha = 0.22f))))
+    val bars = 28; val bw = w / bars
+    for (i in 0 until bars) {
+        val s = seeds[i % seeds.size]
+        val lv = (0.25f + 0.35f * (0.5f + 0.5f * sin(t * (3f + 4f * s[2]) + s[3] * 6f)) + 0.2f * (0.5f + 0.5f * sin(t * 7f * s[1] + i))).coerceIn(0f, 1f)
+        val c = androidx.compose.ui.graphics.lerp(a, b, i / bars.toFloat())
+        val segs = 16; val sh = h * 0.42f / segs
+        val on = (lv * segs).toInt()
+        for (j in 0 until on) {
+            drawRect(c.copy(alpha = (0.25f + 0.6f * j / segs) * k), Offset(i * bw + bw * 0.15f, h * 0.92f - j * sh), androidx.compose.ui.geometry.Size(bw * 0.7f, sh * 0.7f))
+        }
+        // yansima (ust)
+        for (j in 0 until on / 2) drawRect(c.copy(alpha = 0.10f * k), Offset(i * bw + bw * 0.15f, h * 0.06f + j * sh), androidx.compose.ui.geometry.Size(bw * 0.7f, sh * 0.7f))
+    }
+    val c = Offset(w / 2, h * 0.45f)
+    for (r in 1..4) drawCircle((if (r % 2 == 0) a else b).copy(alpha = (0.35f - 0.06f * r) * k), w * (0.12f * r + 0.03f * ((t * 1.5f) % 1f)), c, style = Stroke(2f))
+}
+
+private fun DrawScope.prism(t: Float, a: Color, b: Color, seeds: List<FloatArray>, k: Float) {
+    val w = size.width; val h = size.height
+    drawRect(Brush.linearGradient(listOf(a.copy(alpha = 0.18f), Color.Black, b.copy(alpha = 0.18f)), Offset.Zero, Offset(w, h)))
+    seeds.take(14).forEachIndexed { i, (x0, y0, s, ph) ->
+        val cx = w * x0; val cy = h * y0; val r = w * (0.08f + 0.16f * s)
+        val rot = t * (0.15f + 0.3f * s) * (if (i % 2 == 0) 1 else -1) + ph * 6
+        val sides = 3 + i % 3
+        val p = Path()
+        for (j in 0..sides) { val an = rot + 2f * PI.toFloat() * j / sides; val px = cx + r * cos(an); val py = cy + r * sin(an); if (j == 0) p.moveTo(px, py) else p.lineTo(px, py) }
+        val c = if (i % 2 == 0) a else b
+        drawPath(p, Brush.linearGradient(listOf(c.copy(alpha = 0.22f * k), Color.Transparent), Offset(cx - r, cy - r), Offset(cx + r, cy + r)))
+        drawPath(p, c.copy(alpha = 0.65f * k), style = Stroke(1.8f))
     }
 }
 

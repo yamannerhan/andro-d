@@ -28,6 +28,13 @@ class Clips(private val app: SariApp) {
             Clip("iyi_yemissiniz", R.raw.ks_iyi_bok, "Kemal Sunal: iyi yemişsiniz", "deli"),
             Clip("limon_hiyar", R.raw.ks_limon, "Kemal Sunal: limon ye, öyleyse hıyar", "deli"),
             Clip("korkusuz", R.raw.ks_korkusuz, "Kemal Sunal: Korkusuz Korkak", "deli"),
+            Clip("aglama", R.raw.deli_aglama, "Yapmacık ağlama", "deli"),
+            Clip("korku", R.raw.deli_korku, "Korku müziği", "deli"),
+            Clip("joker", R.raw.deli_joker, "Joker kahkahası", "deli"),
+            Clip("teke", R.raw.deli_teke, "Teke düşürme akımı", "deli"),
+            Clip("tezgah", R.raw.deli_tezgah, "Tezgah lan bu!", "deli"),
+            Clip("zula", R.raw.deli_zula, "Giriş müziği (uzun)", "deli"),
+            Clip("deli_giris", R.raw.deli_giris, "DELİ giriş müziği", "sistem"),
         )
         val DELI_IDS = ALL.filter { it.group == "deli" }.map { it.id }
         fun byId(id: String) = ALL.firstOrNull { it.id == id }

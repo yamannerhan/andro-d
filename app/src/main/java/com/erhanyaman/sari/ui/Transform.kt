@@ -54,11 +54,11 @@ fun TransformOverlay(vm: MainViewModel) {
         t.snapTo(0f)
         app.sfx.transform(from, to, dur)
         if (to.id == "deli") kotlinx.coroutines.MainScope().launch {
-            // DELİ girisi: korna, boing ve kahkaha
-            com.erhanyaman.sari.live.DeliSfx.pcm("korna")?.let { app.sfx.playPcm24(it) }
+            // DELİ girisi: giris muzigi, boing ve gercek kahkaha
+            if (!app.clips.play("deli_giris", 0.9f)) com.erhanyaman.sari.live.DeliSfx.pcm("korna")?.let { app.sfx.playPcm24(it) }
             kotlinx.coroutines.delay((dur * 0.55f).toLong()); com.erhanyaman.sari.live.DeliSfx.pcm("boing")?.let { app.sfx.playPcm24(it) }
-            kotlinx.coroutines.delay(500); com.erhanyaman.sari.live.DeliSfx.pcm("kahkaha")?.let { app.sfx.playPcm24(it) }
         }
+        if (to.id == "fm") app.clips.play("radyo_acilis")
         t.animateTo(1f, tween(dur, easing = LinearEasing))
         app.voice.transition.value = null
     }
@@ -132,6 +132,31 @@ fun TransformOverlay(vm: MainViewModel) {
                 drawCircle(Color(0xFFFF1744), hatH * 0.08f, Offset(cx, y - hatH * 0.45f))
             }
         }
+        // ERO FM: yayin kulesi dalgalari, kirmizi-mavi ekolayzer ve frekans tarayici
+        if (to.id == "fm") Canvas(Modifier.fillMaxSize()) {
+            val cx = size.width / 2f; val cy = size.height * 0.45f
+            val blue = Color(0xFF2F6BFF); val red = Color(0xFFFF2D55)
+            for (i in 0 until 6) {
+                val f = ((v * 2.2f + i / 6f) % 1f)
+                drawCircle((if (i % 2 == 0) blue else red).copy(alpha = (1f - f) * 0.7f), size.minDimension * (0.12f + 0.55f * f), Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(5f * (1f - f) + 1f))
+            }
+            val bars = 32; val bw = size.width / bars
+            for (i in 0 until bars) {
+                val lv = (0.2f + 0.8f * kotlin.math.abs(sin(v * 18f + i * 0.7f)) * seg(0.1f, 0.4f)) * (1f - seg(0.85f, 1f))
+                val c = androidx.compose.ui.graphics.lerp(blue, red, i / bars.toFloat())
+                drawRect(c.copy(alpha = 0.85f), Offset(i * bw + bw * 0.15f, size.height - size.height * 0.22f * lv), androidx.compose.ui.geometry.Size(bw * 0.7f, size.height * 0.22f * lv))
+                drawRect(c.copy(alpha = 0.35f), Offset(i * bw + bw * 0.15f, 0f), androidx.compose.ui.geometry.Size(bw * 0.7f, size.height * 0.12f * lv))
+            }
+            // frekans cubugu: 88.0 -> 99.9
+            val sy = size.height * 0.80f
+            drawLine(Color.White.copy(alpha = 0.5f), Offset(size.width * 0.1f, sy), Offset(size.width * 0.9f, sy), strokeWidth = 2f)
+            for (j in 0..20) drawLine(Color.White.copy(alpha = 0.4f), Offset(size.width * (0.1f + 0.04f * j), sy - (if (j % 5 == 0) 16f else 8f)), Offset(size.width * (0.1f + 0.04f * j), sy), strokeWidth = 2f)
+            val nx = size.width * (0.1f + 0.8f * (seg(0.05f, 0.7f)))
+            drawLine(red, Offset(nx, sy - 34f), Offset(nx, sy + 10f), strokeWidth = 5f)
+            drawCircle(red.copy(alpha = 0.4f), 18f, Offset(nx, sy - 34f))
+        }
+        if (to.id == "fm" && v > 0.55f) Text("ERO FM · 99.9", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black,
+            modifier = Modifier.align(Alignment.TopCenter).alpha(seg(0.55f, 0.7f)).graphicsLayer { translationY = 260f })
         // portreler
         if (dissolve < 1f) {
             val m = ColorMatrix().apply { val b = 1f + dissolve * 2.5f; setToScale(b, b, b, 1f) }

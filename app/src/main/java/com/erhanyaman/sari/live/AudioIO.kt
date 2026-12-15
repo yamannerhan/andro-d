@@ -155,6 +155,13 @@ class Player(private val onLevel: (Float) -> Unit, private val onIdle: () -> Uni
                     if (playing) { playing = false; onLevel(0f); onIdle() }
                     continue
                 }
+                if (chunk.isEmpty()) {
+                    val ps = paramQ.poll() ?: continue
+                    var waited = 0
+                    while (running && written - (t.playbackHeadPosition.toLong() and 0xFFFFFFFFL) > 0 && waited < 700) { Thread.sleep(20); waited += 20 }
+                    pitch = ps.first.coerceIn(0.6f, 1.8f); speed = ps.second.coerceIn(0.7f, 1.4f); applyParams(t)
+                    continue
+                }
                 val g = generation
                 playing = true
                 lastAudioAt = System.currentTimeMillis()
@@ -163,7 +170,7 @@ class Player(private val onLevel: (Float) -> Unit, private val onIdle: () -> Uni
                 while (off < chunk.size && running && g == generation) {
                     val w = t.write(chunk, off, minOf(2400, chunk.size - off))
                     if (w <= 0) break
-                    off += w
+                    off += w; written += w / 2
                 }
             }
         }, "erhanai-player").apply { start() }
@@ -171,10 +178,22 @@ class Player(private val onLevel: (Float) -> Unit, private val onIdle: () -> Uni
 
     fun enqueue(pcm: ByteArray) { if (running) queue.offer(pcm) }
 
+    private val paramQ = java.util.concurrent.ConcurrentLinkedQueue<Pair<Float, Float>>()
+    private val MARK = ByteArray(0)
+    @Volatile private var written = 0L
+
+    /** Ses perdesi/hizi degisimini konusma sirasina ekler: onceki cumle bittikten sonra uygulanir. */
+    fun enqueueParams(pitch: Float, speed: Float) {
+        if (!running) { setVoiceParams(pitch, speed); return }
+        paramQ.add(pitch to speed); queue.offer(MARK)
+    }
+
     /** Kullanici araya girdi: bekleyen sesi at, calani kes. */
     fun flush() {
         generation++
         queue.clear()
+        paramQ.toList().lastOrNull()?.let { pitch = it.first.coerceIn(0.6f, 1.8f); speed = it.second.coerceIn(0.7f, 1.4f); track?.let { t -> applyParams(t) } }
+        paramQ.clear(); written = 0
         track?.let { runCatching { it.pause(); it.flush(); it.play() } }
         if (playing) { playing = false; onLevel(0f); onIdle() }
     }

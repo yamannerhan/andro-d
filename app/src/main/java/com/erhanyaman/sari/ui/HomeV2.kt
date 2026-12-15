@@ -283,6 +283,7 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
                         val talk = if (speaking) level * 0.03f else 0f
                         scaleX = br + talk; scaleY = br + talk
                     }
+                    if (chip.id == "fm") FmRings(app, Modifier.size(d * 0.62f))
                     Box(Modifier.size(d * 0.62f).then(anim).shadow(30.dp, CircleShape, spotColor = ring, ambientColor = ring), contentAlignment = Alignment.Center) {
                         if (chip.id == "deli") DeliFace(level, speaking, Modifier.fillMaxSize().clip(CircleShape).clickable { nav.go("profiles") })
                         else Portrait(chip, Modifier.fillMaxSize().clip(CircleShape).clickable { nav.go("profiles") })
@@ -297,7 +298,8 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
                         style = TextStyle(brush = Brush.verticalGradient(listOf(Color.White, Color(0xFFCBD5E1), Color(0xFF94A3B8)))))
                     Icon(Icons.AutoMirrored.Outlined.MenuBook, null, tint = neon, modifier = Modifier.size(28.dp))
                 }
-                Box(Modifier.padding(top = 8.dp).background(Color(0xCC040A14), RoundedCornerShape(24.dp)).border(1.6.dp, neon, RoundedCornerShape(24.dp))
+                if (chip.id == "fm") FmControls(vm, nav, neon)
+                else Box(Modifier.padding(top = 8.dp).background(Color(0xCC040A14), RoundedCornerShape(24.dp)).border(1.6.dp, neon, RoundedCornerShape(24.dp))
                     .padding(horizontal = 18.dp, vertical = 7.dp)) {
                     Text(chipTags(chip).replace("•", "·"), color = Color.White, fontSize = 15.sp)
                 }

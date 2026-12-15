@@ -170,6 +170,8 @@ class ToolBox(private val app: SariApp) {
                 mapOf("lig" to ("STRING" to "Lig"), "takim" to ("STRING" to "İsteğe bağlı takım adı")), listOf("lig"), mapOf("lig" to com.erhanyaman.sari.data.Matches.LEAGUES.map { it.id } + "favoriler")))
             .put(fn("deli_ses", "DELİ'nin uygulamaya gömülü komik sesleri ve kısa müzikleri: kahkaha, DJ anonsu, komik müzikler, roman havası, damar, Kemal Sunal replikleri. Konuşma arasında yerinde ve TEKRARSIZ kullan.",
                 mapOf("ses" to ("STRING" to "Ses")), listOf("ses"), mapOf("ses" to Clips.DELI_IDS)))
+            .put(fn("ses_degistir", "Konuşurken kendi sesinin rengini değiştirir (hikâyede kral/çocuk/kadın seslendirmek, DELİ'nin ve ERO FM'in ses oyunları için). Değişiklik bir sonraki cümlende başlar; anlatıcıya dönünce normal.",
+                mapOf("stil" to ("STRING" to "Ses rengi")), listOf("stil"), mapOf("stil" to Universe.VOICE_STYLES.keys.toList())))
             .put(fn("deli_radyo", "DELİ FM: DJ anonsu yapar, sonra uygulamanın içindeki radyodan türe uygun gerçek müzik çalar (şarkı adı verilirse müzik uygulamasında açar).", mapOf("tur" to ("STRING" to "Müzik türü"), "sarki" to ("STRING" to "İsteğe bağlı şarkı/sanatçı adı")), listOf("tur"),
                 mapOf("tur" to listOf("ankara", "roman", "ciftetelli", "damar", "korku", "neseli", "sarki"))))
             .put(fn("fotograf_iste", "Kahve falı, el falı veya görsel isteyen her yorum için kullanıcıdan fotoğraf ister; ekranda kamera ve galeri seçenekleri açılır. Fotoğraf gelene kadar yorum YAPMA.",
@@ -286,6 +288,10 @@ class ToolBox(private val app: SariApp) {
                     else com.erhanyaman.sari.data.Matches.fetch(app, lg)
                 val f = list.orEmpty().filter { takim.isBlank() || TurkishText.normalize(it.home + " " + it.away).contains(takim) }
                 if (list == null) ok("Skor servisine ulaşılamadı.") else ok(if (f.isEmpty()) "Bugün ${com.erhanyaman.sari.data.Matches.leagueName(lg)} için maç bulunamadı." else com.erhanyaman.sari.data.Matches.leagueName(lg) + ": " + f.joinToString("; ") { it.line() })
+            }
+            "ses_degistir" -> {
+                val st = a.optString("stil")
+                if (app.voice.setVoiceStyle(st)) ok("Ses: $st. Hiçbir şey söylemeden konuşmana bu sesle devam et.") else ok("Bilinmeyen ses rengi.")
             }
             "deli_ses" -> if (!app.settings.deliSfx) ok("Efektler kapalı.") else if (app.clips.play(a.optString("ses"))) ok("çalıyor; ses bitene kadar sus, sonra devam et.") else ok("Bilinmeyen ses.")
             "deli_radyo" -> {

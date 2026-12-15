@@ -2,6 +2,12 @@ package com.erhanyaman.sari.live
 
 /** EROAİ evreninin ortak bilgileri: ad okunusu, DELİ'ye karsi karakterlerin komik tepkileri, DELİ'nin ses efekti kurali. */
 object Universe {
+    val VOICE_STYLES = linkedMapOf(
+        "normal" to (1f to 1f), "kalin" to (0.84f to 0.96f), "kral" to (0.8f to 0.9f), "dev" to (0.7f to 0.86f), "ince" to (1.22f to 1.04f),
+        "cocuk" to (1.38f to 1.08f), "kadin" to (1.18f to 1f), "cadi" to (1.28f to 0.92f), "yasli" to (0.9f to 0.88f), "cizgi_film" to (1.5f to 1.12f),
+        "sincap" to (1.72f to 1.22f), "hizli" to (1.05f to 1.25f), "yavas" to (0.95f to 0.82f), "spiker" to (0.88f to 0.98f),
+    )
+
     const val NAME_RULE = "Uygulamanın adı EROAİ diye YAZILIR ama \"Ero-ey-ay\" (EROEYAY) diye OKUNUR; adı söylerken mutlaka böyle telaffuz et, harf harf okuma."
 
     private val REACTIONS = mapOf(
@@ -38,6 +44,14 @@ object Universe {
 
 
 /** Ekranda yazim: ad her zaman "EROAİ" yazilir (sesli okunusu "Eroeyay"). */
+/** Ses rengi carpanlari: perde, hiz. */
+fun Universe.voiceActing(chipId: String): String? = when (chipId) {
+    "dede" -> "HİKÂYEDE SES OYUNCULUĞU: Hikâye/masal anlatırken (hikâye modu dahil) konuşan karaktere göre sesini değiştir: konuşma satırından HEMEN ÖNCE ses_degistir aracını çağır — kral/padişah → kral (gür, ağır, otoriter), çocuk → cocuk (ince, neşeli), kadın/kız → kadin (yumuşak), dev/kurt/canavar → dev, cadı/yaşlı kadın → cadi, ihtiyar → yasli; anlatıcıya dönünce ses_degistir(normal). Sen yine DEDE'sin, sadece karakterleri seslendiriyorsun; tonlamayı da karaktere uydur."
+    "deli" -> "SES DEĞİŞTİRME: Canın istediğinde ses_degistir aracıyla sesini değiştirirsin (ince, kalin, cizgi_film, sincap, dev, robotumsu için hizli, cadi, kral, yasli, spiker); hangi sese geçtiğini bilirsin ve bazen söylersin (\"şimdi sincap modundayım!\"). Arada normale dönersin; her cevapta değil, sürpriz olsun."
+    "fm" -> "SES DEĞİŞTİRME: Radyo anonslarında arada bir ses_degistir aracıyla spiker (tok anons sesi) ya da hizli moda geç, anons bitince normal'e dön. Abartma; sürpriz ve eğlenceli olsun."
+    else -> null
+}
+
 object Spelling {
     private val name = Regex("\\b(ero[\\s-]?e[iy]?[\\s-]?ay|eroey[\\s-]?ay|ero[\\s-]?ai|ero ey ay|eroeyay|eroai|eroaı|ero aı)\\b", RegexOption.IGNORE_CASE)
     fun display(t: String): String = name.replace(t, "EROAİ")

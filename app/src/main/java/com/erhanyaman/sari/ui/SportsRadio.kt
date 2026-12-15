@@ -79,10 +79,10 @@ fun HomeTicker(vm: MainViewModel, nav: Nav, neon: Color) {
     Row(Modifier.height(34.dp), verticalAlignment = Alignment.CenterVertically) {
         if (items.size > 1) Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Önceki", tint = neon,
             modifier = Modifier.size(22.dp).clip(CircleShape).clickable { index = (index - 1 + items.size) % items.size; manual = System.currentTimeMillis() })
-        AnimatedContent(cur.first + "#" + (cur.second as? Matches.Match)?.score, transitionSpec = {
+        AnimatedContent(cur, transitionSpec = {
             (slideInVertically { it } + fadeIn()) togetherWith (slideOutVertically { -it } + fadeOut())
-        }, label = "ticker", modifier = Modifier.padding(horizontal = 4.dp)) { _ ->
-            val v = cur.second
+        }, label = "ticker", contentKey = { it.first + "#" + (it.second as? Matches.Match)?.score }, modifier = Modifier.padding(horizontal = 4.dp)) { item ->
+            val v = item.second
             Row(Modifier.clip(RoundedCornerShape(10.dp)).clickable {
                 when (v) { is Matches.Match -> nav.go("page:matches"); is Radio.Station -> nav.go("page:radio"); else -> nav.go("page:weather") }
             }.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -252,3 +252,56 @@ fun RadioPage(vm: MainViewModel) {
 private fun RadioBtn(t: String, onClick: () -> Unit) =
     Text(t, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.background(Color(0xFF13233D), RoundedCornerShape(14.dp))
         .border(1.dp, Color(0xFF2F6BFF), RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 9.dp))
+
+/** ERO FM ana ekran kontrolleri: oynat/durdur, kanal degistir, ses kis/ac, kapat; anlik kanal adi. */
+@Composable
+fun FmControls(vm: MainViewModel, nav: Nav, neon: Color) {
+    val app = vm.app
+    val st by app.radio.state.collectAsState()
+    val scope = rememberCoroutineScope()
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 6.dp)) {
+        Text(when {
+            st.buffering -> "📡 Bağlanıyor…"
+            st.station != null -> (if (st.playing) "🔴 CANLI · " else "⏸ ") + st.station!!.name
+            else -> "Radyo • Müzik • Haber • Spor"
+        }, color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 300.dp).clickable { nav.go("page:radio") })
+        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            FmKey("🔉", neon) { app.radio.volume("ses_kis", null) }
+            FmKey(if (st.playing) "⏸" else "▶", neon, big = true) {
+                when {
+                    st.playing -> app.radio.pause()
+                    st.station != null -> app.radio.resume()
+                    else -> scope.launch { app.radio.find("") }
+                }
+            }
+            FmKey("⏭", neon) { if (st.list.isEmpty()) scope.launch { app.radio.find("") } else app.radio.next() }
+            FmKey("🔊", neon) { app.radio.volume("ses_ac", null) }
+            if (st.station != null) FmKey("⏹", neon) { app.radio.stop() }
+        }
+    }
+}
+
+@Composable
+private fun FmKey(t: String, neon: Color, big: Boolean = false, onClick: () -> Unit) {
+    val s = if (big) 52.dp else 42.dp
+    Box(Modifier.size(s).background(Brush2.fm, CircleShape).border(1.6.dp, if (big) Color(0xFFFF2D55) else neon, CircleShape).clip(CircleShape).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center) { Text(t, fontSize = if (big) 22.sp else 17.sp, color = Color.White) }
+}
+
+private object Brush2 { val fm = androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0xFF13233D), Color(0xFF040A14))) }
+
+/** ERO FM portresinin etrafinda calan radyoya gore atan kirmizi-mavi halkalar. */
+@Composable
+fun FmRings(app: com.erhanyaman.sari.SariApp, modifier: Modifier) {
+    val st by app.radio.state.collectAsState()
+    val inf = rememberInfiniteTransition(label = "fm")
+    val t by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(1600)), label = "t")
+    if (!st.playing) return
+    androidx.compose.foundation.Canvas(modifier) {
+        for (i in 0 until 3) {
+            val f = (t + i / 3f) % 1f
+            drawCircle((if (i % 2 == 0) Color(0xFF2F6BFF) else Color(0xFFFF2D55)).copy(alpha = (1f - f) * 0.6f), size.minDimension / 2f * (1f + 0.35f * f),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(4f))
+        }
+    }
+}

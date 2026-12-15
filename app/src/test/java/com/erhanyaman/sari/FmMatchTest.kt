@@ -43,3 +43,18 @@ class FmMatchTest {
         assertEquals("fm", fm.id); assertFalse(fm.exclusive)
     }
 }
+
+class VoiceStyleThemeTest {
+    @Test fun stylesAndThemes() {
+        val vs = com.erhanyaman.sari.live.Universe.VOICE_STYLES
+        assertTrue(vs.keys.containsAll(listOf("normal", "kral", "cocuk", "kadin", "dev")))
+        assertTrue(vs["kral"]!!.first < 1f && vs["cocuk"]!!.first > 1f)
+        assertTrue(com.erhanyaman.sari.live.Universe.voiceActing("dede")!!.contains("kral"))
+        assertEquals(null, com.erhanyaman.sari.live.Universe.voiceActing("doktor"))
+        val ids = com.erhanyaman.sari.live.Clips.ALL.map { it.id }
+        assertEquals(ids.size, ids.toSet().size)
+        assertTrue(ids.containsAll(listOf("tezgah", "teke", "joker", "korku", "aglama", "zula")))
+        assertEquals(25, com.erhanyaman.sari.ui.Themes.ALL.size)
+        assertEquals(com.erhanyaman.sari.ui.Themes.ALL.size, com.erhanyaman.sari.ui.Themes.ALL.map { it.id }.toSet().size)
+    }
+}
