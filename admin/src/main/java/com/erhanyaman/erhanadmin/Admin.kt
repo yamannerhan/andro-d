@@ -136,14 +136,8 @@ class Admin(context: Context) {
     private fun localMessages(add: Registry.MsgRow? = null, removeId: String? = null): List<Registry.MsgRow> {
         val cur = Registry.messages(secure.get("sent") ?: "")
         val next = (listOfNotNull(add) + cur).filter { it.id != removeId }.take(100)
-        if (add != null || removeId != null) secure.put("sent", next.fold("") { acc, m -> Registry.addMessage(acc, m.id, m.title, m.body, m.chip, 0, m.time, m.to) }.let { reorder(it) })
+        if (add != null || removeId != null) secure.put("sent", Registry.messagesJson(next))
         return next
-    }
-
-    private fun reorder(json: String): String {
-        // addMessage en yeniyi basa koyar; katlamada sira tersine dondu, duzelt
-        val rows = Registry.messages(json).reversed()
-        return rows.fold("") { acc, m -> Registry.addMessage(acc, m.id, m.title, m.body, m.chip, 0, m.time, m.to) }
     }
 
     suspend fun messages(): List<Registry.MsgRow> = withContext(Dispatchers.IO) { localMessages() }

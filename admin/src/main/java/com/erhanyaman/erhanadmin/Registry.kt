@@ -73,6 +73,10 @@ object Registry {
         return pretty(o)
     }
 
+    fun messagesJson(rows: List<MsgRow>): String = pretty(JSONObject().put("messages", JSONArray().apply {
+        rows.forEach { put(JSONObject().put("id", it.id).put("title", it.title).put("body", it.body).put("time", it.time).put("chip", it.chip).apply { if (it.to.isNotBlank()) put("to", it.to) }) }
+    }))
+
     data class MsgRow(val id: String, val title: String, val body: String, val time: Long, val chip: String, val to: String = "")
 
     fun messages(text: String): List<MsgRow> {

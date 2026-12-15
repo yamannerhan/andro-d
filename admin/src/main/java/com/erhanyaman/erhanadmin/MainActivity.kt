@@ -231,7 +231,7 @@ private fun CodeTab(admin: Admin) {
                         1 -> admin.createMulti(unit, n, chips, note, 365)
                         else -> admin.createSerial(Crypto.PLANS.keys.toList()[plan], note, 365)
                     }
-                    if (device.isNotBlank() && admin.hasToken) {
+                    if (device.isNotBlank()) {
                         val shown = if (r.code.isNotBlank()) r.code else r.key
                         admin.sendMessage("Sana özel ERHAN AI kodu 🎁", "${r.label}\nKodun: $shown\nMenü > Promosyon Kodu bölümüne yapıştır.", "", 24 * 30, device)
                     }
