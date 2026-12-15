@@ -145,7 +145,8 @@ private fun Splash(vm: MainViewModel, onDone: () -> Unit) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(30.dp))
             Box(Modifier.fillMaxWidth(0.82f).aspectRatio(1f), contentAlignment = Alignment.Center) {
-                Portrait(vm.app.chips.active.value, Modifier.fillMaxSize().shadow(40.dp, CircleShape, spotColor = Gold, ambientColor = Gold).border(3.dp, Gold, CircleShape))
+                val ch by vm.app.chips.active.collectAsState()
+                Portrait(ch, Modifier.fillMaxSize().shadow(40.dp, CircleShape, spotColor = Gold, ambientColor = Gold).border(3.dp, Gold, CircleShape))
             }
             Spacer(Modifier.height(10.dp))
             Crown(Gold, Modifier.size(90.dp, 56.dp))

@@ -237,7 +237,8 @@ fun ThemeProfileScreen(vm: MainViewModel, nav: Nav) {
         // Profil karti
         Column(Modifier.fillMaxWidth().neon(Gold, 20.dp).padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box {
-                Portrait(app.chips.byId("erhan") ?: app.chips.active.value, Modifier.size(84.dp).border(2.dp, Gold, CircleShape))
+                val all by app.chips.chips.collectAsState()
+                Portrait(all.firstOrNull { it.id == "erhan" } ?: all.first(), Modifier.size(84.dp).border(2.dp, Gold, CircleShape))
                 if (vm.isPremium) Box(Modifier.align(Alignment.TopEnd).background(RealGold, RoundedCornerShape(8.dp)).padding(horizontal = 6.dp, vertical = 1.dp)) {
                     Text("VIP", color = Color(0xFF3A2400), fontWeight = FontWeight.Black, fontSize = 12.sp)
                 }
