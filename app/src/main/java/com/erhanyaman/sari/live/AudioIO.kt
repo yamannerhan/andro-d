@@ -1,0 +1,156 @@
+package com.erhanyaman.sari.live
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
+import android.media.AudioFormat
+import android.media.AudioManager
+import android.media.AudioRecord
+import android.media.AudioTrack
+import android.media.MediaRecorder
+import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.AutomaticGainControl
+import android.media.audiofx.NoiseSuppressor
+import java.util.concurrent.LinkedBlockingQueue
+import kotlin.math.sqrt
+
+/** Mikrofon: 16 kHz, 16-bit, mono PCM; yanki/gurultu bastirma acik. Her 100 ms'lik parca callback'e gider. */
+class Mic(private val onChunk: (ByteArray, Int, Float) -> Unit) {
+    private var rec: AudioRecord? = null
+    private var thread: Thread? = null
+    @Volatile private var running = false
+    private val effects = ArrayList<android.media.audiofx.AudioEffect>()
+
+    @SuppressLint("MissingPermission")
+    fun start(): Boolean {
+        if (running) return true
+        val rate = 16000
+        val min = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+        val r = try {
+            AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, 6400) * 2)
+        } catch (e: Exception) { return false }
+        if (r.state != AudioRecord.STATE_INITIALIZED) { r.release(); return false }
+        val sid = r.audioSessionId
+        if (AcousticEchoCanceler.isAvailable()) AcousticEchoCanceler.create(sid)?.let { it.enabled = true; effects += it }
+        if (NoiseSuppressor.isAvailable()) NoiseSuppressor.create(sid)?.let { it.enabled = true; effects += it }
+        if (AutomaticGainControl.isAvailable()) AutomaticGainControl.create(sid)?.let { it.enabled = true; effects += it }
+        rec = r
+        running = true
+        r.startRecording()
+        thread = Thread({
+            val buf = ByteArray(3200) // 100 ms
+            while (running) {
+                val n = r.read(buf, 0, buf.size)
+                if (n > 0) onChunk(buf, n, rms(buf, n))
+            }
+        }, "erhanai-mic").apply { start() }
+        return true
+    }
+
+    fun stop() {
+        running = false
+        thread?.join(300)
+        thread = null
+        rec?.let { runCatching { it.stop() }; it.release() }
+        rec = null
+        effects.forEach { runCatching { it.release() } }
+        effects.clear()
+    }
+
+    companion object {
+        fun rms(buf: ByteArray, n: Int): Float {
+            var sum = 0.0
+            var i = 0
+            while (i + 1 < n) {
+                val s = ((buf[i + 1].toInt() shl 8) or (buf[i].toInt() and 0xFF)).toShort().toInt()
+                sum += s * s.toDouble()
+                i += 2
+            }
+            val r = sqrt(sum / maxOf(1, n / 2)) / 32768.0
+            return (r * 4).coerceIn(0.0, 1.0).toFloat()
+        }
+    }
+}
+
+/** Hoparlor: 24 kHz PCM. Kuyruktan oynatir, kesintide (barge-in) aninda temizlenir. */
+class Player(private val onLevel: (Float) -> Unit, private val onIdle: () -> Unit) {
+    private val rate = 24000
+    private val queue = LinkedBlockingQueue<ByteArray>()
+    private var track: AudioTrack? = null
+    private var thread: Thread? = null
+    @Volatile private var running = false
+    @Volatile var playing = false
+        private set
+    @Volatile private var generation = 0
+    var volume: Float = 1f
+        set(v) { field = v; track?.setVolume(v) }
+
+    fun start() {
+        if (running) return
+        val min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
+        val t = AudioTrack.Builder()
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            .setAudioFormat(AudioFormat.Builder().setSampleRate(rate).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+            .setBufferSizeInBytes(maxOf(min, rate / 5 * 2))
+            .setTransferMode(AudioTrack.MODE_STREAM)
+            .build()
+        t.setVolume(volume)
+        t.play()
+        track = t
+        running = true
+        thread = Thread({
+            while (running) {
+                val chunk = queue.poll(150, java.util.concurrent.TimeUnit.MILLISECONDS)
+                if (chunk == null) {
+                    if (playing) { playing = false; onLevel(0f); onIdle() }
+                    continue
+                }
+                val g = generation
+                playing = true
+                onLevel(Mic.rms(chunk, chunk.size))
+                var off = 0
+                while (off < chunk.size && running && g == generation) {
+                    val w = t.write(chunk, off, minOf(2400, chunk.size - off))
+                    if (w <= 0) break
+                    off += w
+                }
+            }
+        }, "erhanai-player").apply { start() }
+    }
+
+    fun enqueue(pcm: ByteArray) { if (running) queue.offer(pcm) }
+
+    /** Kullanici araya girdi: bekleyen sesi at, calani kes. */
+    fun flush() {
+        generation++
+        queue.clear()
+        track?.let { runCatching { it.pause(); it.flush(); it.play() } }
+        if (playing) { playing = false; onLevel(0f); onIdle() }
+    }
+
+    val pending: Boolean get() = queue.isNotEmpty()
+
+    fun stop() {
+        running = false
+        queue.clear()
+        thread?.join(300)
+        thread = null
+        track?.let { runCatching { it.stop() }; it.release() }
+        track = null
+        playing = false
+    }
+}
+
+object AudioRoute {
+    /** Kulaklik (kablolu/Bluetooth) varsa asistan konusurken de mikrofon acik kalir (araya girme mumkun). */
+    fun headsetConnected(ctx: Context): Boolean {
+        val am = ctx.getSystemService(AudioManager::class.java)
+        return am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
+            it.type in setOf(
+                AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+                AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_USB_HEADSET,
+            ) || (android.os.Build.VERSION.SDK_INT >= 31 && it.type == AudioDeviceInfo.TYPE_BLE_HEADSET)
+        }
+    }
+}

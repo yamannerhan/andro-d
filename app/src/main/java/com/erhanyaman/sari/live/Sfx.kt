@@ -1,0 +1,104 @@
+package com.erhanyaman.sari.live
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import com.erhanyaman.sari.util.Settings
+import kotlin.math.PI
+import kotlin.math.exp
+import kotlin.math.sin
+
+/** Sentezlenmis kucuk ses efektleri (acilis, dusunme, onay, hata), cipe ozel ugultu ve hafif titresim. */
+class Sfx(private val ctx: Context, private val settings: Settings) {
+    private val rate = 22050
+    private var humTrack: AudioTrack? = null
+    private var thinkTrack: AudioTrack? = null
+
+    private fun attrs() = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+
+    private fun fmt() = AudioFormat.Builder().setSampleRate(rate).setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build()
+
+    private fun tones(vararg notes: Pair<Double, Int>, decay: Double = 6.0): ShortArray {
+        val total = notes.sumOf { it.second } * rate / 1000
+        val out = ShortArray(total)
+        var pos = 0
+        for ((f, ms) in notes) {
+            val n = ms * rate / 1000
+            for (i in 0 until n) {
+                val t = i.toDouble() / rate
+                val env = exp(-decay * t) * minOf(1.0, i / (rate * 0.005))
+                val v = (sin(2 * PI * f * t) * 0.6 + sin(2 * PI * f * 2 * t) * 0.15) * env
+                if (pos + i < total) out[pos + i] = (v * 32767 * 0.8).toInt().toShort()
+            }
+            pos += n
+        }
+        return out
+    }
+
+    private fun playStatic(data: ShortArray, vol: Float, loop: Boolean = false): AudioTrack? = runCatching {
+        val t = AudioTrack.Builder().setAudioAttributes(attrs()).setAudioFormat(fmt())
+            .setBufferSizeInBytes(data.size * 2).setTransferMode(AudioTrack.MODE_STATIC).build()
+        t.write(data, 0, data.size)
+        if (loop) t.setLoopPoints(0, data.size, -1)
+        t.setVolume(vol)
+        t.play()
+        if (!loop) Thread { Thread.sleep((data.size * 1000L / rate) + 200); runCatching { t.release() } }.start()
+        t
+    }.getOrNull()
+
+    private val vol: Float get() = settings.sfxVolume
+
+    fun open(chip: Chip) { if (settings.sfxOn) playStatic(tones(base(chip) to 90, base(chip) * 1.5 to 90, base(chip) * 2 to 160), vol) }
+    fun confirm() { if (settings.sfxOn) playStatic(tones(1318.5 to 70, 1760.0 to 110), vol) }
+    fun error() { if (settings.sfxOn) playStatic(tones(392.0 to 140, 261.6 to 220, decay = 3.0), vol) }
+    fun close() { if (settings.sfxOn) playStatic(tones(880.0 to 80, 587.3 to 140), vol * 0.8f) }
+
+    private fun base(chip: Chip) = when (chip.id) { "lina" -> 659.3; "serafettin" -> 196.0; else -> 440.0 }
+
+    fun thinking(on: Boolean, chip: Chip) {
+        if (!on || !settings.sfxOn || !settings.thinkingSound) { thinkTrack?.let { runCatching { it.stop(); it.release() } }; thinkTrack = null; return }
+        if (thinkTrack != null) return
+        val f = base(chip) * 2
+        val len = rate * 9 / 10
+        val d = ShortArray(len) { i ->
+            val t = i.toDouble() / rate
+            val env = if (t < 0.18) sin(PI * t / 0.18) else 0.0
+            (sin(2 * PI * f * t) * env * 0.25 * 32767).toInt().toShort()
+        }
+        thinkTrack = playStatic(d, vol * 0.6f, loop = true)
+    }
+
+    fun hum(on: Boolean, chip: Chip) {
+        if (!on || !settings.sfxOn || !settings.humOn) { humTrack?.let { runCatching { it.stop(); it.release() } }; humTrack = null; return }
+        if (humTrack != null) return
+        val f = base(chip) / 4
+        val len = rate * 2
+        // Tam periyotlu, kesintisiz dongu
+        val cycles = (f * 2).toInt()
+        val ff = cycles / 2.0
+        val d = ShortArray(len) { i ->
+            val t = i.toDouble() / rate
+            ((sin(2 * PI * ff * t) * 0.5 + sin(2 * PI * ff * 2 * t) * 0.2 + sin(2 * PI * 0.5 * t) * 0.05) * 0.18 * 32767).toInt().toShort()
+        }
+        humTrack = playStatic(d, vol * 0.35f, loop = true)
+    }
+
+    fun stopAll() { thinking(false, ChipDefaults.ERHANAI); hum(false, ChipDefaults.ERHANAI) }
+
+    fun tick() {
+        if (!settings.haptics) return
+        val v: Vibrator = if (Build.VERSION.SDK_INT >= 31) ctx.getSystemService(VibratorManager::class.java).defaultVibrator
+        else @Suppress("DEPRECATION") ctx.getSystemService(Vibrator::class.java)
+        runCatching {
+            if (Build.VERSION.SDK_INT >= 29) v.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK))
+            else v.vibrate(VibrationEffect.createOneShot(15, 60))
+        }
+    }
+}

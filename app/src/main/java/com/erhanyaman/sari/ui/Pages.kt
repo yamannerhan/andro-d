@@ -8,7 +8,11 @@ import android.provider.Settings as AndroidSettings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -76,7 +80,6 @@ import androidx.core.content.ContextCompat
 import com.erhanyaman.sari.BuildConfig
 import com.erhanyaman.sari.MainActivity
 import com.erhanyaman.sari.automation.Automations
-import com.erhanyaman.sari.command.Level
 import com.erhanyaman.sari.memory.Automation
 import com.erhanyaman.sari.memory.ContactAlias
 import com.erhanyaman.sari.memory.GroupAlias
@@ -88,92 +91,23 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private data class Section(val id: String, val title: String, val sub: String, val icon: ImageVector, val needsLicense: Boolean)
-
-private val sections = listOf(
-    Section("license", "Lisans", "Seri anahtar, plan ve süre", Icons.Filled.Key, false),
-    Section("gemini", "Gemini API", "API anahtarı, bağlantı testi, model", Icons.Filled.SmartToy, false),
-    Section("voice", "Ses", "Konuşma, sesli yanıt, konuşma modu", Icons.Filled.RecordVoiceOver, true),
-    Section("groups", "WhatsApp Grupları ve Kişiler", "Grup ve kişi eşleştirmeleri", Icons.Filled.Groups, true),
-    Section("memory", "Hafıza", "Kaydedilen bilgiler ve gizlilik", Icons.Filled.Psychology, true),
-    Section("auto", "Otomasyonlar", "Zamanlı görevler ve uyarılar", Icons.Filled.AutoMode, true),
-    Section("perms", "İzinler ve Güvenlik", "Android izinleri, erişilebilirlik, yetki seviyeleri", Icons.Filled.Security, false),
-    Section("device", "Cihaz Bilgisi", "Phone Core: donanım ve sistem", Icons.Filled.PhoneAndroid, false),
-    Section("update", "Güncelleme", "GitHub'dan yeni sürüm", Icons.Filled.SystemUpdate, false),
-    Section("logs", "Kayıtlar", "API kullanımı ve hata kayıtları", Icons.AutoMirrored.Filled.ListAlt, false),
-    Section("theme", "Tema", "Koyu / açık / sistem", Icons.Filled.Palette, false),
-    Section("about", "Hakkında", "Sürüm, tasarımcı, gizlilik", Icons.Filled.Info, false),
-)
-
 @Composable
-fun SettingsScreen(vm: MainViewModel, activity: MainActivity) {
-    var page by remember { mutableStateOf<String?>(settingsPageRequest.value) }
-    LaunchedEffect(settingsPageRequest.value) { settingsPageRequest.value?.let { page = it; settingsPageRequest.value = null } }
-    val lic by vm.app.license.status.collectAsState()
-    BackHandler(enabled = page != null) { page = null }
-    val p = page
-    if (p == null) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { Text("Ayarlar", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(8.dp)) }
-            if (!lic.valid) item {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                    Text("Lisans etkin değil: ${lic.text}\nKilitli bölümler lisans girilince açılır.", Modifier.padding(14.dp))
-                }
-            }
-            items(sections) { s ->
-                val locked = s.needsLicense && !lic.valid
-                Card(Modifier.fillMaxWidth().clickable(enabled = !locked) { page = s.id }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(s.icon, null, tint = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.width(14.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(s.title, fontWeight = FontWeight.SemiBold)
-                            Text(s.sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Icon(if (locked) Icons.Filled.Lock else Icons.Filled.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-        }
-    } else {
-        Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { page = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Geri") }
-                Text(sections.firstOrNull { it.id == p }?.title ?: "", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            }
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                when (p) {
-                    "license" -> LicensePage(vm)
-                    "gemini" -> GeminiPage(vm)
-                    "voice" -> VoicePage(vm)
-                    "groups" -> GroupsPage(vm)
-                    "memory" -> MemoryPage(vm)
-                    "auto" -> AutomationPage(vm)
-                    "perms" -> PermissionsPage(vm, activity)
-                    "device" -> DevicePage(vm)
-                    "update" -> UpdatePage(vm)
-                    "logs" -> LogsPage(vm)
-                    "theme" -> ThemePage(vm)
-                    else -> AboutPage()
-                }
-            }
-        }
-    }
+fun Panel(content: @Composable () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth()
+            .background(CardFill, RoundedCornerShape(26.dp))
+            .border(1.dp, CardBorder, RoundedCornerShape(26.dp))
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) { content() }
 }
 
 @Composable
-private fun Panel(content: @Composable () -> Unit) {
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
-    }
-}
-
-@Composable
-private fun Note(t: String) = Text(t, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+fun Note(t: String) = Text(t, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 // ---------------------------------------------------------------- Lisans
 @Composable
-private fun LicensePage(vm: MainViewModel) {
+fun LicensePage(vm: MainViewModel) {
     val app = vm.app
     val st by app.license.status.collectAsState()
     var key by remember { mutableStateOf("") }
@@ -215,7 +149,7 @@ private fun LicensePage(vm: MainViewModel) {
 
 // ---------------------------------------------------------------- Gemini
 @Composable
-private fun GeminiPage(vm: MainViewModel) {
+fun GeminiPage(vm: MainViewModel) {
     val app = vm.app
     val scope = rememberCoroutineScope()
     val tick by app.settings.changes.collectAsState()
@@ -252,53 +186,12 @@ private fun GeminiPage(vm: MainViewModel) {
         }) { Text("Mevcut bağlantıyı test et") }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (msg.isNotBlank()) Text(msg)
-        Note("Anahtarı aistudio.google.com/apikey adresinden alabilirsiniz. Anahtar kaynak koda yazılmaz; Android Keystore ile şifrelenmiş olarak yalnızca bu telefonda saklanır. Uyarı: Kişisel APK'da anahtar cihazda durduğundan, root yetkisi olan biri cihazdan çıkarabilir. Anahtarınızı başkasıyla paylaşmayın; Google AI Studio'da kullanım sınırı koyabilirsiniz.")
-    }
-    if (configured) Panel {
-        Text("Model", fontWeight = FontWeight.SemiBold)
-        Text(model.ifBlank { "Otomatik (ilk istekte API'den seçilir)" })
-        OutlinedButton(onClick = {
-            scope.launch {
-                models = try { app.gemini.listModels() } catch (e: Exception) { msg = "Model listesi alınamadı: ${e.message}"; emptyList() }
-                menu = models.isNotEmpty()
-            }
-        }) { Text("Modelleri API'den getir ve seç") }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            DropdownMenuItem(text = { Text("Otomatik seçim") }, onClick = { app.settings.model = ""; menu = false })
-            models.forEach { m -> DropdownMenuItem(text = { Text(m) }, onClick = { app.settings.model = m; menu = false }) }
-        }
-        Note("Model adları koda sabit yazılmadı; liste Google'ın güncel model API'sinden gelir.")
-    }
-}
-
-// ---------------------------------------------------------------- Ses
-@Composable
-private fun VoicePage(vm: MainViewModel) {
-    val s = vm.app.settings
-    val tick by s.changes.collectAsState()
-    val info by vm.app.voice.ttsInfo.collectAsState()
-    val ctx = LocalContext.current
-    Panel {
-        ToggleRow("Yanıtları sesli oku", remember(tick) { s.speakReplies }) { s.speakReplies = it }
-        ToggleRow("Konuşma modu (yanıttan sonra tekrar dinle)", remember(tick) { s.conversationMode }) { s.conversationMode = it }
-        Note("Konuşma modu yalnızca SARI ekrandayken çalışır. Arka planda gizli dinleme yapılmaz; mikrofon durdur düğmesiyle her an kapatılır.")
-    }
-    Panel {
-        Text("Konuşma hızı: ${"%.1f".format(s.speechRate)}")
-        Slider(remember(tick) { s.speechRate }, { s.speechRate = it }, valueRange = 0.6f..1.6f)
-        Text("Ses tonu: ${"%.1f".format(s.speechPitch)}")
-        Slider(remember(tick) { s.speechPitch }, { s.speechPitch = it }, valueRange = 0.6f..1.6f)
-        Text(info)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { vm.app.voice.speak("Merhaba, ben SARI. Size nasıl yardımcı olabilirim?") }) { Text("Sesi dene") }
-            OutlinedButton(onClick = { runCatching { ctx.startActivity(Intent("com.android.settings.TTS_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }) { Text("Metin okuma ayarları") }
-        }
-        Note("Konuşma tanıma: ${if (vm.app.voice.recognitionAvailable) "cihazda mevcut (tr-TR)" else "bulunamadı – Google uygulamasını güncelleyin"}")
+        Note("Canlı ses modeli: ${app.settings.liveModel} (tek model, ücretsiz katman). Anahtarı aistudio.google.com/apikey adresinden alabilirsiniz. Anahtar kaynak koda yazılmaz; Android Keystore ile şifrelenmiş olarak yalnızca bu telefonda saklanır. Uyarı: Kişisel APK'da anahtar cihazda durduğundan, root yetkisi olan biri cihazdan çıkarabilir. Anahtarınızı başkasıyla paylaşmayın; Google AI Studio'da kullanım sınırı koyabilirsiniz.")
     }
 }
 
 @Composable
-private fun ToggleRow(title: String, value: Boolean, onChange: (Boolean) -> Unit) {
+fun ToggleRow(title: String, value: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f))
         Switch(value, onChange)
@@ -307,7 +200,7 @@ private fun ToggleRow(title: String, value: Boolean, onChange: (Boolean) -> Unit
 
 // ---------------------------------------------------------------- Gruplar ve kisiler
 @Composable
-private fun GroupsPage(vm: MainViewModel) {
+fun GroupsPage(vm: MainViewModel) {
     val dao = vm.app.db.dao()
     val groups by dao.groupsFlow().collectAsState(initial = emptyList())
     val contacts by dao.contactsFlow().collectAsState(initial = emptyList())
@@ -319,7 +212,7 @@ private fun GroupsPage(vm: MainViewModel) {
     Panel {
         Text("WhatsApp grubu tanıt", fontWeight = FontWeight.SemiBold)
         OutlinedTextField(gReal, { gReal = it }, Modifier.fillMaxWidth(), label = { Text("Gerçek grup adı (WhatsApp'taki gibi)") }, singleLine = true)
-        OutlinedTextField(gName, { gName = it }, Modifier.fillMaxWidth(), label = { Text("SARI adı (örn. Grup 1)") }, singleLine = true)
+        OutlinedTextField(gName, { gName = it }, Modifier.fillMaxWidth(), label = { Text("Kısa ad (örn. Grup 1)") }, singleLine = true)
         OutlinedTextField(gAlias, { gAlias = it }, Modifier.fillMaxWidth(), label = { Text("Diğer adlar (virgülle)") })
         Button(enabled = gName.isNotBlank() && gReal.isNotBlank(), onClick = {
             scope.launch {
@@ -327,7 +220,7 @@ private fun GroupsPage(vm: MainViewModel) {
                 gName = ""; gReal = ""; gAlias = ""; editingGroup = null
             }
         }) { Text(if (editingGroup != null) "Güncelle" else "Kaydet") }
-        Note("Grup adı WhatsApp'taki adla birebir aynı olmalı. SARI aramada birebir eşleşmeyi doğrular; aynı adda birden fazla sohbet varsa otomatik seçim yapmaz.")
+        Note("Grup adı WhatsApp'taki adla birebir aynı olmalı. ERHANAİ aramada birebir eşleşmeyi doğrular; aynı adda birden fazla sohbet varsa otomatik seçim yapmaz.")
     }
     groups.forEach { g ->
         Panel {
@@ -348,7 +241,7 @@ private fun GroupsPage(vm: MainViewModel) {
     var cPhone by remember { mutableStateOf("") }
     Panel {
         Text("Kişi takma adı", fontWeight = FontWeight.SemiBold)
-        OutlinedTextField(cName, { cName = it }, Modifier.fillMaxWidth(), label = { Text("SARI adı (örn. Patron)") }, singleLine = true)
+        OutlinedTextField(cName, { cName = it }, Modifier.fillMaxWidth(), label = { Text("Kısa ad (örn. Patron)") }, singleLine = true)
         OutlinedTextField(cDisplay, { cDisplay = it }, Modifier.fillMaxWidth(), label = { Text("Kişinin adı") }, singleLine = true)
         OutlinedTextField(cPhone, { cPhone = it }, Modifier.fillMaxWidth(), label = { Text("Telefon (05xx…)") }, singleLine = true)
         Button(enabled = cName.isNotBlank() && cPhone.isNotBlank(), onClick = {
@@ -368,7 +261,7 @@ private fun GroupsPage(vm: MainViewModel) {
 
 // ---------------------------------------------------------------- Hafiza
 @Composable
-private fun MemoryPage(vm: MainViewModel) {
+fun MemoryPage(vm: MainViewModel) {
     val dao = vm.app.db.dao()
     val notes by dao.notesFlow().collectAsState(initial = emptyList())
     val s = vm.app.settings
@@ -394,19 +287,31 @@ private fun MemoryPage(vm: MainViewModel) {
             }
         }
     }
-    OutlinedButton(onClick = {
-        vm.app.scope.launch {
-            vm.app.assistant.request(Level.HIGH, "Tüm hafızayı sil", listOf("Silinecek" to "${notes.size} not + sohbet geçmişi", "Geri alma" to "Mümkün değil"),
-                "Tüm hafıza notları ve sohbet geçmişi kalıcı olarak silinecek.") {
-                notes.forEach { dao.deleteNote(it) }; dao.clearMessages(); "Hafıza ve sohbet geçmişi silindi."
+    var wipe by remember { mutableStateOf(false) }
+    var typed by remember { mutableStateOf("") }
+    OutlinedButton(onClick = { wipe = true; typed = "" }) { Text("Tüm hafızayı sil (yüksek güvenlik)") }
+    if (wipe) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { wipe = false },
+        title = { Text("Seviye 3 – Yüksek güvenlik") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("${notes.size} not ve tüm sohbet geçmişi kalıcı olarak silinecek. Geri alınamaz.")
+                Text("Onaylamak için ONAYLIYORUM yazın:")
+                OutlinedTextField(typed, { typed = it }, singleLine = true)
             }
-        }
-    }) { Text("Tüm hafızayı sil (yüksek güvenlik)") }
+        },
+        confirmButton = {
+            Button(enabled = typed.trim().equals("ONAYLIYORUM", true), onClick = {
+                scope.launch { notes.forEach { dao.deleteNote(it) }; dao.clearMessages(); wipe = false }
+            }) { Text("Sil") }
+        },
+        dismissButton = { TextButton(onClick = { wipe = false }) { Text("Vazgeç") } },
+    )
 }
 
 // ---------------------------------------------------------------- Otomasyon
 @Composable
-private fun AutomationPage(vm: MainViewModel) {
+fun AutomationPage(vm: MainViewModel) {
     val app = vm.app
     val dao = app.db.dao()
     val list by dao.automationsFlow().collectAsState(initial = emptyList())
@@ -442,7 +347,7 @@ private fun AutomationPage(vm: MainViewModel) {
                 label = ""; param = ""
             }
         }) { Text("Ekle") }
-        Note("Otomasyonlar Android WorkManager ile çalışır; Android pil optimizasyonu nedeniyle birkaç dakika gecikebilir. Android 10+ arka plandan uygulama açmaya izin vermez, bu yüzden 'uygulama aç' otomasyonu dokununca açan bir bildirim gösterir. Xiaomi'de SARI için Pil tasarrufu > Kısıtlama yok ve Otomatik başlatma'yı açın.")
+        Note("Otomasyonlar Android WorkManager ile çalışır; Android pil optimizasyonu nedeniyle birkaç dakika gecikebilir. Android 10+ arka plandan uygulama açmaya izin vermez, bu yüzden 'uygulama aç' otomasyonu dokununca açan bir bildirim gösterir. Xiaomi'de ERHANAİ için Pil tasarrufu > Kısıtlama yok ve Otomatik başlatma'yı açın.")
     }
     list.forEach { a ->
         Panel {
@@ -464,7 +369,7 @@ private fun AutomationPage(vm: MainViewModel) {
 
 // ---------------------------------------------------------------- Izinler
 @Composable
-private fun PermissionsPage(vm: MainViewModel, activity: MainActivity) {
+fun PermissionsPage(vm: MainViewModel, activity: MainActivity) {
     val ctx = LocalContext.current
     var refresh by remember { mutableIntStateOf(0) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh++ }
@@ -476,7 +381,7 @@ private fun PermissionsPage(vm: MainViewModel, activity: MainActivity) {
             PermRow("Rehber", "Kişileri adıyla bulmak için (okuma)", granted(Manifest.permission.READ_CONTACTS)) { launcher.launch(Manifest.permission.READ_CONTACTS) }
             PermRow("Telefon araması", "Onayınızdan sonra aramayı doğrudan başlatmak için", granted(Manifest.permission.CALL_PHONE)) { launcher.launch(Manifest.permission.CALL_PHONE) }
             if (Build.VERSION.SDK_INT >= 33) PermRow("Bildirimler", "Hatırlatma ve güncelleme bildirimleri", granted(Manifest.permission.POST_NOTIFICATIONS)) { launcher.launch(Manifest.permission.POST_NOTIFICATIONS) }
-            PermRow("Erişilebilirlik (SARI Ekran Asistanı)", "Ekran okuma, onaylı dokunma, WhatsApp gönderimi", SariAccessibilityService.isEnabled(ctx)) {
+            PermRow("Erişilebilirlik (ERHANAİ Ekran Asistanı)", "Ekran okuma, onaylı dokunma, WhatsApp gönderimi", SariAccessibilityService.isEnabled(ctx)) {
                 ctx.startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
             PermRow("Kullanım erişimi", "En çok kullanılan uygulamaları göstermek için", vm.app.phone.hasUsageAccess()) { vm.app.phone.openSettings("kullanim") }
@@ -486,8 +391,8 @@ private fun PermissionsPage(vm: MainViewModel, activity: MainActivity) {
     }
     Panel {
         Text("Xiaomi / HyperOS notları", fontWeight = FontWeight.SemiBold)
-        Note("1) Erişilebilirlik izni gri görünüyorsa: Ayarlar > Uygulamalar > SARI > ⋮ > \"Kısıtlanmış ayarlara izin ver\".\n2) Pil tasarrufu: SARI için \"Kısıtlama yok\".\n3) Otomatik başlatma: açık (otomasyonlar ve güncelleme kontrolü için).\n4) Ekranı okutmak için: okutmak istediğiniz uygulamadayken erişilebilirlik düğmesine/hareketine dokunun, SARI açılır ve ekranı hatırlar.")
-        OutlinedButton(onClick = { vm.app.phone.openSettings("uygulama") }) { Text("SARI uygulama bilgisi") }
+        Note("1) Erişilebilirlik izni gri görünüyorsa: Ayarlar > Uygulamalar > ERHANAİ > ⋮ > \"Kısıtlanmış ayarlara izin ver\".\n2) Pil tasarrufu: ERHANAİ için \"Kısıtlama yok\".\n3) Otomatik başlatma: açık (otomasyonlar ve güncelleme kontrolü için).\n4) Ekranı okutmak için: okutmak istediğiniz uygulamadayken erişilebilirlik düğmesine/hareketine dokunun, ERHANAİ açılır ve ekranı hatırlar.")
+        OutlinedButton(onClick = { vm.app.phone.openSettings("uygulama") }) { Text("ERHANAİ uygulama bilgisi") }
     }
     Panel {
         Text("Yetki seviyeleri", fontWeight = FontWeight.SemiBold)
@@ -511,7 +416,7 @@ private fun PermRow(title: String, why: String, ok: Boolean, onGrant: () -> Unit
 
 // ---------------------------------------------------------------- Cihaz
 @Composable
-private fun DevicePage(vm: MainViewModel) {
+fun DevicePage(vm: MainViewModel) {
     listOf("genel", "ram", "depolama", "pil", "isi", "ekran", "ag", "uygulamalar").forEach { t ->
         val (title, items) = remember(t) { vm.app.phone.topic(t) }
         Panel {
@@ -523,7 +428,7 @@ private fun DevicePage(vm: MainViewModel) {
 
 // ---------------------------------------------------------------- Guncelleme
 @Composable
-private fun UpdatePage(vm: MainViewModel) {
+fun UpdatePage(vm: MainViewModel) {
     val u = vm.app.updater
     val st by u.state.collectAsState()
     val scope = rememberCoroutineScope()
@@ -536,7 +441,7 @@ private fun UpdatePage(vm: MainViewModel) {
         when (val x = st) {
             Updater.State.Idle -> Unit
             Updater.State.Checking -> LinearProgressIndicator(Modifier.fillMaxWidth())
-            Updater.State.UpToDate -> Text("SARI güncel.")
+            Updater.State.UpToDate -> Text("ERHANAİ güncel.")
             is Updater.State.Available -> {
                 Text("Yeni sürüm: ${x.r.tag}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 if (x.r.notes.isNotBlank()) Text(x.r.notes.take(1500), style = MaterialTheme.typography.bodySmall)
@@ -549,7 +454,7 @@ private fun UpdatePage(vm: MainViewModel) {
             is Updater.State.Ready -> {
                 Text("İndirildi: ${x.r.tag}")
                 if (!u.canInstall()) {
-                    Note("Kurulum için SARI'ya \"bilinmeyen uygulamaları yükleme\" izni verin, sonra Kur'a basın.")
+                    Note("Kurulum için ERHANAİ'ye \"bilinmeyen uygulamaları yükleme\" izni verin, sonra Kur'a basın.")
                     OutlinedButton(onClick = { u.openInstallPermission() }) { Text("İzni aç") }
                 }
                 Button(onClick = { u.install(x.file) }) { Text("Kur (üstüne güncelle)") }
@@ -563,7 +468,7 @@ private fun UpdatePage(vm: MainViewModel) {
 
 // ---------------------------------------------------------------- Kayitlar
 @Composable
-private fun LogsPage(vm: MainViewModel) {
+fun LogsPage(vm: MainViewModel) {
     val dao = vm.app.db.dao()
     val logs by dao.logsFlow().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
@@ -580,7 +485,7 @@ private fun LogsPage(vm: MainViewModel) {
 
 // ---------------------------------------------------------------- Tema / Hakkinda
 @Composable
-private fun ThemePage(vm: MainViewModel) {
+fun ThemePage(vm: MainViewModel) {
     val s = vm.app.settings
     val tick by s.changes.collectAsState()
     val cur = remember(tick) { s.theme }
@@ -591,14 +496,3 @@ private fun ThemePage(vm: MainViewModel) {
     }
 }
 
-@Composable
-private fun AboutPage() {
-    Panel {
-        Text("SARI AI MOBILE PRO", fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
-        InfoLine("Tasarımcı", "ERHAN YAMAN")
-        InfoLine("Sürüm", BuildConfig.VERSION_NAME)
-        InfoLine("Yapay zekâ", "Google Gemini API (kullanıcının kendi anahtarı)")
-        Spacer(Modifier.height(4.dp))
-        Note("Gizlilik: Sohbet, hafıza ve eşleştirmeler yalnızca bu telefonda (yerel veritabanı) tutulur. Gemini'ye yalnızca sizin mesajınız ve gerekli bağlam gönderilir; ekran görüntüsü her seferinde ayrıca onayınızla gönderilir. Bilgisayar bağlantısı gerekmez.")
-    }
-}

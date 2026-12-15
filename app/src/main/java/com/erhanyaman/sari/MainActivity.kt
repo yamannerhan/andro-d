@@ -10,33 +10,32 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
-import com.erhanyaman.sari.ui.SariRoot
+import com.erhanyaman.sari.ui.ErhanaiRoot
 
 class MainActivity : ComponentActivity() {
     private val app get() = application as SariApp
+    private var resumeOnReturn = false
 
     private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) app.voice.startListening()
-        else app.assistant.submit("__mic_denied__", false)
+        if (ok) app.voice.start()
     }
     private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
-    fun startListening() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            app.voice.startListening()
-        } else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+    fun startVoice() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) app.voice.start()
+        else micPermission.launch(Manifest.permission.RECORD_AUDIO)
     }
+
+    fun toggleVoice() = if (app.voice.active) app.voice.stop() else startVoice()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        app.assistant.moveToBack = { runOnUiThread { moveTaskToBack(true) } }
-        app.voice.onResult = { text -> app.assistant.submit(text, true) }
-        app.voice.onError = { msg -> app.assistant.submit("__voice_error__:$msg", false) }
+        app.tools.moveToBack = { runOnUiThread { moveTaskToBack(true) } }
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-        setContent { SariRoot(activity = this) }
+        setContent { ErhanaiRoot(activity = this) }
         handleIntent(intent)
     }
 
@@ -47,19 +46,23 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIntent(i: Intent?) {
         when (i?.action) {
-            "com.erhanyaman.sari.LISTEN" -> startListening()
-            "com.erhanyaman.sari.CAPTURE" -> startListening()
+            "com.erhanyaman.sari.LISTEN", "com.erhanyaman.sari.CAPTURE" -> if (!app.voice.active) startVoice()
         }
     }
 
-    override fun onResume() {
-        super.onResume()
+    override fun onStart() {
+        super.onStart()
         app.inForeground = true
+        if (resumeOnReturn) { resumeOnReturn = false; startVoice() }
     }
 
-    override fun onPause() {
-        super.onPause()
+    override fun onStop() {
+        super.onStop()
         app.inForeground = false
-        app.voice.stopListening()
+        // "Arka planda dinlemeye devam et" kapaliysa uygulamadan cikinca dinleme biter, donunce kendiliginden acilir.
+        if (!app.settings.backgroundListen && app.voice.active && !isChangingConfigurations) {
+            resumeOnReturn = true
+            app.voice.stop(sound = false)
+        }
     }
 }

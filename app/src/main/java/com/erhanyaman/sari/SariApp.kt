@@ -3,7 +3,6 @@ package com.erhanyaman.sari
 import android.app.Application
 import com.erhanyaman.sari.ai.GeminiClient
 import com.erhanyaman.sari.apps.AppRepository
-import com.erhanyaman.sari.command.Assistant
 import com.erhanyaman.sari.email.EmailHelper
 import com.erhanyaman.sari.license.LicenseManager
 import com.erhanyaman.sari.memory.SariDatabase
@@ -14,7 +13,10 @@ import com.erhanyaman.sari.update.Updater
 import com.erhanyaman.sari.util.Logger
 import com.erhanyaman.sari.util.Notifier
 import com.erhanyaman.sari.util.Settings
-import com.erhanyaman.sari.voice.VoiceEngine
+import com.erhanyaman.sari.live.ChipStore
+import com.erhanyaman.sari.live.Sfx
+import com.erhanyaman.sari.live.ToolBox
+import com.erhanyaman.sari.live.VoiceSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,11 +37,13 @@ class SariApp : Application() {
     lateinit var license: LicenseManager; private set
     lateinit var apps: AppRepository; private set
     lateinit var phone: PhoneCore; private set
-    lateinit var voice: VoiceEngine; private set
+    lateinit var voice: VoiceSession; private set
+    lateinit var chips: ChipStore; private set
+    lateinit var tools: ToolBox; private set
+    lateinit var sfx: Sfx; private set
     lateinit var messaging: Messaging; private set
     lateinit var email: EmailHelper; private set
     lateinit var updater: Updater; private set
-    lateinit var assistant: Assistant; private set
 
     @Volatile var inForeground = false
 
@@ -52,20 +56,21 @@ class SariApp : Application() {
         http = OkHttpClient.Builder()
             .connectTimeout(20, TimeUnit.SECONDS)
             .readTimeout(90, TimeUnit.SECONDS)
-            .callTimeout(120, TimeUnit.SECONDS)
+            .pingInterval(20, TimeUnit.SECONDS)
             .build()
         gemini = GeminiClient(http, secure, settings, logger)
         license = LicenseManager(secure, http, BuildConfig.LICENSE_REPO)
         apps = AppRepository(this, db.dao())
         phone = PhoneCore(this)
-        voice = VoiceEngine(this, settings)
         messaging = Messaging(this, db.dao())
         email = EmailHelper(this)
         updater = Updater(this, http)
-        assistant = Assistant(this)
+        chips = ChipStore(settings)
+        sfx = Sfx(this, settings)
+        tools = ToolBox(this)
+        voice = VoiceSession(this)
         Notifier.createChannels(this)
         Updater.schedule(this)
-        voice.init()
         scope.launch {
             runCatching { license.refresh() }.onFailure { logger.log("lisans", "Kontrol hatası: ${it.message}") }
         }

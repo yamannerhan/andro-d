@@ -10,10 +10,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-val Gold = Color(0xFFFFC933)
+val Gold = Color(0xFFF8B447)
 val GoldDeep = Color(0xFFFF9F0A)
 val GoldSoft = Color(0xFFFFE27A)
-val Black = Color(0xFF0A0A08)
+val Black = Color(0xFF080706)
 val Anthracite = Color(0xFF12110F)
 val Anthracite2 = Color(0xFF201F1A)
 
@@ -40,3 +40,9 @@ fun SariTheme(mode: String, content: @Composable () -> Unit) {
         content = content,
     )
 }
+
+val CardFill = Color(0xFF15120E)
+val CardBorder = Color(0x553D2F12)
+val GoldLine = Color(0xFF6B5225)
+val Pink = Color(0xFFE0577F)
+val TextDim = Color(0xFF8E887C)

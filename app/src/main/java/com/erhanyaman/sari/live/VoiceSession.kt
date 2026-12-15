@@ -1,0 +1,380 @@
+package com.erhanyaman.sari.live
+
+import android.content.Intent
+import androidx.core.content.ContextCompat
+import com.erhanyaman.sari.SariApp
+import com.erhanyaman.sari.command.TurkishText
+import com.erhanyaman.sari.memory.ChatMessage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.Request
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+enum class LiveState(val label: String) {
+    OFF("KAPALI"), CONNECTING("BAĞLANIYOR"), LISTENING("DİNLİYOR"), THINKING("DÜŞÜNÜYOR"), SPEAKING("KONUŞUYOR"), ERROR("HATA")
+}
+
+data class Line(val user: Boolean, val text: String, val id: Long = System.nanoTime())
+
+/**
+ * Surekli dinleyen dogal sesli konusma: Gemini Live (native audio) + mikrofon + hoparlor.
+ * Konusmanin bittigini sunucu algilar (VAD), bas-konus YOKTUR. Kullanici araya girince asistan susar.
+ */
+class VoiceSession(private val app: SariApp) {
+    private val _state = MutableStateFlow(LiveState.OFF)
+    val state: StateFlow<LiveState> = _state
+    private val _level = MutableStateFlow(0f)
+    val level: StateFlow<Float> = _level
+    private val _lines = MutableStateFlow<List<Line>>(emptyList())
+    val lines: StateFlow<List<Line>> = _lines
+    private val _error = MutableStateFlow("")
+    val error: StateFlow<String> = _error
+    val active: Boolean get() = wanted
+
+    @Volatile private var wanted = false
+    private var resumeHandle: String? = null
+    private var retries = 0
+    private var reconnectJob: Job? = null
+    private var thinkJob: Job? = null
+    private var searchEnabled = true
+    private var modelFallbackTried = false
+    private var currentModel = ""
+
+    private val userBuf = StringBuilder()
+    private val asstBuf = StringBuilder()
+    private var lastReplyEnd = 0L
+    @Volatile private var speakerMute = false
+
+    // Yalniz adini duyunca cevap ver: karar verilene kadar ses bekletilir
+    private val held = ArrayList<ByteArray>()
+    private var gate: Boolean? = null // null: karar yok, true: oynat, false: bu turu sustur
+    private var heldSince = 0L
+
+    private val client = LiveClient(app.http.newBuilder().readTimeout(0, java.util.concurrent.TimeUnit.SECONDS).pingInterval(15, java.util.concurrent.TimeUnit.SECONDS).build(), object : LiveClient.Listener {
+        override fun onEvents(events: List<LiveProtocol.Event>) { app.scope.launch { events.forEach { handle(it) } } }
+        override fun onClosed(code: Int, reason: String, wasSetup: Boolean) { app.scope.launch { closed(code, reason, wasSetup) } }
+    })
+
+    private val mic = Mic { buf, n, rms ->
+        if (!client.setupDone) return@Mic
+        val muted = speakerMute && (player.playing || player.pending)
+        _level.value = if (muted) _level.value else maxOf(rms, _level.value * 0.6f)
+        if (!muted) client.send(LiveProtocol.audio(buf, n))
+    }
+
+    private val player = Player(onLevel = { l -> _level.value = l }, onIdle = {
+        app.scope.launch {
+            if (_state.value == LiveState.SPEAKING) setState(LiveState.LISTENING)
+        }
+    })
+
+    private fun setState(s: LiveState) {
+        _state.value = s
+        app.sfx.thinking(s == LiveState.THINKING || s == LiveState.CONNECTING, app.chips.active.value)
+        app.sfx.hum(s == LiveState.LISTENING, app.chips.active.value)
+        LiveService.update(app)
+    }
+
+    // ------------------------------------------------------------------ baslat / durdur
+    fun start() {
+        if (wanted && client.isOpen) return
+        val key = app.gemini.apiKey
+        if (key == null) { _error.value = "Gemini API anahtarı girilmemiş. Ayarlar > Gemini Anahtarı."; setState(LiveState.ERROR); return }
+        wanted = true
+        retries = 0
+        modelFallbackTried = false
+        searchEnabled = app.settings.googleSearchInLive
+        _error.value = ""
+        ContextCompat.startForegroundService(app, Intent(app, LiveService::class.java))
+        app.sfx.open(app.chips.active.value)
+        app.sfx.tick()
+        connect()
+    }
+
+    fun stop(sound: Boolean = true) {
+        wanted = false
+        reconnectJob?.cancel()
+        client.close()
+        mic.stop()
+        player.stop()
+        flushLines()
+        resumeHandle = null
+        setState(LiveState.OFF)
+        app.sfx.stopAll()
+        if (sound) app.sfx.close()
+        app.stopService(Intent(app, LiveService::class.java))
+    }
+
+    fun toggle() = if (wanted) stop() else start()
+
+    /** Cip degisti: yeni ses ve kisilikle yeniden baglan; son konusma ozeti tasinir. */
+    fun restartForChip() {
+        if (!wanted) return
+        resumeHandle = null
+        client.close()
+        player.flush()
+        setState(LiveState.CONNECTING)
+        app.sfx.open(app.chips.active.value)
+        connect()
+    }
+
+    private fun connect() {
+        val key = app.gemini.apiKey ?: return
+        setState(LiveState.CONNECTING)
+        currentModel = app.settings.liveModel.ifBlank { com.erhanyaman.sari.util.Settings.DEFAULT_LIVE_MODEL }
+        val chip = app.chips.active.value
+        app.scope.launch {
+            val system = withContext(Dispatchers.IO) { systemPrompt(chip) }
+            val setup = LiveProtocol.setup(currentModel, chip.voice, system, app.tools.declarations(), resumeHandle, searchEnabled)
+            player.volume = app.settings.assistantVolume
+            player.start()
+            client.connect(key, setup)
+        }
+    }
+
+    private suspend fun systemPrompt(chip: Chip): String {
+        val notes = app.db.dao().notes().take(30).joinToString("\n") { "- ${it.text}" }
+        val apps = app.db.dao().apps().joinToString(", ") { it.sariName }
+        val groups = app.db.dao().groups().joinToString(", ") { "${it.sariName} = ${it.realName}" }
+        val recent = _lines.value.takeLast(10).joinToString("\n") { (if (it.user) "Kullanıcı: " else "Asistan: ") + it.text }
+        val lang = if (app.settings.replyLanguage == "en") "Always answer in English." else "Her zaman Türkçe konuş (kullanıcı başka dilde konuşmanı istemedikçe)."
+        val date = SimpleDateFormat("d MMMM yyyy EEEE, HH:mm", Locale("tr")).format(Date())
+        return buildString {
+            appendLine("Adın ${chip.name}. ERHANAİ uygulamasının içindeki bir asistan çipisin; uygulamayı ERHAN YAMAN tasarladı. Kullanıcının adı Erhan.")
+            appendLine("Kişiliğin: ${chip.persona}")
+            appendLine(lang)
+            appendLine("Gerçek bir insan gibi doğal konuş: kısa cümleler, doğal tonlama, yerinde duygu. Liste, madde işareti, emoji, link veya markdown okuma. Cevapların genelde 1-3 cümle olsun; kullanıcı ayrıntı isterse uzat.")
+            if (app.settings.storyMode) appendLine("HİKÂYE MODU AÇIK: Kullanıcı isterse uzun, sürükleyici, karakterlere farklı ses tonları veren canlı hikâyeler anlat.")
+            appendLine("Telefonda işlem için araçlarını kullan. Mesaj gönderme, arama ve ekrana dokunma araçları önce 'onay_bekliyor' döner: özeti kullanıcıya oku, onay iste; kullanıcı açıkça evet derse 'onayla' aracını çağır. Kullanıcı onaylamadan asla 'onayla' çağırma.")
+            appendLine("Güncel bilgi, haber, fiyat, hava durumu gibi sorularda Google aramasını kullan; bulamazsan uydurma. Bilmediğini, yapamadığını açıkça söyle. Araç sonucu olmadan bir işi yaptım deme.")
+            appendLine("Tarih/saat: $date")
+            if (notes.isNotBlank()) appendLine("Kullanıcının kaydettiği bilgiler:\n$notes")
+            if (apps.isNotBlank()) appendLine("Tanıtılmış uygulamalar: $apps")
+            if (groups.isNotBlank()) appendLine("Tanıtılmış WhatsApp grupları: $groups")
+            if (recent.isNotBlank()) appendLine("Az önceki konuşma (devam et, kendini yeniden tanıtma):\n$recent")
+        }
+    }
+
+    // ------------------------------------------------------------------ olaylar
+    private suspend fun handle(e: LiveProtocol.Event) {
+        when (e) {
+            LiveProtocol.Event.SetupComplete -> {
+                retries = 0
+                _error.value = ""
+                app.logger.log("canli", "Bağlandı: $currentModel, ses ${app.chips.active.value.voice}")
+                speakerMute = !AudioRoute.headsetConnected(app)
+                if (!mic.start()) { _error.value = "Mikrofon açılamadı (izin veya başka uygulama kullanıyor)."; app.sfx.error(); stop(false); _state.value = LiveState.ERROR; return }
+                setState(LiveState.LISTENING)
+            }
+            is LiveProtocol.Event.InputText -> {
+                if (asstBuf.isNotEmpty()) commitAssistant()
+                userBuf.append(e.text)
+                app.tools.lastUserUtterance = userBuf.toString()
+                app.tools.lastUserUtteranceAt = System.currentTimeMillis()
+                showLive(true, userBuf.toString())
+                scheduleThinking()
+            }
+            is LiveProtocol.Event.Audio -> {
+                thinkJob?.cancel()
+                if (userBuf.isNotEmpty()) commitUser()
+                if (!gateAllows()) { held += e.pcm; return }
+                if (_state.value != LiveState.SPEAKING) { setState(LiveState.SPEAKING); app.sfx.tick() }
+                player.enqueue(e.pcm)
+            }
+            is LiveProtocol.Event.OutputText -> {
+                if (userBuf.isNotEmpty()) commitUser()
+                asstBuf.append(e.text)
+                if (gate != false) showLive(false, asstBuf.toString())
+            }
+            LiveProtocol.Event.Interrupted -> {
+                player.flush()
+                held.clear()
+                commitAssistant()
+                setState(LiveState.LISTENING)
+            }
+            LiveProtocol.Event.TurnComplete -> {
+                commitUser(); commitAssistant()
+                gate = null; held.clear()
+                lastReplyEnd = System.currentTimeMillis()
+                if (!player.playing && !player.pending) setState(LiveState.LISTENING)
+            }
+            LiveProtocol.Event.GenerationComplete -> Unit
+            is LiveProtocol.Event.ToolCall -> {
+                setState(LiveState.THINKING)
+                val results = e.calls.map { c -> Triple(c.id, c.name, app.tools.execute(c.name, c.args)) }
+                client.send(LiveProtocol.toolResponse(results))
+            }
+            is LiveProtocol.Event.ToolCancel -> Unit
+            is LiveProtocol.Event.GoAway -> app.logger.log("canli", "Sunucu bağlantıyı yenileyecek (${e.timeLeft}).")
+            is LiveProtocol.Event.Resumption -> if (e.resumable) resumeHandle = e.handle
+            is LiveProtocol.Event.Error -> app.logger.log("canli", e.message)
+        }
+    }
+
+    /** "Yalniz adini soyleyince cevap ver": ad gecmiyorsa ve son cevaptan beri 8 sn gectiyse bu turun sesi calinmaz. */
+    private fun gateAllows(): Boolean {
+        if (!app.settings.nameOnly) return true
+        gate?.let { return it }
+        val name = TurkishText.normalize(app.chips.active.value.name)
+        val heard = TurkishText.normalize(app.tools.lastUserUtterance)
+        val inWindow = System.currentTimeMillis() - lastReplyEnd < 8000
+        val decided = when {
+            inWindow || heard.contains(name) -> true
+            heldSince != 0L && System.currentTimeMillis() - heldSince > 1500 -> false
+            else -> null
+        }
+        if (heldSince == 0L) heldSince = System.currentTimeMillis()
+        if (decided == true) {
+            gate = true; heldSince = 0L
+            if (held.isNotEmpty()) { setState(LiveState.SPEAKING); held.forEach { player.enqueue(it) }; held.clear() }
+            return true
+        }
+        if (decided == false) { gate = false; held.clear(); heldSince = 0L; asstBuf.clear() }
+        return false
+    }
+
+    private fun scheduleThinking() {
+        thinkJob?.cancel()
+        thinkJob = app.scope.launch {
+            delay(900)
+            if (_state.value == LiveState.LISTENING && userBuf.isNotEmpty()) setState(LiveState.THINKING)
+        }
+    }
+
+    private fun showLive(user: Boolean, text: String) {
+        val l = _lines.value.toMutableList()
+        if (l.isNotEmpty() && l.last().user == user && l.last().id == liveLineId) l[l.lastIndex] = l.last().copy(text = text.trim())
+        else { val line = Line(user, text.trim()); liveLineId = line.id; l += line }
+        _lines.value = l.takeLast(40)
+        LiveService.update(app)
+    }
+    private var liveLineId = 0L
+
+    private fun commitUser() {
+        val t = userBuf.toString().trim()
+        if (t.isNotEmpty()) app.scope.launch(Dispatchers.IO) { app.db.dao().insertMessage(ChatMessage(role = "user", text = t)) }
+        userBuf.clear(); liveLineId = 0L
+    }
+
+    private fun commitAssistant() {
+        val t = asstBuf.toString().trim()
+        if (t.isNotEmpty() && gate != false) app.scope.launch(Dispatchers.IO) { app.db.dao().insertMessage(ChatMessage(role = "sari", text = t)) }
+        asstBuf.clear(); liveLineId = 0L
+    }
+
+    private fun flushLines() { commitUser(); commitAssistant() }
+
+    // ------------------------------------------------------------------ yazili mesaj, gorsel
+    fun sendText(text: String) {
+        if (text.isBlank()) return
+        val l = _lines.value + Line(true, text.trim()); _lines.value = l.takeLast(40)
+        app.tools.lastUserUtterance = text; app.tools.lastUserUtteranceAt = System.currentTimeMillis()
+        app.scope.launch(Dispatchers.IO) { app.db.dao().insertMessage(ChatMessage(role = "user", text = text.trim())) }
+        if (!wanted || !client.setupDone) {
+            pendingText = text
+            if (!wanted) start()
+            return
+        }
+        lastReplyEnd = System.currentTimeMillis() // yazilana her zaman cevap verir
+        client.send(LiveProtocol.text(text))
+        setState(LiveState.THINKING)
+    }
+    private var pendingText: String? = null
+
+    fun sendImage(jpeg: ByteArray, prompt: String) {
+        val go = {
+            client.send(LiveProtocol.image(jpeg))
+            lastReplyEnd = System.currentTimeMillis()
+            client.send(LiveProtocol.text(prompt))
+            setState(LiveState.THINKING)
+        }
+        if (wanted && client.setupDone) go() else { pendingImage = jpeg to prompt; if (!wanted) start() }
+    }
+    private var pendingImage: Pair<ByteArray, String>? = null
+
+    /** Ekrandaki Onayla dugmesine basildi: sonucu asistana bildir, o da sesli soylesin. */
+    fun reportToAssistant(text: String) {
+        if (wanted && client.setupDone) {
+            lastReplyEnd = System.currentTimeMillis()
+            client.send(LiveProtocol.text("[Sistem bildirimi, kullanıcıya kısaca sesli söyle] $text"))
+        } else {
+            _lines.value = (_lines.value + Line(false, text)).takeLast(40)
+        }
+    }
+
+    fun refreshVolume() { player.volume = app.settings.assistantVolume }
+
+    // ------------------------------------------------------------------ kapanma / yeniden baglanma
+    private suspend fun closed(code: Int, reason: String, wasSetup: Boolean) {
+        mic.stop()
+        player.flush()
+        app.logger.log("canli", "Kapandı $code ${reason.take(300)}")
+        if (!wanted) return
+        when {
+            !wasSetup && LiveProtocol.isAuthProblem(reason) -> fail("API anahtarı geçersiz veya yetkisiz. Ayarlar > Gemini Anahtarı'ndan kontrol edin.")
+            !wasSetup && LiveProtocol.isModelProblem(reason) && !modelFallbackTried -> {
+                modelFallbackTried = true
+                val alt = withContext(Dispatchers.IO) { discoverModel() }
+                if (alt != null && alt != currentModel) {
+                    app.logger.log("canli", "Model $currentModel kullanılamadı, $alt seçildi.")
+                    app.settings.liveModel = alt
+                    resumeHandle = null
+                    connect()
+                } else fail("Bu anahtarla kullanılabilen canlı ses modeli bulunamadı.")
+            }
+            !wasSetup && code == 1007 && searchEnabled -> {
+                // Bazi modeller arama aracini canli oturumda kabul etmez: aramasiz tekrar dene
+                searchEnabled = false
+                connect()
+            }
+            else -> {
+                if (!wasSetup) resumeHandle = null
+                retries++
+                if (retries > 6) { fail(LiveProtocol.closeReason(code, reason)); return }
+                setState(LiveState.CONNECTING)
+                val wait = when { wasSetup && code == 1000 -> 200L; retries <= 2 -> 1200L; else -> 3000L * retries }
+                if (retries > 1) _error.value = LiveProtocol.closeReason(code, reason)
+                reconnectJob?.cancel()
+                reconnectJob = app.scope.launch { delay(wait); if (wanted) connect() }
+            }
+        }
+    }
+
+    private fun fail(msg: String) {
+        _error.value = msg
+        app.sfx.error()
+        wanted = false
+        client.close(); mic.stop(); player.stop()
+        app.sfx.stopAll()
+        _state.value = LiveState.ERROR
+        app.stopService(Intent(app, LiveService::class.java))
+    }
+
+    private fun discoverModel(): String? = try {
+        val key = app.gemini.apiKey ?: return null
+        val req = Request.Builder().url("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200").header("x-goog-api-key", key).build()
+        app.http.newCall(req).execute().use { r ->
+            if (!r.isSuccessful) null else LiveProtocol.pickLiveModels(JSONObject(r.body?.string() ?: "{}")).firstOrNull()
+        }
+    } catch (e: Exception) { null }
+
+    init {
+        // Kurulum tamamlaninca bekleyen yazi/gorseli gonder
+        app.scope.launch {
+            state.collect { s ->
+                if (s == LiveState.LISTENING) {
+                    pendingText?.let { t -> pendingText = null; lastReplyEnd = System.currentTimeMillis(); client.send(LiveProtocol.text(t)); setState(LiveState.THINKING) }
+                    pendingImage?.let { (j, p) -> pendingImage = null; sendImage(j, p) }
+                }
+            }
+        }
+    }
+}
