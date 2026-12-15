@@ -22,10 +22,8 @@ object Progress {
 
     private fun key(chip: String) = "progress_$chip"
 
-    fun parseValues(s: String): Map<String, Double> = s.split(',', ';', '\n').mapNotNull { part ->
-        val kv = part.split('=', ':').map { it.trim() }
-        if (kv.size != 2 || kv[0].isBlank()) null else kv[1].replace(',', '.').filter { it.isDigit() || it == '.' || it == '-' }.toDoubleOrNull()?.let { kv[0].lowercase(Locale("tr")) to it }
-    }.toMap()
+    fun parseValues(s: String): Map<String, Double> = Regex("([\\p{L}][\\p{L} ()]*?)\\s*[=:]\\s*(-?\\d+(?:[.,]\\d+)?)").findAll(s)
+        .associate { m -> m.groupValues[1].trim().lowercase(Locale("tr")) to m.groupValues[2].replace(',', '.').toDouble() }
 
     fun encode(list: List<Entry>): String = JSONArray().apply {
         list.forEach { e -> put(JSONObject().put("t", e.time).put("n", e.note).put("v", JSONObject().apply { e.values.forEach { (k, v) -> put(k, v) } })) }

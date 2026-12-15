@@ -21,7 +21,7 @@ class PersonalUpdateTest {
         assertEquals("Erhan", Personal.addressOf(emptyMap(), "Erhan"))
         assertTrue(Personal.decode("bozuk").isEmpty())
         assertNotNull(Personal.missingRequired(Personal.PROFILE_FIELDS, mapOf("name" to "Ali")))
-        assertNull(Personal.missingRequired(Personal.PROFILE_FIELDS, mapOf("name" to "Ali", "hitap" to "Adımla")))
+        assertNull(Personal.missingRequired(Personal.PROFILE_FIELDS, mapOf("name" to "Ali", "gender" to "Erkek", "hitap" to "Adımla")))
     }
 
     @Test fun formsCoverRequestedCharacters() {
