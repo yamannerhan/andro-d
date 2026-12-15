@@ -55,7 +55,9 @@ object LiveProtocol {
                 .put("startOfSpeechSensitivity", "START_SENSITIVITY_HIGH")
                 .put("endOfSpeechSensitivity", "END_SENSITIVITY_HIGH")
                 .put("prefixPaddingMs", 120)
-                .put("silenceDurationMs", 600)))
+                .put("silenceDurationMs", 400)))
+            // Dusunme payi kapali: cevap konusma biter bitmez baslar
+            setup.getJSONObject("generationConfig").put("thinkingConfig", JSONObject().put("thinkingBudget", 0))
         }
         return JSONObject().put("setup", setup)
     }

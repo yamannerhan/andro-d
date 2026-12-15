@@ -49,6 +49,9 @@ import kotlin.random.Random
 private val SFX_WORDS = mapOf(
     "korna" to "DÜÜÜÜT!", "tren" to "ÇUF ÇUF!", "kahkaha" to "HAHAHA!", "aglama" to "UHUHUUU!", "islik" to "FİYUUUV!", "boing" to "BOİİİNG!",
     "sasirma" to "HAAA?!", "robot" to "BİP BOP!", "uzayli" to "VIUUUU!", "fren" to "CIIIIIRT!", "davul" to "BA DUM TSS!",
+    "kikirdama" to "HİHİHİ!", "kayak" to "VUUUŞŞ!", "korku" to "😱", "ciglik" to "AAAAA!", "kosma" to "TIPIR TIPIR!", "oturma" to "PAT!",
+    "gegirme" to "GEEERRP!", "alkis" to "👏👏👏", "horlama" to "ZZZ...", "oksuruk" to "ÖHÖ ÖHÖ!", "kapi" to "GIIICIRT!", "zil" to "DIN DON!",
+    "patlama" to "KABOOM!", "sihir" to "✨ ZING ✨", "radyo" to "📻 DELİ FM!",
 )
 
 /**

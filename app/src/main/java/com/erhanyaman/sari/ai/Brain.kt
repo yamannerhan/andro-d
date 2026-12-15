@@ -14,6 +14,8 @@ import com.erhanyaman.sari.command.TurkishText
 class Brain(private val app: SariApp) {
     /** Sesli konusmada ayri bir beyin kullanilacak mi? (ChatGPT veya Claude secili ve bagli) */
     fun relayProvider(): TextAI.Provider? {
+        // Hizli mod: sesli konusmada ara beyin kullanilmaz, cevap aninda gelir (secilen beyin yazili sohbette kullanilir)
+        if (app.settings.fastVoice) return null
         val sel = app.settings.textProvider
         val p = TextAI.Provider.values().firstOrNull { it.id == sel } ?: return null
         // Hata veren (kotasi biten vb.) beyin gecici olarak devreden cikar: ses dogrudan hizli yerlesik zekayla calisir

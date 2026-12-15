@@ -536,7 +536,8 @@ class VoiceSession(private val app: SariApp) {
         }
     }
 
-    private fun showLive(user: Boolean, text: String) {
+    private fun showLive(user: Boolean, raw: String) {
+        val text = Spelling.display(raw)
         val l = _lines.value.toMutableList()
         if (l.isNotEmpty() && l.last().user == user && l.last().id == liveLineId) l[l.lastIndex] = l.last().copy(text = text.trim())
         else { val line = Line(user, text.trim()); liveLineId = line.id; l += line }
@@ -546,14 +547,24 @@ class VoiceSession(private val app: SariApp) {
     private var liveLineId = 0L
 
     private fun commitUser() {
-        val t = userBuf.toString().trim()
+        val t = Spelling.display(userBuf.toString().trim())
         val cid = currentChip().id
-        if (t.isNotEmpty()) app.scope.launch(Dispatchers.IO) { app.db.dao().insertMessage(ChatMessage(role = "user", text = t, chipId = cid)) }
+        val lineId = liveLineId
+        if (t.isNotEmpty()) app.scope.launch(Dispatchers.IO) {
+            val id = app.db.dao().insertMessage(ChatMessage(role = "user", text = t, chipId = cid))
+            // Konusma dokumundeki yazim hatalarini arka planda duzelt (sesli cevabi geciktirmez)
+            app.gemini.fixTranscript(t)?.let { fixed ->
+                if (fixed != t) {
+                    app.db.dao().updateMessageText(id, fixed)
+                    _lines.value = _lines.value.map { if (it.id == lineId) it.copy(text = fixed) else it }
+                }
+            }
+        }
         userBuf.clear(); liveLineId = 0L
     }
 
     private fun commitAssistant() {
-        val t = asstBuf.toString().trim()
+        val t = Spelling.display(asstBuf.toString().trim())
         val cid = currentChip().id
         if (t.isNotEmpty() && gate != false) app.scope.launch(Dispatchers.IO) { app.db.dao().insertMessage(ChatMessage(role = "sari", text = t, chipId = cid)) }
         asstBuf.clear(); liveLineId = 0L

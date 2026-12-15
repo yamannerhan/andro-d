@@ -118,3 +118,13 @@ class DeliTest {
         assertEquals("deli", com.erhanyaman.sari.license.PassCodec.CHIPS.last())
     }
 }
+
+class SpellingTest {
+    @Test fun nameShownAsEroai() {
+        assertEquals("EROAİ hazır", com.erhanyaman.sari.live.Spelling.display("Eroeyay hazır"))
+        assertEquals("Ben EROAİ.", com.erhanyaman.sari.live.Spelling.display("Ben Ero-ey-ay."))
+        assertEquals("EROAİ'yi seviyorum", com.erhanyaman.sari.live.Spelling.display("EROEYAY'yi seviyorum"))
+        assertEquals("Bugün hava güzel", com.erhanyaman.sari.live.Spelling.display("Bugün hava güzel"))
+        assertTrue(com.erhanyaman.sari.live.DeliSfx.KINDS.size >= 25)
+    }
+}

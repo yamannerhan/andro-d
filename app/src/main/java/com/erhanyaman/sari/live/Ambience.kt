@@ -19,7 +19,8 @@ class Ambience(private val app: SariApp) {
         fun forChip(id: String): Int = when (id) {
             "falci" -> R.raw.amb_mistik
             "dede" -> R.raw.amb_ates
-            "cocuk", "deli" -> R.raw.amb_oyun
+            "cocuk" -> R.raw.amb_oyun
+            "deli" -> R.raw.amb_deli
             "sporcu" -> R.raw.amb_enerji
             "diyetisyen" -> R.raw.amb_orman
             "ogretmen", "teknoloji" -> R.raw.amb_odak

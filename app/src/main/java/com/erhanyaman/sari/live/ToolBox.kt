@@ -101,6 +101,8 @@ class ToolBox(private val app: SariApp) {
                 mapOf("karakter" to ("STRING" to "Karakter kimliği: erhan, lina, dede, doktor, diyetisyen, sporcu, ogretmen, avukat, falci, cocuk, teknoloji, uzman")), listOf("karakter")))
             .put(fn("efekt", "Ses efekti çalar (DELİ karakteri için). Konuşmanın arasına sıraya girer.", mapOf("tur" to ("STRING" to "Efekt türü")), listOf("tur"),
                 mapOf("tur" to DeliSfx.KINDS)))
+            .put(fn("deli_radyo", "DELİ FM: gerçek müzik açar (YouTube Music/Spotify/YouTube'da bulup çalar).", mapOf("tur" to ("STRING" to "Müzik türü"), "sarki" to ("STRING" to "İsteğe bağlı şarkı/sanatçı adı")), listOf("tur"),
+                mapOf("tur" to listOf("ankara", "roman", "ciftetelli", "damar", "korku", "neseli", "sarki"))))
             .put(fn("fotograf_iste", "Kahve falı, el falı veya görsel isteyen her yorum için kullanıcıdan fotoğraf ister; ekranda kamera ve galeri seçenekleri açılır. Fotoğraf gelene kadar yorum YAPMA.",
                 mapOf("tur" to ("STRING" to "Fotoğraf türü")), listOf("tur"), mapOf("tur" to listOf("kahve", "el", "diger"))))
             .put(fn("guncelleme_kontrol", "EROAİ için yeni sürüm olup olmadığını GitHub'dan kontrol eder."))
@@ -164,6 +166,22 @@ class ToolBox(private val app: SariApp) {
             }
             "ilerleme_oku" -> ok(com.erhanyaman.sari.data.Progress.summary(com.erhanyaman.sari.data.Progress.list(app, app.chips.active.value.id)).ifBlank { "Henüz ilerleme kaydı yok." })
             "efekt" -> if (!app.settings.deliSfx) ok("Efektler kapalı.") else if (app.voice.playEffect(a.optString("tur"))) ok("çalındı") else ok("Bilinmeyen efekt.")
+            "deli_radyo" -> {
+                val q = a.optString("sarki").ifBlank {
+                    when (a.optString("tur")) {
+                        "ankara" -> listOf("ankara oyun havası", "ankara havaları oyun", "ankara misket").random()
+                        "roman" -> listOf("roman havası", "roman havası oyun", "9/8 roman havası").random()
+                        "ciftetelli" -> "çiftetelli oyun havası"
+                        "damar" -> listOf("damar arabesk şarkılar", "arabesk damar").random()
+                        "korku" -> "korku müziği gerilim"
+                        else -> listOf("türkçe oynak şarkılar", "eğlenceli türkçe pop").random()
+                    }
+                }
+                app.voice.playEffect("radyo")
+                app.voice.mediaTouchedAt = System.currentTimeMillis()
+                app.scope.launch { kotlinx.coroutines.delay(1800); app.control.play(q) }
+                ok("DELİ FM açılıyor: \"$q\" aranıp çalınacak. Kısa, komik bir radyocu anonsu yap ve sus; müzik başlayınca konuşmayı bırak.")
+            }
             "fotograf_iste" -> {
                 photoRequest.value = a.optString("tur", "diger")
                 ok("Ekranda kamera ve galeri seçenekleri açıldı. Kullanıcıya fotoğrafı nasıl çekeceğini tek cümleyle söyle (kahve: fincanın içi yukarıdan, aydınlık; el: avuç içi açık, düz ışıkta). Fotoğraf gelince gördüklerine göre yorumla.")

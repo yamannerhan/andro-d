@@ -10,7 +10,8 @@ import kotlin.math.sin
  * Konusma oynaticisinin kuyruguna eklenir; boylece konusmayla CAKISMAZ ve onu kesmez.
  */
 object DeliSfx {
-    val KINDS = listOf("korna", "tren", "kahkaha", "aglama", "islik", "boing", "sasirma", "robot", "uzayli", "fren", "davul")
+    val KINDS = listOf("korna", "tren", "kahkaha", "aglama", "islik", "boing", "sasirma", "robot", "uzayli", "fren", "davul",
+        "kikirdama", "kayak", "korku", "ciglik", "kosma", "oturma", "gegirme", "alkis", "horlama", "oksuruk", "kapi", "zil", "patlama", "sihir", "radyo")
     private const val R = 24000
     private val cache = HashMap<String, ByteArray>()
 
@@ -37,7 +38,8 @@ object DeliSfx {
 
     private fun synth(k: String): FloatArray {
         val len = when (k) { "korna" -> 0.9; "tren" -> 1.8; "kahkaha" -> 1.6; "aglama" -> 1.7; "islik" -> 1.1; "boing" -> 0.8; "sasirma" -> 0.6
-            "robot" -> 1.2; "uzayli" -> 1.4; "fren" -> 1.1; else -> 1.0 }
+            "robot" -> 1.2; "uzayli" -> 1.4; "fren" -> 1.1; "kikirdama" -> 1.2; "kayak" -> 1.0; "korku" -> 2.0; "ciglik" -> 1.1; "kosma" -> 1.6
+            "oturma" -> 0.7; "gegirme" -> 0.9; "alkis" -> 2.0; "horlama" -> 2.4; "oksuruk" -> 0.9; "kapi" -> 1.4; "zil" -> 1.2; "patlama" -> 1.4; "sihir" -> 1.2; "radyo" -> 1.6; else -> 1.0 }
         val n = (len * R).toInt()
         val out = FloatArray(n)
         var ph = 0.0; var ph2 = 0.0
@@ -78,6 +80,35 @@ object DeliSfx {
                     v = (sin(ph) * 0.7 + sin(ph2) * 0.3) * e }
                 "fren" -> { val f = 1900.0 - 900.0 * t / len; ph += 2 * PI * f / R
                     lp = lp * 0.7f + noise() * 0.3f; v = (sin(ph) * 0.5 + lp * 0.8) * e }
+                "kikirdama" -> { // hihihi: hizli, tiz kikirdama
+                    val p = (t * 11) % 1.0; val f0 = 620.0 + 80 * sin(2 * PI * 3 * t); ph += 2 * PI * f0 / R
+                    v = (sin(ph) * 0.7 + noise() * 0.2) * (if (p < 0.45) sin(PI * p / 0.45) else 0.0) * e
+                }
+                "kayak" -> { lp = lp * 0.85f + noise() * 0.15f; val sw = sin(PI * t / len); v = lp * 2.5 * sw * (1 + 0.5 * sin(2 * PI * 3 * t)) }
+                "korku" -> { // gerilim: uyumsuz alcak akor + titreyen tiz ses
+                    v = (sin(2 * PI * 55.0 * t) + sin(2 * PI * 58.3 * t) + sin(2 * PI * 82.4 * t) * 0.6) * 0.35 * e +
+                        sin(2 * PI * (1250.0 + 60 * sin(2 * PI * 7 * t)) * t) * 0.18 * (t / len) * e
+                }
+                "ciglik" -> { val f = 900.0 + 500 * sin(PI * t / len) + 40 * sin(2 * PI * 9 * t); ph += 2 * PI * f / R
+                    v = ((ph / (2 * PI)) % 1.0 * 2 - 1) * 0.6 * e + noise() * 0.25 * e }
+                "kosma" -> { val p = (t * 6) % 1.0; lp = lp * 0.6f + noise() * 0.4f; v = (lp * 2 + sin(2 * PI * 90 * t) * 0.6) * exp(-p * 18) * e }
+                "oturma" -> { val d = t - 0.05; v = if (d > 0) sin(2 * PI * 70 * d) * exp(-d * 9) + noise() * exp(-d * 25) * 0.5 else 0.0 }
+                "gegirme" -> { val f = 95.0 - 25 * t / len + 12 * sin(2 * PI * 23 * t); ph += 2 * PI * f / R
+                    v = ((ph / (2 * PI)) % 1.0 * 2 - 1) * (0.7 + 0.3 * noise()) * e }
+                "alkis" -> { var c = 0.0; for (j in 0 until 6) { val p = (t * (5.3 + j * 0.7) + j * 0.17) % 1.0; c += noise() * exp(-p * 40) }; v = c * 0.4 * e }
+                "horlama" -> { val br = (t / 1.2) % 1.0; lp = lp * 0.8f + noise() * 0.2f
+                    v = (lp * 3 + sin(2 * PI * 70 * t) * 0.4) * sin(PI * br).coerceAtLeast(0.0) * (if (br < 0.6) 1.0 else 0.2) * e }
+                "oksuruk" -> { var c = 0.0; for (t0 in listOf(0.0, 0.3)) { val d = t - t0; if (d > 0) c += noise() * exp(-d * 14) + sin(2 * PI * 180 * d) * exp(-d * 18) * 0.5 }; v = c * e }
+                "kapi" -> { val f = 420.0 + 300 * sin(2 * PI * 0.6 * t) + 40 * sin(2 * PI * 31 * t); ph += 2 * PI * f / R
+                    v = ((ph / (2 * PI)) % 1.0 * 2 - 1) * 0.5 * e * (0.5 + 0.5 * sin(2 * PI * 17 * t)) }
+                "zil" -> { v = (sin(2 * PI * 1320.0 * t) + sin(2 * PI * 1760.0 * t) * 0.6) * (if ((t * 12).toInt() % 2 == 0) 1.0 else 0.3) * e }
+                "patlama" -> { lp = lp * 0.93f + noise() * 0.07f; v = (lp * 6 + sin(2 * PI * 45 * t) * exp(-t * 4)) * exp(-t * 3.5) }
+                "sihir" -> { var c = 0.0; for (j in 0 until 6) { val d = t - j * 0.12; if (d > 0) c += sin(2 * PI * (1200.0 + j * 220) * d) * exp(-d * 8) }; v = c * 0.4 }
+                "radyo" -> { // radyo jingle: tarama cizirtisi + uc notali anons
+                    v = if (t < 0.5) { lp = lp * 0.5f + noise() * 0.5f; lp * 0.6 * (0.5 + 0.5 * sin(2 * PI * 40 * t)) }
+                    else { val n2 = listOf(523.3, 659.3, 784.0, 1046.5); val idx = ((t - 0.5) / 0.25).toInt().coerceAtMost(3); val d = (t - 0.5) % 0.25
+                        (sin(2 * PI * n2[idx] * t) + sin(2 * PI * n2[idx] * 2 * t) * 0.3) * exp(-d * 4) * e }
+                }
                 else -> { // davul: ba-dum-tss
                     fun kick(t0: Double, f: Double): Double { val d = t - t0; return if (d < 0) 0.0 else sin(2 * PI * f * d * (1 + exp(-d * 30))) * exp(-d * 10) }
                     val cym = t - 0.42

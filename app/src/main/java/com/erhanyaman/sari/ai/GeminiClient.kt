@@ -193,6 +193,24 @@ class GeminiClient(
         }
     }
 
+    /** Konusma dokumunu (Turkce) yazim kurallarina gore duzeltir; anlam degistirmez. Hata olursa null. */
+    suspend fun fixTranscript(t: String): String? = withContext(Dispatchers.IO) {
+        if (t.length < 4 || apiKey == null) return@withContext null
+        runCatching {
+            val key = apiKey!!
+            val model = ensureModel()
+            val body = JSONObject()
+                .put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text",
+                    "Sana sesli konuşmanın otomatik yazıya dökümü verilecek. Türkçe yazım, noktalama ve büyük-küçük harf hatalarını düzelt; yanlış duyulmuş kelimeleri bağlama göre en olası doğru Türkçe kelimeyle değiştir. Anlamı, kelime sırasını ve üslubu DEĞİŞTİRME, ekleme yapma. Uygulamanın adı EROAİ diye yazılır. Yalnızca düzeltilmiş metni yaz.")))))
+                .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", t)))))
+                .put("generationConfig", JSONObject().put("temperature", 0.0).put("maxOutputTokens", 400).apply {
+                    if (model.contains("2.5") && model.contains("flash")) put("thinkingConfig", JSONObject().put("thinkingBudget", 0))
+                })
+            val req = Request.Builder().url("$base/models/$model:generateContent").header("x-goog-api-key", key).post(body.toString().toRequestBody(json)).build()
+            http.newCall(req).execute().use { r -> if (!r.isSuccessful) null else parseReply(r.body?.string() ?: "").text.trim().takeIf { it.isNotBlank() && it.length < t.length * 2 + 20 } }
+        }.getOrNull()
+    }
+
     /**
      * Akan cevap (SSE): metin parca parca gelir, [onDelta] her parcada o ana kadarki metinle cagrilir.
      * Hata olursa normal generate'e (otomatik tekrarli) duser.

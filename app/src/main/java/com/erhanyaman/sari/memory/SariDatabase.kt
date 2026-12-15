@@ -47,6 +47,7 @@ interface SariDao {
     @Query("SELECT * FROM messages ORDER BY time DESC, id DESC LIMIT :n") suspend fun lastMessages(n: Int): List<ChatMessage>
     @Query("SELECT * FROM messages WHERE chipId = :chip ORDER BY time DESC, id DESC LIMIT :n") suspend fun lastMessages(chip: String, n: Int): List<ChatMessage>
     @Insert suspend fun insertMessage(m: ChatMessage): Long
+    @Query("UPDATE messages SET text = :text WHERE id = :id") suspend fun updateMessageText(id: Long, text: String)
     @Query("DELETE FROM messages") suspend fun clearMessages()
     @Query("DELETE FROM messages WHERE chipId = :chip") suspend fun clearMessages(chip: String)
     @Query("DELETE FROM notes WHERE kind = :kind") suspend fun clearNotes(kind: String)

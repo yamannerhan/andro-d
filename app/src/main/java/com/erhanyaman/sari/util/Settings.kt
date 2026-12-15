@@ -111,6 +111,7 @@ class Settings(context: Context) {
     var hudRing: Boolean get() = b("hud_ring", true); set(v) = setB("hud_ring", v)
     var deliSfx: Boolean get() = b("deli_sfx", true); set(v) = setB("deli_sfx", v)
     var deliScreenFx: Boolean get() = b("deli_fx", true); set(v) = setB("deli_fx", v)
+    var fastVoice: Boolean get() = b("fast_voice", true); set(v) = setB("fast_voice", v)
     var autoListen: Boolean get() = b("auto_listen", true); set(v) = setB("auto_listen", v)
     var micGain: Float get() = p.getFloat("mic_gain2", 1.5f); set(v) { p.edit().putFloat("mic_gain2", v).apply(); bump() }
     var noiseGate: Boolean get() = b("noise_gate", true); set(v) = setB("noise_gate", v)

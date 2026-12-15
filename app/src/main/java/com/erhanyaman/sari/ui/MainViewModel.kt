@@ -87,10 +87,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     .dropWhile { !it.user }
                 streaming = ""
                 val ans = app.textAI.chat(system, hist, search = app.textAI.active() == TextAI.Provider.GEMINI && needsSearch(t)) { partial ->
-                    streaming = partial.replace(Regex("\\[\\[UZMAN:[^]]*]]?"), "")
+                    streaming = com.erhanyaman.sari.live.Spelling.display(partial.replace(Regex("\\[\\[UZMAN:[^]]*]]?"), ""))
                 }
                 val m = Regex("\\[\\[UZMAN:([a-zA-Z0-9_]+)]]").find(ans.text)
-                val clean = ans.text.replace(Regex("\\[\\[UZMAN:[^]]*]]"), "").trim()
+                val clean = com.erhanyaman.sari.live.Spelling.display(ans.text.replace(Regex("\\[\\[UZMAN:[^]]*]]"), "").trim())
                 dao.insertMessage(ChatMessage(role = "sari", text = clean, chipId = chip.id, sources = ans.sources.joinToString("\n") { "${it.title}\t${it.url}" }))
                 if (app.settings.expertRouting) m?.groupValues?.get(1)?.let { id -> app.chips.byId(id)?.takeIf { it.id != chip.id }?.let { suggested = it } }
             } catch (e: Exception) {

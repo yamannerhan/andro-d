@@ -262,6 +262,8 @@ fun SoundPage(vm: MainViewModel) {
     SectionLabel("Dinleme")
     Panel {
         SwitchLine("Otomatik dinle (bas-konuş yok)", remember(tick) { s.autoListen }) { s.autoListen = it }
+        SwitchLine("Hızlı cevap modu", remember(tick) { s.fastVoice }) { s.fastVoice = it; vm.app.voice.restartForChip() }
+        Hint("Açıkken sesli konuşmada cevap, sen susar susmaz gelir. Kapalıysa sesli konuşmada da seçtiğin yapay zekâ (ör. ChatGPT) düşünür; bu biraz gecikme ekler.")
         Hint("Açıkken uygulama açılınca EROAİ kendiliğinden dinlemeye başlar; konuşman yeterli.")
         Text("Mikrofon hassasiyeti", color = Color.White)
         Row(verticalAlignment = Alignment.CenterVertically) {

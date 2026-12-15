@@ -33,5 +33,12 @@ object Universe {
         else -> SFX_BASE + " Arada bir, en komik anlarda kullan (birkaç cümlede bir); her cümlede kullanma."
     }
 
-    private const val SFX_BASE = "SES EFEKTLERİ: 'efekt' aracı gerçek bir ses çalar (konuşmanın arasına, sıraya girer, sesini bölmez). Türler: korna (DÜÜÜÜT), tren (ÇUF ÇUF), kahkaha, aglama, islik, boing (çizgi film yay), sasirma, robot, uzayli, fren (kayma), davul (ba dum tss). Bağlama uygun seç: şaka bitince davul, şaşırınca sasirma, araba/acele lafında korna veya fren, yolculukta tren, uzay lafında uzayli. Efekti çaldıysan aynı sesi ağzınla taklit etme."
+    private const val SFX_BASE = "SES EFEKTLERİ: 'efekt' aracı gerçek bir ses çalar (konuşmanın arasına, sıraya girer, sesini bölmez). Türler: korna (DÜÜÜÜT), tren (ÇUF ÇUF), kahkaha, kikirdama, aglama, islik, boing, sasirma, robot, uzayli, fren, davul (ba dum tss), kayak (kayma vuuş), korku (gerilim), ciglik, kosma (koşan ayak sesi), oturma (pat diye oturma), gegirme, alkis, horlama, oksuruk, kapi (gıcırtı), zil, patlama, sihir, radyo (anons jingle). Bağlama uygun seç: şaka bitince davul, şaşırınca sasirma, kaçarken kosma, korkunç hikâyede korku/ciglik, yorgunken horlama, yemek lafında gegirme, başarıda alkis, radyo anonsunda radyo. Efekti çaldıysan aynı sesi ağzınla taklit etme."
+}
+
+
+/** Ekranda yazim: ad her zaman "EROAİ" yazilir (sesli okunusu "Eroeyay"). */
+object Spelling {
+    private val name = Regex("\\b(ero[\\s-]?e[iy]?[\\s-]?ay|eroey[\\s-]?ay|ero[\\s-]?ai|ero ey ay|eroeyay|eroai|eroaı|ero aı)\\b", RegexOption.IGNORE_CASE)
+    fun display(t: String): String = name.replace(t, "EROAİ")
 }
