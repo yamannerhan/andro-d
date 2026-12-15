@@ -98,6 +98,17 @@ jobs:
             app/build/reports/
             app/build/test-results/
 
+      - name: Derleme ciktisini build-output dalina koy
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          mkdir -p /tmp/bo && cp out/*.apk /tmp/bo/ && cp $BT/lib/apksigner.jar /tmp/bo/
+          cd /tmp/bo
+          git init -q -b build-output
+          git config user.name "github-actions"; git config user.email "actions@github.com"
+          git add -A && git commit -q -m "APK 1.0.$VERSION_CODE"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" build-output
+
       - name: GitHub Release yayinla (uygulama ici guncelleme kaynagi)
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.sign.outputs.signed == 'true'
         env:
