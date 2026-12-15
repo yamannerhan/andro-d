@@ -28,7 +28,7 @@ class LiveProtocolTest {
         assertTrue(s.has("contextWindowCompression") && s.has("sessionResumption"))
         assertEquals(2, s.getJSONArray("tools").length())
         val noSearch = LiveProtocol.setup("x", "Puck", "s", JSONArray(), "h1", false).getJSONObject("setup")
-        assertEquals(1, noSearch.getJSONArray("tools").length())
+        assertTrue("bos arac listesi gonderilmez", !noSearch.has("tools"))
         assertEquals("h1", noSearch.getJSONObject("sessionResumption").getString("handle"))
     }
 
