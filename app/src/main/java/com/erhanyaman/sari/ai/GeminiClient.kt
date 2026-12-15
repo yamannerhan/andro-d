@@ -201,7 +201,7 @@ class GeminiClient(
             val model = ensureModel()
             val body = JSONObject()
                 .put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text",
-                    "Sana sesli konuşmanın otomatik yazıya dökümü verilecek. Türkçe yazım, noktalama ve büyük-küçük harf hatalarını düzelt; yanlış duyulmuş kelimeleri bağlama göre en olası doğru Türkçe kelimeyle değiştir. Anlamı, kelime sırasını ve üslubu DEĞİŞTİRME, ekleme yapma. Uygulamanın adı EROAİ diye yazılır. Yalnızca düzeltilmiş metni yaz.")))))
+                    "Sana sesli konuşmanın otomatik yazıya dökümü verilecek. Türkçe yazım, noktalama ve büyük-küçük harf hatalarını düzelt; yanlış duyulmuş kelimeleri bağlama göre en olası doğru Türkçe kelimeyle değiştir. Anlamı, kelime sırasını ve üslubu DEĞİŞTİRME, ekleme yapma. Uygulamanın adı EROAİ diye yazılır. Yalnızca düzeltilmiş metni yaz."))))
                 .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", t)))))
                 .put("generationConfig", JSONObject().put("temperature", 0.0).put("maxOutputTokens", 400).apply {
                     if (model.contains("2.5") && model.contains("flash")) put("thinkingConfig", JSONObject().put("thinkingBudget", 0))
