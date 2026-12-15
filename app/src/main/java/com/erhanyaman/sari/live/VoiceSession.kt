@@ -73,6 +73,7 @@ class VoiceSession(private val app: SariApp) {
 
     /** Konusmayi durdur: calan sesi keser, bu turun geri kalanini atar; oturum ve mikrofon acik kalir. */
     fun stopSpeaking() {
+        narrating = false
         player.flush()
         held.clear()
         discardTurn = true
@@ -93,6 +94,10 @@ class VoiceSession(private val app: SariApp) {
     private val asstBuf = StringBuilder()
     private var lastReplyEnd = 0L
     @Volatile private var speakerMute = false
+    /** Uzun anlatim (hikaye/masal/ders): anlatirken mikrofon sesi gonderilmez, parca bitince otomatik devam edilir. */
+    @Volatile private var narrating = false
+    private var continuations = 0
+    private var resumeNarration = false
 
     // Yalniz adini duyunca cevap ver: karar verilene kadar ses bekletilir
     private val held = ArrayList<ByteArray>()
@@ -106,7 +111,8 @@ class VoiceSession(private val app: SariApp) {
 
     private val mic = Mic { buf, n, rms ->
         if (!client.setupDone) return@Mic
-        val muted = speakerMute && (player.playing || player.pending)
+        val busy = player.playing || player.pending || _state.value == LiveState.SPEAKING || _state.value == LiveState.THINKING
+        val muted = (speakerMute && (player.playing || player.pending)) || (narrating && busy)
         _level.value = if (muted) _level.value else maxOf(rms, _level.value * 0.6f)
         if (!muted) client.send(LiveProtocol.audio(buf, n))
     }
@@ -151,8 +157,16 @@ class VoiceSession(private val app: SariApp) {
     /** Karakter degisince (konusma kapaliyken) yeni karakter kendi sesiyle kisa bir karsilama yapar. */
     fun greet(chip: Chip) {
         if (!app.settings.greetOnSwitch || !_soundOn.value) return
-        val p = com.erhanyaman.sari.data.Personal.address(app)
+        val p = com.erhanyaman.sari.data.Personal.address(app, chip.id)
         oneShot(chip, "Adın ${chip.name} (${chip.title}). Kişiliğin: ${chip.persona}\nŞimdi kullanıcı seni yeni taktı. Onu kendi tarzında, Türkçe, tek kısa ve sıcak cümleyle selamla (ona \"$p\" diye hitap et) ve ne konuda yardım edebileceğini söyle. Başka bir şey söyleme.", "Selamla.")
+    }
+
+    /** Acilista ERHAN AI kendini sesli tanitir. */
+    fun welcome() {
+        if (wanted || !_soundOn.value || app.gemini.apiKey == null) return
+        val erhan = app.chips.byId("erhan") ?: return
+        val p = com.erhanyaman.sari.data.Personal.address(app, "erhan")
+        oneShot(erhan, "Sen ERHAN AI'sın; ERHAN YAMAN'ın tasarladığı kişisel yapay zekâ asistanı. Doğal, sıcak bir erkek sesiyle Türkçe, tek kısa cümleyle \"ERHAN AI hazır\" de ve kullanıcıyı \"$p\" diye selamla. Başka bir şey söyleme.", "Açılış selamı.")
     }
 
     /** ERHAN'in sesiyle kisa duyuru (or. guncelleme). */
@@ -194,6 +208,7 @@ class VoiceSession(private val app: SariApp) {
     private fun currentChip(): Chip = introChip ?: app.chips.active.value
 
     fun stop(sound: Boolean = true) {
+        if (!app.inForeground) app.ambience.stop()
         wanted = false
         introChip = null
         oneShotPrompt = null
@@ -270,7 +285,7 @@ class VoiceSession(private val app: SariApp) {
         val recent = if (!withHistory) "" else dao.lastMessages(chip.id, 16).reversed().joinToString("\n") { (if (it.role == "user") "Kullanıcı: " else "Sen: ") + it.text.take(600) }
         val lang = if (app.settings.replyLanguage == "en") "Always answer in English." else "Her zaman Türkçe konuş (kullanıcı başka dilde konuşmanı istemedikçe; dil derslerinde hedef dili kullanabilirsin)."
         val date = SimpleDateFormat("d MMMM yyyy EEEE, HH:mm", Locale("tr")).format(Date())
-        val user = com.erhanyaman.sari.data.Personal.address(app)
+        val user = com.erhanyaman.sari.data.Personal.address(app, chip.id)
         val personal = com.erhanyaman.sari.data.Personal.promptBlock(app, chip.id)
         val others = app.chips.chips.value.filter { it.id != chip.id }
             .joinToString("\n") { "- ${it.id} (${it.name}, ${it.title}${if (it.premium) ", Premium" else ""}): ${it.expertise.take(140)}" }
@@ -281,7 +296,8 @@ class VoiceSession(private val app: SariApp) {
             appendLine("Uzmanlığın: ${chip.expertise}")
             appendLine(lang)
             appendLine("Gerçek bir insan gibi doğal konuş: kısa cümleler, doğal tonlama, yerinde duygu. Liste, madde işareti, emoji, link veya markdown okuma. Günlük sohbette cevapların 1-3 cümle olsun.")
-            appendLine("UZUN ANLATIM: Hikâye, masal, ders veya uzun açıklama istenirse yarıda KESME; sonuna kadar anlat. Çok uzunsa bölüm bölüm, ara vermeden ve \"devam edeyim mi\" diye sormadan sürdür. Kullanıcı araya girerse dur, sonra \"kaldığımız yerden devam edeyim mi?\" diye sor.")
+            appendLine(Narration.RULE)
+            appendLine("TELEFON KONTROLÜ: \"YouTube'da X aç/ara\" → uygulamada_ara; \"notlara şunu yaz\" → uygulamaya_yaz; \"YouTube'u/notları kapat\" → uygulama_kapat; \"müziği durdur/devam ettir/sonraki\" → medya; \"Instagram'ı aç\" → uygulama_ac; WhatsApp mesajı → whatsapp_mesaj (onaylı). İşlemi yaptıktan sonra sonucu tek cümleyle söyle.")
             if (chip.general) {
                 appendLine("Genel asistansın; her konuda yardım edebilirsin. Kullanıcı açıkça bir uzman isterse ya da konu derin uzmanlık gerektiriyorsa (ayrıntılı diyet planı, antrenman programı, rüya/fal yorumu, ders anlatımı, hukuki belge incelemesi, sağlık şikâyeti) uygun karakteri kısaca öner.")
             } else {
@@ -312,7 +328,7 @@ class VoiceSession(private val app: SariApp) {
                 retries = 0
                 _error.value = ""
                 app.logger.log("canli", "Bağlandı: $currentModel, ses ${app.chips.active.value.voice}, zeka: ${relay?.title ?: "Gemini"}")
-                if (retries == 0 && introChip == null) app.inbox.notify("baglanti", "Gemini ses bağlantısı başarılı", "Zeka motoru: ${relay?.title ?: "Gemini"}", key = "conn:" + (System.currentTimeMillis() / 3_600_000))
+                if (retries == 0 && introChip == null) app.inbox.notify("baglanti", "Gemini ses bağlantısı başarılı", "Zeka motoru: ${relay?.title ?: "Gemini"}", key = "conn:first")
                 speakerMute = !AudioRoute.headsetConnected(app)
                 if (introChip == null && _micOn.value && !mic.start()) { _error.value = "Mikrofon açılamadı (izin veya başka uygulama kullanıyor)."; app.sfx.error(); stop(false); _state.value = LiveState.ERROR; return }
                 setState(LiveState.LISTENING)
@@ -320,6 +336,10 @@ class VoiceSession(private val app: SariApp) {
                     speakerMute = true
                     lastReplyEnd = System.currentTimeMillis()
                     client.send(LiveProtocol.text(oneShotMsg))
+                } else if (resumeNarration) {
+                    resumeNarration = false
+                    client.send(LiveProtocol.text(Narration.CONTINUE))
+                    setState(LiveState.THINKING)
                 } else if (greetOnConnect) {
                     greetOnConnect = false
                     lastReplyEnd = System.currentTimeMillis()
@@ -337,6 +357,7 @@ class VoiceSession(private val app: SariApp) {
                 discardTurn = false
                 if (asstBuf.isNotEmpty()) commitAssistant()
                 userBuf.append(e.text)
+                if (Narration.isRequest(userBuf.toString())) { narrating = true; continuations = 0; app.ambience.storyHint(userBuf.toString()) }
                 app.tools.lastUserUtterance = userBuf.toString()
                 app.tools.lastUserUtteranceAt = System.currentTimeMillis()
                 showLive(true, userBuf.toString())
@@ -354,9 +375,17 @@ class VoiceSession(private val app: SariApp) {
             is LiveProtocol.Event.OutputText -> {
                 if (userBuf.isNotEmpty()) commitUser()
                 asstBuf.append(e.text)
+                if (narrating && asstBuf.length in 40..400) app.ambience.storyHint(asstBuf.toString())
                 if (gate != false && !discardTurn) showLive(false, asstBuf.toString())
             }
             LiveProtocol.Event.Interrupted -> {
+                if (narrating && continuations < 15) {
+                    // Anlatim kesildiyse (gurultu vb.) kaldigi yerden surdur
+                    app.logger.log("canli", "Anlatım kesildi, devam ettiriliyor.")
+                    commitAssistant(); continuations++
+                    client.send(LiveProtocol.text(Narration.CONTINUE))
+                    return
+                }
                 player.flush()
                 held.clear()
                 commitAssistant()
@@ -369,8 +398,20 @@ class VoiceSession(private val app: SariApp) {
                     app.scope.launch { while (player.playing || player.pending) delay(200); delay(400); if (introChip != null) stop(sound = false) }
                     return
                 }
+                val said = asstBuf.toString()
                 commitUser(); commitAssistant()
                 gate = null; held.clear()
+                if (narrating) {
+                    if (Narration.wantsContinue(said) && continuations < 15) {
+                        continuations++
+                        app.scope.launch {
+                            // Bu parcanin sesi bitmeden yeni parca istenir; bosluk olmasin diye hemen gonder
+                            client.send(LiveProtocol.text(Narration.CONTINUE))
+                        }
+                        return
+                    }
+                    narrating = false
+                }
                 lastReplyEnd = System.currentTimeMillis()
                 if (!player.playing && !player.pending) setState(LiveState.LISTENING)
             }
@@ -525,6 +566,7 @@ class VoiceSession(private val app: SariApp) {
                 if (!wasSetup) resumeHandle = null
                 retries++
                 if (introChip != null) { stop(sound = false); return }
+                if (narrating && wasSetup) resumeNarration = true
                 if (retries > 40) { fail(LiveProtocol.closeReason(code, reason)); return }
                 setState(LiveState.CONNECTING)
                 val wait = when { wasSetup && code == 1000 -> 150L; retries <= 2 -> 600L; retries <= 5 -> 2000L; else -> 8000L }

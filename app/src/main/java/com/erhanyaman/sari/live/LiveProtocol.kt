@@ -51,10 +51,10 @@ object LiveProtocol {
         if (vad) {
             // Hizli konusma algilama: konusma baslangicini hassas yakala, kisa sessizlikte cevaba gec
             setup.put("realtimeInputConfig", JSONObject().put("automaticActivityDetection", JSONObject()
-                .put("startOfSpeechSensitivity", "START_SENSITIVITY_HIGH")
+                .put("startOfSpeechSensitivity", "START_SENSITIVITY_LOW")
                 .put("endOfSpeechSensitivity", "END_SENSITIVITY_HIGH")
                 .put("prefixPaddingMs", 120)
-                .put("silenceDurationMs", 550)))
+                .put("silenceDurationMs", 600)))
         }
         return JSONObject().put("setup", setup)
     }

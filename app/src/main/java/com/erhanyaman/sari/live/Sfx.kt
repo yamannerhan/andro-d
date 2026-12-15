@@ -95,6 +95,31 @@ class Sfx(private val ctx: Context, private val settings: Settings) {
         }.start()
     }
 
+    /** Acilis sesi: alcak guc yukselmesi + parilti + akor (yaklasik 2.4 sn). */
+    fun intro() {
+        if (!settings.sfxOn) return
+        Thread {
+            val n = 2400 * rate / 1000
+            val out = ShortArray(n)
+            var ph = 0.0
+            for (i in 0 until n) {
+                val t = i.toDouble() / rate
+                var x = 0.0
+                // guc yukselmesi (55 Hz -> 220 Hz)
+                if (t < 1.1) { ph += 2 * PI * (55.0 + 165.0 * (t / 1.1) * (t / 1.1)) / rate; x += sin(ph) * 0.45 * (t / 1.1) * (1 - maxOf(0.0, (t - 0.9) / 0.2)) }
+                // goz parlamasi "cin" (0.85 sn)
+                val te = t - 0.85
+                if (te > 0) x += (sin(2 * PI * 1318.5 * te) * 0.25 + sin(2 * PI * 1975.5 * te) * 0.12) * exp(-4.5 * te)
+                // akor (1.05 sn): La minor -> guclu
+                val ta = t - 1.05
+                if (ta > 0) x += (sin(2 * PI * 220.0 * ta) + sin(2 * PI * 277.2 * ta) * 0.8 + sin(2 * PI * 329.6 * ta) * 0.7 + sin(2 * PI * 440.0 * ta) * 0.4) * 0.12 * exp(-1.4 * ta) * minOf(1.0, ta * 40)
+                val fade = minOf(1.0, (n - i) / (rate * 0.08))
+                out[i] = (x.coerceIn(-1.0, 1.0) * 32767 * 0.8 * fade).toInt().toShort()
+            }
+            playStatic(out, vol)
+        }.start()
+    }
+
     fun confirm() { if (settings.sfxOn) playStatic(tones(1318.5 to 70, 1760.0 to 110), vol) }
     fun error() { if (settings.sfxOn) playStatic(tones(392.0 to 140, 261.6 to 220, decay = 3.0), vol) }
     fun close() { if (settings.sfxOn) playStatic(tones(880.0 to 80, 587.3 to 140), vol * 0.8f) }

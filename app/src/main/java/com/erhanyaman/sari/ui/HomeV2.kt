@@ -59,6 +59,8 @@ import androidx.compose.material.icons.outlined.Handyman
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.Redeem
 import androidx.compose.material.icons.outlined.MailOutline
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.Palette
@@ -161,6 +163,7 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     var panel by remember { mutableStateOf<String?>(null) }
+    var quickSwitch by remember { mutableStateOf(false) }
     var input by rememberSaveable { mutableStateOf("") }
     val active = state != LiveState.OFF && state != LiveState.ERROR
     val ring = Color(chip.color)
@@ -175,6 +178,7 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
                 kotlinx.coroutines.delay(1500)
                 offer = r
                 app.settings.updateAnnounced = r.tag
+                app.updater.snooze()
                 app.voice.announce("ERHAN AI için yeni bir güncelleme geldi, sürüm ${r.tag.removePrefix("v")}. Ekrandaki Güncelle düğmesine basarsan hemen kurabilirim.")
             }
         }
@@ -229,6 +233,7 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
             // Isik ve karartma
             Box(Modifier.fillMaxWidth().height(heroH).background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.55f), 0.16f to Color.Transparent, 0.6f to Color.Transparent, 1f to Color.Black)))
             if (speaking) Box(Modifier.fillMaxWidth().height(heroH).background(Brush.radialGradient(listOf(GoldWarm.copy(alpha = 0.10f + level * 0.15f), Color.Transparent))))
+            if (app.settings.ambienceOn || chip.id == "falci") AmbientFx(chip.id, ring, Modifier.fillMaxWidth().height(heroH))
 
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
                 // --- Ust cubuk ---
@@ -287,12 +292,35 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
                 }
                 // --- Dalga cizgisi ---
                 Waveform(if (active) level.coerceAtLeast(0.15f) else 0.12f, GoldWarm, Modifier.fillMaxWidth().height(34.dp).padding(horizontal = 40.dp), bars = 61)
+                // --- Hizli karakter seridi ---
+                androidx.compose.animation.AnimatedVisibility(quickSwitch) {
+                    val all by app.chips.chips.collectAsState()
+                    androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp).background(Color(0xE6120B08), RoundedCornerShape(24.dp))
+                        .border(1.dp, GoldWarm.copy(alpha = 0.6f), RoundedCornerShape(24.dp)).padding(vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
+                        items(all.size) { i ->
+                            val c = all[i]
+                            val sel = c.id == chip.id
+                            Column(Modifier.width(56.dp).clip(RoundedCornerShape(12.dp)).clickable {
+                                quickSwitch = false
+                                vm.selectCharacter(c)
+                            }, horizontalAlignment = Alignment.CenterHorizontally) {
+                                Box {
+                                    Portrait(c, Modifier.size(46.dp).border(if (sel) 2.dp else 0.8.dp, if (sel) Color(c.color) else Color(0x66FFFFFF), CircleShape))
+                                    if (c.premium && !vm.canUse(c)) Text("👑", fontSize = 11.sp, modifier = Modifier.align(Alignment.TopEnd))
+                                }
+                                Text(c.name.substringBefore(' '), color = if (sel) Color(c.color) else Color.White, fontSize = 9.5.sp, maxLines = 1)
+                            }
+                        }
+                    }
+                }
                 // --- Mesaj kutusu ---
                 Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp).height(58.dp)
                     .background(Color(0xE6120B08), RoundedCornerShape(30.dp)).border(1.5.dp, Brush.horizontalGradient(listOf(GoldWarm.copy(alpha = 0.6f), GoldWarm, GoldWarm.copy(alpha = 0.6f))), RoundedCornerShape(30.dp))
                     .padding(start = 8.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(40.dp).border(1.2.dp, Color(0xFF8A8A8A), CircleShape).clip(CircleShape).clickable { nav.go("tools") }, contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.Add, "Araçlar", tint = Color.White)
+                    // Hizli karakter/ses degistirme: kucuk amblem, dokununca karakter seridi acilir
+                    Box(Modifier.size(42.dp).border(1.6.dp, ring, CircleShape).clip(CircleShape).clickable { quickSwitch = !quickSwitch }, contentAlignment = Alignment.Center) {
+                        Portrait(chip, Modifier.fillMaxSize())
                     }
                     Box(Modifier.padding(horizontal = 8.dp).width(1.dp).fillMaxHeight(0.6f).background(Color(0x55FFFFFF)))
                     Box(Modifier.weight(1f)) {
@@ -433,7 +461,8 @@ private fun AppDrawer(vm: MainViewModel, nav: Nav, close: () -> Unit) {
                 Triple(Icons.Outlined.RecordVoiceOver, "Ses Profilleri", "profiles"), Triple(Icons.Outlined.SupportAgent, "Uzmanlar", "experts"),
                 Triple(Icons.Outlined.FitnessCenter, "Spor & Diyet", "sport"), Triple(Icons.Outlined.Favorite, "Sağlık", "health"),
                 Triple(Icons.Outlined.School, "Eğitim", "edu"), Triple(Icons.Outlined.Celebration, "Eğlence", "fun"),
-                Triple(Icons.Outlined.Handyman, "Araçlar", "tools"),
+                Triple(Icons.Outlined.Insights, "İlerleme Takibi", "page:progress"),
+                Triple(Icons.Outlined.Redeem, "Promosyon Kodu", "page:promo"),
                 Triple(Icons.Outlined.Alarm, "Hatırlatıcı", "page:auto"), Triple(Icons.Outlined.PhoneAndroid, "Telefon Kontrolü ve Otomasyon", "page:phone"),
                 Triple(Icons.Outlined.Extension, "Yapay Zeka Bağlantıları", "connections"), Triple(Icons.Outlined.Palette, "Tema & Profil", "theme"),
                 Triple(Icons.Outlined.Settings, "Ayarlar", "settings"), Triple(Icons.Outlined.Info, "Hakkında", "page:about"),

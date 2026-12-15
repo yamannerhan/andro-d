@@ -116,10 +116,6 @@ fun ChatScreen(vm: MainViewModel, nav: Nav) {
                 Waveform(if (vm.chatBusy) 0.8f else 0.15f, Gold, Modifier.fillMaxWidth().height(if (vm.chatBusy) 46.dp else 26.dp))
             }
             Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(42.dp).border(1.5.dp, Gold, CircleShape).clip(CircleShape).clickable { nav.go("tools") }, contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.Add, "Araçlar", tint = Color.White)
-                }
-                Spacer(Modifier.width(10.dp))
                 Row(Modifier.weight(1f).height(52.dp).neon(Gold, 26.dp, glow = false).padding(start = 18.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
                         if (input.isEmpty()) Text("Mesaj yaz...", color = Color(0xFF9A8F95), fontSize = 16.sp)
@@ -141,15 +137,17 @@ fun ChatScreen(vm: MainViewModel, nav: Nav) {
 private fun Bubble(m: ChatMessage) {
     val mine = m.role == "user"
     val ctx = LocalContext.current
+    val clip = androidx.compose.ui.platform.LocalClipboardManager.current
+    var copied by androidx.compose.runtime.remember { mutableStateOf(false) }
     val time = SimpleDateFormat("HH:mm", Locale("tr")).format(Date(m.time))
     Box(Modifier.fillMaxWidth(), contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
         Column(
-            Modifier.widthIn(max = 310.dp)
+            Modifier.widthIn(max = if (mine) 310.dp else 360.dp)
                 .then(if (mine) Modifier.background(Brush.linearGradient(listOf(Gold, Gold.copy(alpha = 0.75f))), RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp))
                 else Modifier.neon(Color(0xFF6E6470), 18.dp, glow = false))
                 .padding(12.dp),
         ) {
-            SelectionContainer { Text(m.text, color = Color.White, fontSize = 15.5.sp, lineHeight = 21.sp) }
+            SelectionContainer { Text(if (mine) androidx.compose.ui.text.AnnotatedString(m.text) else RichText.render(m.text, Gold), color = Color.White, fontSize = 15.5.sp, lineHeight = 21.sp) }
             if (m.sources.isNotBlank()) {
                 Text("Kaynaklar", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
                 m.sources.lines().filter { '\t' in it }.forEachIndexed { i, l ->
@@ -158,7 +156,22 @@ private fun Bubble(m: ChatMessage) {
                         modifier = Modifier.clickable { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } })
                 }
             }
-            Text(time, color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp, modifier = Modifier.align(Alignment.End))
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (!mine) {
+                    val plain = RichText.plain(m.text)
+                    Text(if (copied) "✓ Kopyalandı" else "📋 Kopyala", color = Gold, fontSize = 12.5.sp, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
+                        clip.setText(androidx.compose.ui.text.AnnotatedString(plain)); copied = true
+                    }.padding(horizontal = 6.dp, vertical = 4.dp))
+                    Text("↗ Paylaş", color = Gold, fontSize = 12.5.sp, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
+                        runCatching { ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, plain), "Paylaş")) }
+                    }.padding(horizontal = 6.dp, vertical = 4.dp))
+                    Text("🖨 Yazdır", color = Gold, fontSize = 12.5.sp, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
+                        RichText.print(ctx, m.text)
+                    }.padding(horizontal = 6.dp, vertical = 4.dp))
+                }
+                Spacer(Modifier.weight(1f))
+                Text(time, color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
+            }
         }
     }
 }

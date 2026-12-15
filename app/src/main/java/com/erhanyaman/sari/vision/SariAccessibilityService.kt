@@ -179,6 +179,78 @@ class SariAccessibilityService : AccessibilityService() {
     }
 
     // ----------------------------------------------------------------------------------------
+    // Genel uygulama kontrolu: on plandaki uygulamada yazma/arama, ana ekrana donme
+    // ----------------------------------------------------------------------------------------
+
+    fun goHome(): Boolean = performGlobalAction(GLOBAL_ACTION_HOME)
+    fun goBack(): Boolean = performGlobalAction(GLOBAL_ACTION_BACK)
+
+    /** Uygulamanin on plana gelmesini bekler. */
+    suspend fun waitForPackage(pkg: String, timeoutMs: Long = 8000): Boolean =
+        waitFor(timeoutMs) { if (currentPackage() == pkg) rootInActiveWindow else null } != null
+
+    private fun editables(): List<AccessibilityNodeInfo> = allNodes().filter { it.isVisibleToUser && it.isEditable }
+
+    private fun searchButton(): AccessibilityNodeInfo? = allNodes().firstOrNull { n ->
+        if (!n.isVisibleToUser) return@firstOrNull false
+        val d = (n.contentDescription ?: n.text)?.toString()?.lowercase(java.util.Locale("tr")).orEmpty()
+        val id = n.viewIdResourceName?.lowercase().orEmpty()
+        (d == "ara" || d == "search" || d.startsWith("ara ") || d.startsWith("search ") || id.endsWith("search") || id.contains("search_button") || id.contains("menu_search")) &&
+            (n.isClickable || clickableAncestor(n) != null)
+    }?.let { if (it.isClickable) it else clickableAncestor(it) }
+
+    private fun newNoteButton(): AccessibilityNodeInfo? = allNodes().firstOrNull { n ->
+        if (!n.isVisibleToUser) return@firstOrNull false
+        val d = (n.contentDescription ?: n.text)?.toString()?.lowercase(java.util.Locale("tr")).orEmpty()
+        val id = n.viewIdResourceName?.lowercase().orEmpty()
+        d in setOf("yeni not", "not ekle", "new note", "add note", "oluştur", "create", "yeni", "ekle", "+", "metin notu", "text note") || id.contains("new_note") || id.contains("fab") || id.contains("add_note")
+    }?.let { if (it.isClickable) it else clickableAncestor(it) }
+
+    private fun pressEnter(node: AccessibilityNodeInfo): Boolean {
+        if (Build.VERSION.SDK_INT >= 30) {
+            val ok = node.performAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
+            if (ok) return true
+        }
+        return false
+    }
+
+    /** On plandaki uygulamada arama kutusunu bulur, yazar ve arar. Hata metni veya null doner. */
+    suspend fun searchInForeground(query: String): String? {
+        var box = editables().firstOrNull()
+        if (box == null) {
+            val btn = waitFor(4000) { searchButton() } ?: return "Uygulamada arama kutusu bulunamadı."
+            click(btn)
+            box = waitFor(4000) { editables().firstOrNull() } ?: return "Arama kutusu açılmadı."
+        }
+        box.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+        if (!setText(box, query)) return "Arama kutusuna yazılamadı."
+        delay(400)
+        if (!pressEnter(box)) {
+            // Klavye "ara" eylemi yoksa ilk oneriye dokun
+            delay(800)
+            val sug = allNodes().firstOrNull { n -> n.isVisibleToUser && !n.isEditable && TurkishText.similarity(query, n.text?.toString().orEmpty()) >= 0.85 }
+                ?.let { clickableAncestor(it) }
+            if (sug == null || !click(sug)) return "Yazdım ama arama başlatılamadı; klavyedeki ara tuşuna basman gerekebilir."
+        }
+        return null
+    }
+
+    /** On plandaki uygulamada (or. not uygulamasi) metin yazar; gerekirse "yeni not" dugmesine basar. */
+    suspend fun typeInForeground(text: String, newNote: Boolean): String? {
+        var box = editables().lastOrNull()
+        if (box == null && newNote) {
+            newNoteButton()?.let { click(it) }
+            box = waitFor(5000) { editables().lastOrNull() }
+        }
+        if (box == null) box = waitFor(3000) { editables().lastOrNull() } ?: return "Yazılacak bir alan bulunamadı."
+        box.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        box.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+        val old = box.text?.toString().orEmpty().takeIf { !box.isShowingHintText }.orEmpty()
+        val merged = if (old.isBlank()) text else old.trimEnd() + "\n" + text
+        return if (setText(box, merged)) null else "Metin yazılamadı."
+    }
+
+    // ----------------------------------------------------------------------------------------
     // WhatsApp: kullanici ONAY VERDIKTEN SONRA cagrilir. Her adim dogrulanir; emin olunamazsa durur.
     // ----------------------------------------------------------------------------------------
 

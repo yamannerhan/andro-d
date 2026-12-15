@@ -74,11 +74,11 @@ fun Screen(title: String, nav: Nav, trailing: @Composable (() -> Unit)? = null, 
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ProfileCard(vm: MainViewModel, c: Chip, active: Boolean, modifier: Modifier, onLong: () -> Unit) {
+private fun ProfileCard(vm: MainViewModel, c: Chip, active: Boolean, modifier: Modifier, onPicked: () -> Unit = {}, onLong: () -> Unit) {
     val col = Color(c.color)
     Column(
         modifier.neon(col, 14.dp, glow = active).clip(RoundedCornerShape(14.dp))
-            .combinedClickable(onClick = { vm.selectCharacter(c) }, onLongClick = onLong).padding(6.dp),
+            .combinedClickable(onClick = { if (vm.selectCharacter(c)) onPicked() }, onLongClick = onLong).padding(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
@@ -107,7 +107,7 @@ fun ProfilesScreen(vm: MainViewModel, nav: Nav) {
         if (tab == 0) {
             free.chunked(3).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEach { ProfileCard(vm, it, it.id == active.id, Modifier.weight(1f)) { editing = it } }
+                    row.forEach { ProfileCard(vm, it, it.id == active.id, Modifier.weight(1f), onPicked = { nav.home() }) { editing = it } }
                     repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
@@ -119,7 +119,7 @@ fun ProfilesScreen(vm: MainViewModel, nav: Nav) {
         val list = prem.chunked(3)
         list.forEachIndexed { idx, row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { ProfileCard(vm, it, it.id == active.id, Modifier.weight(1f)) { editing = it } }
+                row.forEach { ProfileCard(vm, it, it.id == active.id, Modifier.weight(1f), onPicked = { nav.home() }) { editing = it } }
                 if (idx == list.lastIndex && row.size < 3) {
                     Column(Modifier.weight((3 - row.size).toFloat()).height(150.dp).neon(NeonPurple, 14.dp).clip(RoundedCornerShape(14.dp)).clickable { nav.go("page:create") },
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {

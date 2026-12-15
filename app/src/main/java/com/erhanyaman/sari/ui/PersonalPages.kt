@@ -105,12 +105,18 @@ fun OnboardingScreen(vm: MainViewModel, onDone: () -> Unit) {
     var step by remember { mutableStateOf(0) }
     var err by remember { mutableStateOf("") }
     val pages = listOf(
-        Personal.PROFILE_FIELDS.filter { it.key == "name" || it.key == "hitap" },
+        Personal.PROFILE_FIELDS.filter { it.key in setOf("name", "gender", "hitap", "hitapCustom") },
         Personal.PROFILE_FIELDS.filter { it.key == "age" || it.key == "height" },
         Personal.PROFILE_FIELDS.filter { it.key == "likes" || it.key == "about" },
     )
     val allChips by app.chips.chips.collectAsState()
     val erhan = allChips.firstOrNull { it.id == "erhan" } ?: allChips.first()
+    // Son adimda tum calisma izinleri istenir (mikrofon, bildirim, rehber, arama)
+    val perms = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { onDone() }
+    val permList = buildList {
+        add(android.Manifest.permission.RECORD_AUDIO); add(android.Manifest.permission.READ_CONTACTS); add(android.Manifest.permission.CALL_PHONE)
+        if (android.os.Build.VERSION.SDK_INT >= 33) add(android.Manifest.permission.POST_NOTIFICATIONS)
+    }.toTypedArray()
     Box(Modifier.fillMaxSize()) {
         Backdrop()
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(22.dp),
@@ -120,6 +126,7 @@ fun OnboardingScreen(vm: MainViewModel, onDone: () -> Unit) {
             Text(when (step) { 0 -> "Hoş geldin! Seni tanıyalım."; 1 -> "Biraz daha…"; else -> "Son adım" }, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text("Bilgilerin yalnızca bu cihazda şifreli saklanır. İstediğin zaman Ayarlar > Profilim'den değiştirip silebilirsin.", color = TextDim, fontSize = 14.sp, textAlign = TextAlign.Center)
             Text("Adım ${step + 1} / ${pages.size}", color = Gold, fontSize = 13.sp)
+            if (step == pages.lastIndex) Text("\"Başla\"ya basınca ERHAN AI'nin arka planda çalışabilmesi için gereken izinler istenecek; ardından erişilebilirlik ve pil ayarları ekranı açılır.", color = TextDim, fontSize = 13.sp, textAlign = TextAlign.Center)
             Panel { PersonalFields(pages[step], values) }
             if (err.isNotBlank()) Text(err, color = Color(0xFFFF6B6B))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -133,7 +140,7 @@ fun OnboardingScreen(vm: MainViewModel, onDone: () -> Unit) {
                     if (step < pages.lastIndex) step++ else {
                         Personal.saveProfile(app, values.toMap())
                         app.settings.onboardingDone = true
-                        onDone()
+                        perms.launch(permList)
                     }
                 }, colors = ButtonDefaults.buttonColors(containerColor = RealGold, contentColor = Color.Black)) {
                     Text(if (step < pages.lastIndex) "İleri" else "Başla")
@@ -258,4 +265,83 @@ fun CharacterHistoryPage(vm: MainViewModel) {
         confirmButton = { TextButton(onClick = { val id = sel; scope.launch { dao.clearMessages(id); dao.clearNotes(id) }; ask = false }) { Text("Sil", color = Color(0xFFFF6B6B)) } },
         dismissButton = { TextButton(onClick = { ask = false }) { Text("Vazgeç", color = Gold) } })
     Spacer(Modifier.height(10.dp))
+}
+
+/** Karakter bazli ilerleme takibi: tarihli olcumler ve notlar, aylik karsilastirma. */
+@Composable
+fun ProgressPage(vm: MainViewModel) {
+    val app = vm.app
+    val chips by app.chips.chips.collectAsState()
+    val active by app.chips.active.collectAsState()
+    var sel by remember { mutableStateOf(active.id) }
+    var tick by remember { mutableStateOf(0) }
+    val chip = chips.firstOrNull { it.id == sel } ?: active
+    val accent = Color(chip.color)
+    val entries = remember(sel, tick) { com.erhanyaman.sari.data.Progress.list(app, sel).sortedByDescending { it.time } }
+    val summary = remember(sel, tick) { com.erhanyaman.sari.data.Progress.summary(entries) }
+    val metrics = com.erhanyaman.sari.data.Progress.METRICS[sel].orEmpty()
+    val vals = remember(sel) { mutableStateMapOf<String, String>() }
+    var note by remember(sel) { mutableStateOf("") }
+    val fmt = remember { SimpleDateFormat("d MMM yyyy HH:mm", Locale("tr")) }
+    Hint("Her karakter kendi alanındaki gelişimini takip eder. Konuşurken \"bu ay 82 kilo oldum\" demen de yeterli; karakter kendisi kaydeder.")
+    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(chips.size) { i ->
+            val c = chips[i]
+            Column(Modifier.clickable { sel = c.id }, horizontalAlignment = Alignment.CenterHorizontally) {
+                Portrait(c, Modifier.size(54.dp).border(if (c.id == sel) 2.dp else 0.5.dp, if (c.id == sel) Color(c.color) else Color(0xFF3A2F25), CircleShape))
+                Text(c.name, color = if (c.id == sel) Color(c.color) else TextDim, fontSize = 10.sp, maxLines = 1)
+            }
+        }
+    }
+    Panel {
+        Text("${chip.name} · yeni kayıt", color = accent, fontWeight = FontWeight.Bold)
+        metrics.forEach { m ->
+            OutlinedTextField(vals[m] ?: "", { v -> vals[m] = v.filter { it.isDigit() || it == ',' || it == '.' }.take(7) }, label = { Text(m.replaceFirstChar { it.titlecase(Locale("tr")) }) },
+                singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(),
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = accent, focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedLabelColor = accent, unfocusedLabelColor = TextDim))
+        }
+        OutlinedTextField(note, { note = it.take(400) }, label = { Text("Not (bitirdiğin konu, gelişme…)") }, modifier = Modifier.fillMaxWidth(), minLines = 2,
+            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = accent, focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedLabelColor = accent, unfocusedLabelColor = TextDim))
+        OutlineButton("Kaydet") {
+            val v = vals.mapNotNull { (k, s) -> s.replace(',', '.').toDoubleOrNull()?.let { k to it } }.toMap()
+            if (v.isNotEmpty() || note.isNotBlank()) {
+                com.erhanyaman.sari.data.Progress.add(app, sel, note, v); vals.clear(); note = ""; tick++
+            }
+        }
+    }
+    if (summary.isNotBlank()) Panel { Text("Özet", color = accent, fontWeight = FontWeight.Bold); Text(summary, color = Color(0xFFEDE9E1), fontSize = 15.sp) }
+    if (entries.isEmpty()) Hint("${chip.name} için henüz kayıt yok.")
+    entries.take(100).forEach { e ->
+        Row(Modifier.fillMaxWidth().background(CardFill, RoundedCornerShape(16.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(fmt.format(Date(e.time)), color = accent, fontSize = 12.sp)
+                if (e.values.isNotEmpty()) Text(e.values.entries.joinToString(" · ") { "${it.key} ${it.value}" }, color = Color.White, fontSize = 15.sp)
+                if (e.note.isNotBlank()) Text(e.note, color = Color(0xFFCFC6CB), fontSize = 14.sp)
+            }
+            TextButton(onClick = { com.erhanyaman.sari.data.Progress.remove(app, sel, e.time); tick++ }) { Text("Sil", color = Color(0xFFFF6B6B)) }
+        }
+    }
+}
+
+/** Promosyon kodu girisi. */
+@Composable
+fun PromoPage(vm: MainViewModel) {
+    val app = vm.app
+    var code by remember { mutableStateOf("") }
+    var msg by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val st by app.license.status.collectAsState()
+    Hint("Sana verilen promosyon kodunu veya seri anahtarı buraya yaz. Kod geçerliyse Premium özellikler hemen açılır.")
+    Panel {
+        OutlinedTextField(code, { code = it.take(200) }, label = { Text("Promosyon kodu") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Gold, focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedLabelColor = Gold, unfocusedLabelColor = TextDim))
+        OutlineButton(if (busy) "Kontrol ediliyor…" else "Kodu kullan") {
+            if (busy) return@OutlineButton
+            busy = true
+            scope.launch { msg = app.license.redeemPromo(code); if (app.license.isValid) code = ""; busy = false }
+        }
+        if (msg.isNotBlank()) Text(msg, color = if (st.valid) Color(0xFF6BE38A) else Color(0xFFFF8A80))
+    }
+    Panel { Text("Lisans durumu", color = Gold, fontWeight = FontWeight.Bold); Text(st.text, color = Color(0xFFEDE9E1)) }
 }

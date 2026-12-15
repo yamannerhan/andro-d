@@ -372,7 +372,10 @@ fun PermissionsPage(vm: MainViewModel, activity: MainActivity) {
             PermRow("Rehber", "Kişileri adıyla bulmak için (okuma)", granted(Manifest.permission.READ_CONTACTS)) { launcher.launch(Manifest.permission.READ_CONTACTS) }
             PermRow("Telefon araması", "Onayınızdan sonra aramayı doğrudan başlatmak için", granted(Manifest.permission.CALL_PHONE)) { launcher.launch(Manifest.permission.CALL_PHONE) }
             if (Build.VERSION.SDK_INT >= 33) PermRow("Bildirimler", "Hatırlatma ve güncelleme bildirimleri", granted(Manifest.permission.POST_NOTIFICATIONS)) { launcher.launch(Manifest.permission.POST_NOTIFICATIONS) }
-            PermRow("Erişilebilirlik (ERHAN AI Ekran Asistanı)", "Ekran okuma, onaylı dokunma, WhatsApp gönderimi", SariAccessibilityService.isEnabled(ctx)) {
+            PermRow("Pil kısıtlaması yok (arka planda çalışma)", "Arka planda dinleme, otomasyon ve uygulama kontrolü kesilmesin", (ctx.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager).isIgnoringBatteryOptimizations(ctx.packageName)) {
+                runCatching { ctx.startActivity(Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:" + ctx.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
+            PermRow("Erişilebilirlik (ERHAN AI Ekran Asistanı)", "Uygulamalara yazma, arama, kapatma, ekran okuma, WhatsApp gönderimi", SariAccessibilityService.isEnabled(ctx)) {
                 ctx.startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
             PermRow("Kullanım erişimi", "En çok kullanılan uygulamaları göstermek için", vm.app.phone.hasUsageAccess()) { vm.app.phone.openSettings("kullanim") }

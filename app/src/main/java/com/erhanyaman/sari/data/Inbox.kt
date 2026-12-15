@@ -31,8 +31,15 @@ object InboxCodec {
     } catch (e: Exception) { emptyList() }
 
     /** Ayni anahtarli (or. ayni guncelleme surumu) kayit tekrar eklenmez; liste en fazla 200 kayit tutar. */
-    fun add(list: List<InboxItem>, item: InboxItem): List<InboxItem> {
-        if (item.key.isNotBlank() && list.any { it.key == item.key }) return list
+    fun add(list: List<InboxItem>, item: InboxItem): List<InboxItem> = add(list, item, emptySet())
+
+    /**
+     * [seen]: daha once gosterilmis (okunmus/silinmis olsa bile) anahtarlar. Bu anahtarlar bir daha gelmez.
+     * Anahtarsiz kayitlarda ayni baslik+icerik 12 saat icinde tekrar eklenmez.
+     */
+    fun add(list: List<InboxItem>, item: InboxItem, seen: Set<String>): List<InboxItem> {
+        if (item.key.isNotBlank() && (item.key in seen || list.any { it.key == item.key })) return list
+        if (item.key.isBlank() && list.any { it.box == item.box && it.title == item.title && it.body == item.body && item.time - it.time < 12 * 3_600_000L }) return list
         return (listOf(item) + list).take(200)
     }
 }
@@ -42,11 +49,22 @@ class Inbox(context: Context) {
     private val _items = MutableStateFlow(InboxCodec.fromJson(p.getString("items", "[]") ?: "[]"))
     val items: StateFlow<List<InboxItem>> = _items
 
-    @Synchronized
-    private fun save(l: List<InboxItem>) { _items.value = l; p.edit().putString("items", InboxCodec.toJson(l)).apply() }
+    private val seen: MutableSet<String> = (p.getStringSet("seen", emptySet()) ?: emptySet()).toMutableSet()
 
+    @Synchronized
+    private fun save(l: List<InboxItem>) {
+        _items.value = l
+        l.forEach { if (it.key.isNotBlank()) seen += it.key }
+        val keep = if (seen.size > 600) seen.toList().takeLast(400).toSet() else seen.toSet()
+        p.edit().putString("items", InboxCodec.toJson(l)).putStringSet("seen", keep).apply()
+    }
+
+    /** Bu anahtar daha once gosterildi mi (silinmis olsa bile)? */
+    fun wasShown(key: String) = key in seen
+
+    @Synchronized
     fun post(box: String, kind: String, title: String, body: String = "", action: String = "", key: String = "") =
-        save(InboxCodec.add(_items.value, InboxItem(System.nanoTime(), box, kind, title, body, System.currentTimeMillis(), false, action, key)))
+        save(InboxCodec.add(_items.value, InboxItem(System.nanoTime(), box, kind, title, body, System.currentTimeMillis(), false, action, key), seen))
 
     fun message(kind: String, title: String, body: String = "", action: String = "", key: String = "") = post("mesaj", kind, title, body, action, key)
     fun notify(kind: String, title: String, body: String = "", key: String = "") = post("bildirim", kind, title, body, "", key)

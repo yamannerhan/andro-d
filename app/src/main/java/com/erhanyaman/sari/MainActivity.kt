@@ -53,12 +53,14 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         app.inForeground = true
+        app.ambience.playForChip(app.chips.active.value.id)
         if (resumeOnReturn) { resumeOnReturn = false; startVoice() }
     }
 
     override fun onStop() {
         super.onStop()
         app.inForeground = false
+        if (!app.voice.active && !isChangingConfigurations) app.ambience.stop()
         // "Arka planda dinlemeye devam et" kapaliysa uygulamadan cikinca dinleme biter, donunce kendiliginden acilir.
         if (!app.settings.backgroundListen && app.voice.active && !isChangingConfigurations) {
             resumeOnReturn = true

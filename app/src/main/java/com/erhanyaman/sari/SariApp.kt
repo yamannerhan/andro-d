@@ -31,6 +31,8 @@ class SariApp : Application() {
     lateinit var db: SariDatabase; private set
     lateinit var settings: Settings; private set
     lateinit var secure: SecureStore; private set
+    val control by lazy { com.erhanyaman.sari.phone.AppControl(this) }
+    val ambience by lazy { com.erhanyaman.sari.live.Ambience(this) }
     lateinit var logger: Logger; private set
     lateinit var http: OkHttpClient; private set
     lateinit var gemini: GeminiClient; private set

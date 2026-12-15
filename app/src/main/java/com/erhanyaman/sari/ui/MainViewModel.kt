@@ -22,6 +22,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     var suggested by mutableStateOf<Chip?>(null)
     var pendingPrompt by mutableStateOf("")
 
+    init {
+        // Karakter degisince ortam sesi de degisir; asistan konusurken kisilir
+        viewModelScope.launch {
+            app.chips.active.collect { c -> if (app.inForeground || app.voice.active) app.ambience.playForChip(c.id) }
+        }
+        viewModelScope.launch {
+            app.voice.state.collect { st -> app.ambience.duck(st == com.erhanyaman.sari.live.LiveState.SPEAKING) }
+        }
+    }
+
     fun canUse(c: Chip) = PremiumRules.canUse(c, app.license.status.value)
     val isPremium: Boolean get() = PremiumRules.isPremium(app.license.status.value)
 
@@ -64,7 +74,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val dao = app.db.dao()
             dao.insertMessage(ChatMessage(role = "user", text = t, chipId = chip.id))
             try {
-                val system = app.voice.systemPrompt(chip, withHistory = false) + "\nŞu an YAZILI sohbettesin: okunaklı yaz, gerekirse kısa başlık ve madde kullanabilirsin. " +
+                val system = app.voice.systemPrompt(chip, withHistory = false) + "\nŞu an YAZILI sohbettesin: okunaklı ve samimi yaz, yerinde emoji kullan 🙂 (resmî belgelerde emoji kullanma). Gerekirse # başlık, **kalın** ve madde kullan. " +
+                    "Dilekçe, sözleşme, ihtarname, CV, mektup, rapor gibi bir BELGE istenirse kopyalanıp doğrudan yazdırılabilecek EKSİKSİZ bir metin yaz: başlık/muhatap, taraf bilgileri için [AD SOYAD] gibi doldurulacak yerler, numaralı açıklamalar, hukuki sebepler, deliller, sonuç ve istem, tarih ve imza bölümleri. Belgeyi yarıda kesme ve özetleme. " +
+                    "Hikâye veya uzun anlatım istenirse baştan sona eksiksiz yaz. " +
                     "Alanının dışındaki bir soruda cevabın sonuna yalnızca uygun karakterin kimliğiyle [[UZMAN:kimlik]] ekle (ör. [[UZMAN:diyetisyen]])."
                 val hist = dao.lastMessages(chip.id, 16).reversed().filter { it.role != "system" }.map { TextAI.Turn(it.role == "user", it.text) }
                     .dropWhile { !it.user }

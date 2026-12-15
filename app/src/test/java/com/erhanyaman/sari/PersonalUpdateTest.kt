@@ -59,7 +59,7 @@ class PersonalUpdateTest {
     @Test fun fastVadIsOptional() {
         val on = LiveProtocol.setup("m", "Achird", "s", org.json.JSONArray(), null, false, vad = true).getJSONObject("setup")
         val aad = on.getJSONObject("realtimeInputConfig").getJSONObject("automaticActivityDetection")
-        assertEquals(550, aad.getInt("silenceDurationMs"))
+        assertEquals(600, aad.getInt("silenceDurationMs"))
         val off = LiveProtocol.setup("m", "Achird", "s", org.json.JSONArray(), null, false).getJSONObject("setup")
         assertFalse(off.has("realtimeInputConfig"))
     }

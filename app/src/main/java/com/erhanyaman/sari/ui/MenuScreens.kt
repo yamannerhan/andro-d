@@ -284,7 +284,7 @@ fun GenericPage(id: String, vm: MainViewModel, nav: Nav, activity: MainActivity)
         "license" to "Lisans ve Premium", "gemini" to "Gemini Anahtarı", "groups" to "WhatsApp Grupları", "memory" to "Hafıza", "auto" to "Hatırlatıcı ve Otomasyon",
         "perms" to "İzinler", "device" to "Cihaz Bilgisi", "update" to "Güncelleme", "logs" to "Kayıtlar", "apps" to "Uygulamalar", "sound" to "Ses ve Konuşma",
         "background" to "Arka Planda Çalışma", "lang" to "Dil", "story" to "Hikâye Modu", "history" to "Sohbet Geçmişi", "inbox" to "Bildirimler", "about" to "Hakkında",
-        "create" to "Yeni Karakter", "persona" to "Asistan ve Kişilik", "phone" to "Telefon Kontrolü", "advanced" to "Gelişmiş Ayarlar", "expertsettings" to "Uzman Ayarları", "profile" to "Profilim ve Hitap",
+        "create" to "Yeni Karakter", "persona" to "Asistan ve Kişilik", "phone" to "Telefon Kontrolü", "advanced" to "Gelişmiş Ayarlar", "expertsettings" to "Uzman Ayarları", "profile" to "Profilim ve Hitap", "progress" to "İlerleme Takibi", "promo" to "Promosyon Kodu",
         "weight" to "Kilo Takibi", "water" to "Su Takibi", "workouts" to "Spor Takibi", "meds" to "İlaç / Takviye", "notes:not" to "Sağlık Notları",
         "notes:hastalik" to "Hastalık Takibi", "firstaid" to "İlk Yardım Bilgileri", "chart" to "Gelişim Grafiği",
     )
@@ -306,6 +306,8 @@ fun GenericPage(id: String, vm: MainViewModel, nav: Nav, activity: MainActivity)
             "story" -> StoryPage(vm)
             "history" -> CharacterHistoryPage(vm)
             "profile" -> ProfilePage(vm)
+            "progress" -> ProgressPage(vm)
+            "promo" -> PromoPage(vm)
             "inbox" -> InboxPage(vm)
             "about" -> { AboutPage(); UpdatePage(vm) }
             "create" -> CreateChipPage(vm) { nav.back() }

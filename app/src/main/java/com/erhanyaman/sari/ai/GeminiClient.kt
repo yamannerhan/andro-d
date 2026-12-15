@@ -6,6 +6,7 @@ import com.erhanyaman.sari.util.Logger
 import com.erhanyaman.sari.util.Settings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -99,7 +100,7 @@ class GeminiClient(
         inlineMime: String = "image/png",
     ): Reply = withContext(Dispatchers.IO) {
         val key = apiKey ?: throw GeminiException("anahtar", "Gemini API anahtarı girilmemiş. Ayarlar > Gemini API bölümünden ekleyin.")
-        val model = ensureModel()
+        var model = ensureModel()
         val contents = JSONArray()
         history.forEachIndexed { i, t ->
             val parts = JSONArray().put(JSONObject().put("text", t.text))
@@ -113,30 +114,45 @@ class GeminiClient(
         val body = JSONObject()
             .put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system))))
             .put("contents", contents)
-            .put("generationConfig", JSONObject().put("temperature", temperature))
+            .put("generationConfig", JSONObject().put("temperature", temperature).put("maxOutputTokens", 16384).apply {
+                // Hizli cevap: flash modellerde "dusunme" kapali (2.5 flash destekler); uzun yazilar kesilmesin diye yuksek cikti siniri
+                if (model.contains("flash") && model.contains("2.5")) put("thinkingConfig", JSONObject().put("thinkingBudget", 0))
+            })
         if (useSearch) body.put("tools", JSONArray().put(JSONObject().put("google_search", JSONObject())))
 
-        val req = Request.Builder()
-            .url("$base/models/$model:generateContent")
-            .header("x-goog-api-key", key)
-            .post(body.toString().toRequestBody(json))
-            .build()
-        val started = System.currentTimeMillis()
-        try {
-            http.newCall(req).execute().use { r ->
-                val txt = r.body?.string() ?: ""
-                if (!r.isSuccessful) throw error(r.code, txt)
-                val reply = parseReply(txt)
-                logger.log("gemini", "OK $model ${System.currentTimeMillis() - started} ms, arama=$useSearch, kaynak=${reply.sources.size}")
-                reply
+        // Gecici hatalarda (sunucu, kota, baglanti, bos yanit) otomatik tekrar; model yoksa yeniden secilir
+        var last: GeminiException? = null
+        for (attempt in 0 until 4) {
+            val req = Request.Builder()
+                .url("$base/models/$model:generateContent")
+                .header("x-goog-api-key", key)
+                .post(body.toString().toRequestBody(json))
+                .build()
+            val started = System.currentTimeMillis()
+            try {
+                http.newCall(req).execute().use { r ->
+                    val txt = r.body?.string() ?: ""
+                    if (!r.isSuccessful) throw error(r.code, txt)
+                    val reply = parseReply(txt)
+                    logger.log("gemini", "OK $model ${System.currentTimeMillis() - started} ms, arama=$useSearch, kaynak=${reply.sources.size}")
+                    return@withContext reply
+                }
+            } catch (e: GeminiException) {
+                logger.log("gemini", "HATA [${e.kind}] ${e.message} (deneme ${attempt + 1})")
+                last = e
+                when (e.kind) {
+                    "anahtar" -> throw e
+                    "model" -> { settings.model = ""; model = runCatching { ensureModel() }.getOrElse { throw e } }
+                    "bos" -> if (e.message?.contains("güvenlik") == true) throw e
+                    "bilinmeyen" -> if (useSearch && attempt == 0) { body.remove("tools") } else throw e
+                }
+            } catch (e: java.io.IOException) {
+                logger.log("gemini", "BAĞLANTI ${e.message} (deneme ${attempt + 1})")
+                last = GeminiException("baglanti", "İnternet bağlantısı kurulamadı: ${e.message ?: "bilinmeyen"}")
             }
-        } catch (e: GeminiException) {
-            logger.log("gemini", "HATA [${e.kind}] ${e.message}")
-            throw e
-        } catch (e: java.io.IOException) {
-            logger.log("gemini", "BAĞLANTI ${e.message}")
-            throw GeminiException("baglanti", "İnternet bağlantısı kurulamadı: ${e.message ?: "bilinmeyen"}")
+            delay(listOf(700L, 1500L, 3000L, 0L)[attempt])
         }
+        throw last ?: GeminiException("bilinmeyen", "Gemini cevap vermedi.")
     }
 
     /** Gorsel uretimi: API'deki "image" ciktili Gemini modeliyle (ucretsiz katmanda kapali olabilir). */

@@ -89,6 +89,9 @@ class Settings(context: Context) {
     var shareTrackersWithAi: Boolean get() = b("share_trackers", false); set(v) = setB("share_trackers", v)
     var userName: String get() = s("user_name", "Erhan"); set(v) = setS("user_name", v)
 
+    var ambienceOn: Boolean get() = b("amb_on", true); set(v) = setB("amb_on", v)
+    var ambienceVolume: Float get() = p.getFloat("amb_vol", 0.22f); set(v) { p.edit().putFloat("amb_vol", v).apply(); bump() }
+    var startupGreeting: Boolean get() = b("startup_greet", true); set(v) = setB("startup_greet", v)
     var greetOnSwitch: Boolean get() = b("greet_switch", true); set(v) = setB("greet_switch", v)
     var updateRemindHours: Int get() = p.getInt("upd_remind_h", 6); set(v) { p.edit().putInt("upd_remind_h", v).apply(); bump() }
     var updateLastRemind: Long get() = p.getLong("upd_last_remind", 0); set(v) { p.edit().putLong("upd_last_remind", v).apply() }

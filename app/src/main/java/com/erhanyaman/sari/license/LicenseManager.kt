@@ -64,4 +64,53 @@ class LicenseManager(
     }
 
     val isValid: Boolean get() = _status.value.valid
+
+    /**
+     * Promosyon kodu: lisans deposundaki promos.json'da tanimli kisa kod, imzali bir SARI anahtarina karsilik gelir.
+     * Ornek: {"codes": {"ERHAN2027": {"key": "SARI-....", "expires": "2027-01-31", "note": "1 haftalik deneme"}}}
+     * Dogrudan SARI- ile baslayan seri anahtar da kabul edilir. Guvenlik imzali anahtardan gelir; kod yalnizca kisayoldur.
+     */
+    suspend fun redeemPromo(code: String): String = withContext(Dispatchers.IO) {
+        val c = code.trim()
+        if (c.isBlank()) return@withContext "Kod boş."
+        if (c.uppercase().startsWith("SARI-")) return@withContext activate(c).text
+        val json = fetchPromos() ?: return@withContext "Kod doğrulanamadı: internet bağlantısını kontrol et."
+        when (val r = PromoCodes.resolve(json, c, System.currentTimeMillis())) {
+            is PromoCodes.Result.Key -> activate(r.key).text.let { if (isValid) "Promosyon kodu kabul edildi. ${r.note}".trim() + "\n" + it else it }
+            PromoCodes.Result.Expired -> "Bu promosyon kodunun süresi dolmuş."
+            PromoCodes.Result.NotFound -> "Geçersiz promosyon kodu."
+        }
+    }
+
+    private fun fetchPromos(): String? {
+        for (br in listOf("main", "master")) {
+            val req = Request.Builder().url("https://raw.githubusercontent.com/$repo/$br/promos.json?t=${System.currentTimeMillis() / 60000}")
+                .header("User-Agent", "ERHAN-AI-Android").build()
+            val r = runCatching { http.newCall(req).execute() }.getOrNull() ?: return null
+            r.use { if (it.code == 200) return it.body?.string(); if (it.code != 404) return null }
+        }
+        return "{}"
+    }
+}
+
+object PromoCodes {
+    sealed class Result {
+        data class Key(val key: String, val note: String) : Result()
+        object Expired : Result()
+        object NotFound : Result()
+    }
+
+    fun resolve(json: String, code: String, now: Long): Result {
+        val codes = runCatching { JSONObject(json).optJSONObject("codes") }.getOrNull() ?: return Result.NotFound
+        val name = codes.keys().asSequence().firstOrNull { it.equals(code.trim(), ignoreCase = true) } ?: return Result.NotFound
+        val o = codes.optJSONObject(name) ?: return Result.NotFound
+        val key = o.optString("key")
+        if (!key.uppercase().startsWith("SARI-")) return Result.NotFound
+        val exp = o.optString("expires")
+        if (exp.isNotBlank()) {
+            val end = runCatching { java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).parse(exp)!!.time + 86_400_000L }.getOrNull()
+            if (end != null && now > end) return Result.Expired
+        }
+        return Result.Key(key, o.optString("note"))
+    }
 }

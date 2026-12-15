@@ -11,6 +11,8 @@ object FeatureFlags {
     const val TEXT_CREATION = false
     /** PDF, Word, Excel dosya analizi ve dosya uretimi. */
     const val FILE_TOOLS = false
+    /** Araclar menusu (ceviri, urun karsilastirma vb.) - simdilik "cok yakinda". */
+    const val TOOLS_MENU = false
 
     fun toolVisible(id: String) = when (id) {
         "image" -> IMAGE_GENERATION

@@ -72,8 +72,18 @@ class ToolBox(private val app: SariApp) {
                 mapOf("islem" to ("STRING" to "ac veya taslak"), "alici" to ("STRING" to "E-posta adresi"), "konu" to ("STRING" to "Konu"), "metin" to ("STRING" to "Metin")), listOf("islem"),
                 mapOf("islem" to listOf("ac", "taslak"))))
             .put(fn("uzmana_gec", "Konuşmayı uygun uzman karaktere devreder (alan dışı soru veya kullanıcı isteği).",
-                mapOf("karakter" to ("STRING" to "Karakter kimliği (erhan, lina, dede, diyetisyen, falci, ogretmen, cocuk, sporcu, doktor, avukat veya özel)"),
+                mapOf("karakter" to ("STRING" to "Karakter kimliği (erhan, lina, dede, doktor, diyetisyen, sporcu, ogretmen, avukat, falci, cocuk, teknoloji, uzman veya özel)"),
                     "neden" to ("STRING" to "Kısa gerekçe")), listOf("karakter")))
+            .put(fn("uygulamada_ara", "Bir uygulamayı açıp içinde arama yapar (YouTube'da video, Spotify'da şarkı, Instagram'da kişi, Haritalar'da yer vb.).",
+                mapOf("uygulama" to ("STRING" to "Uygulama adı"), "sorgu" to ("STRING" to "Aranacak metin")), listOf("uygulama", "sorgu")))
+            .put(fn("uygulamaya_yaz", "Bir uygulamaya metin yazar; varsayılan Notlar (yeni not açıp yazar). Mesaj GÖNDERMEK için değil, whatsapp_mesaj kullan.",
+                mapOf("uygulama" to ("STRING" to "Uygulama adı, örn. notlar"), "metin" to ("STRING" to "Yazılacak metin")), listOf("metin")))
+            .put(fn("uygulama_kapat", "Açık bir uygulamayı kapatır (YouTube'u kapat, notları kapat).", mapOf("ad" to ("STRING" to "Uygulama adı")), listOf("ad")))
+            .put(fn("medya", "Çalan müzik/videoyu kontrol eder.", mapOf("islem" to ("STRING" to "İşlem")), listOf("islem"),
+                mapOf("islem" to listOf("oynat", "duraklat", "durdur", "sonraki", "onceki", "ses_ac", "ses_kis", "sessiz"))))
+            .put(fn("ilerleme_kaydet", "Kullanıcının bu alandaki ilerlemesini tarihli kaydeder (kilo/ölçü, bitirilen konu, dava aşaması, öğrenilen kelime vb.).",
+                mapOf("not" to ("STRING" to "Kısa ilerleme notu"), "olcumler" to ("STRING" to "İsteğe bağlı sayısal ölçümler, örn. kilo=82.5, bel=90")), listOf("not")))
+            .put(fn("ilerleme_oku", "Kullanıcının bu karakterdeki ilerleme geçmişini ve aylık karşılaştırmasını getirir."))
             .put(fn("guncelleme_kontrol", "ERHAN AI için yeni sürüm olup olmadığını GitHub'dan kontrol eder."))
     }
 
@@ -128,6 +138,12 @@ class ToolBox(private val app: SariApp) {
                 is com.erhanyaman.sari.update.Updater.State.Error -> s.msg
                 else -> "ERHAN AI güncel."
             })
+            "ilerleme_kaydet" -> {
+                val chip = app.chips.active.value.id
+                com.erhanyaman.sari.data.Progress.add(app, chip, a.optString("not"), com.erhanyaman.sari.data.Progress.parseValues(a.optString("olcumler")))
+                ok("İlerleme kaydedildi.")
+            }
+            "ilerleme_oku" -> ok(com.erhanyaman.sari.data.Progress.summary(com.erhanyaman.sari.data.Progress.list(app, app.chips.active.value.id)).ifBlank { "Henüz ilerleme kaydı yok." })
             "iptal_et" -> { _pending.value = null; ok("Bekleyen işlem iptal edildi.") }
             "uzmana_gec" -> routeTo(a.optString("karakter"), a.optString("neden"))
             "onayla" -> {
@@ -220,6 +236,10 @@ class ToolBox(private val app: SariApp) {
             Automations.schedule(app, au.copy(id = id))
             ok("Hatırlatıcı kuruldu: " + SimpleDateFormat("HH:mm", Locale("tr")).format(Date(at)))
         }
+        "uygulamada_ara" -> ok(app.control.search(a.optString("uygulama"), a.optString("sorgu")))
+        "uygulamaya_yaz" -> ok(app.control.write(a.optString("uygulama", "notlar"), a.optString("metin")))
+        "uygulama_kapat" -> ok(app.control.close(a.optString("ad")))
+        "medya" -> ok(app.control.media(a.optString("islem")))
         "eposta" -> if (a.optString("islem") == "taslak") {
             app.email.compose(a.optString("alici"), a.optString("konu"), a.optString("metin")); ok("Taslak mail uygulamasında açıldı; gönder'e kullanıcı basmalı.")
         } else {

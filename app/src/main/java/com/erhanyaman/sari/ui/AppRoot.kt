@@ -59,6 +59,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
@@ -115,7 +116,7 @@ fun ErhanAiApp(activity: MainActivity) {
 private fun Route(r: String, vm: MainViewModel, nav: Nav, activity: MainActivity) {
     when {
         r == "splash" -> Splash(vm) { nav.replace(if (vm.app.settings.onboardingDone) "home" else "onboarding") }
-        r == "onboarding" -> OnboardingScreen(vm) { nav.replace("home") }
+        r == "onboarding" -> OnboardingScreen(vm) { nav.replace("home"); if (vm.app.settings.onboardingDone) nav.go("page:perms") }
         r == "home" -> HomeScreenV2(vm, nav, activity)
         r == "chat" -> ChatScreen(vm, nav)
         r == "profiles" -> ProfilesScreen(vm, nav)
@@ -126,7 +127,7 @@ private fun Route(r: String, vm: MainViewModel, nav: Nav, activity: MainActivity
         r == "health" -> HealthScreen(vm, nav)
         r == "edu" -> EducationScreen(vm, nav)
         r == "fun" -> FunScreen(vm, nav)
-        r == "tools" -> ToolsScreen(vm, nav)
+        r == "tools" -> if (com.erhanyaman.sari.util.FeatureFlags.TOOLS_MENU) ToolsScreen(vm, nav) else Screen("Araçlar", nav) { Hint("Araçlar bölümü çok yakında burada olacak.") }
         r == "theme" -> ThemeProfileScreen(vm, nav)
         r.startsWith("tool:") -> ToolPage(r.removePrefix("tool:"), vm, nav)
         r.startsWith("page:") -> GenericPage(r.removePrefix("page:"), vm, nav, activity)
@@ -136,32 +137,47 @@ private fun Route(r: String, vm: MainViewModel, nav: Nav, activity: MainActivity
 
 @Composable
 private fun Splash(vm: MainViewModel, onDone: () -> Unit) {
-    var p by remember { mutableFloatStateOf(0f) }
+    val app = vm.app
+    val t = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(Unit) {
-        while (p < 1f) { delay(18); p = (p + 0.025f).coerceAtMost(1f) }
-        delay(250); onDone()
+        app.sfx.intro()
+        t.animateTo(1f, androidx.compose.animation.core.tween(2600, easing = androidx.compose.animation.core.LinearEasing))
+        delay(150); onDone()
+        // Acilista ERHAN kendini tanitir (ses acik ve anahtar varsa)
+        if (app.settings.startupGreeting) { delay(500); app.voice.welcome() }
     }
-    Box(Modifier.fillMaxSize()) {
-        Backdrop()
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Spacer(Modifier.height(30.dp))
-            Box(Modifier.fillMaxWidth(0.82f).aspectRatio(1f), contentAlignment = Alignment.Center) {
-                val ch by vm.app.chips.active.collectAsState()
-                Portrait(ch, Modifier.fillMaxSize().shadow(40.dp, CircleShape, spotColor = Gold, ambientColor = Gold).border(3.dp, Gold, CircleShape))
+    val v = t.value
+    fun seg(a: Float, b: Float) = ((v - a) / (b - a)).coerceIn(0f, 1f)
+    val appear = seg(0f, 0.35f); val flare = seg(0.30f, 0.55f); val text = seg(0.5f, 0.75f)
+    val inf = androidx.compose.animation.core.rememberInfiniteTransition(label = "sp")
+    val spin by inf.animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(4000, easing = androidx.compose.animation.core.LinearEasing)), label = "spin")
+    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            val c = center; val r = size.minDimension * 0.42f
+            // isik patlamasi
+            drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0xFFFF2A1A).copy(alpha = 0.55f * appear), Color(0xFFFFB000).copy(alpha = 0.18f * appear), Color.Transparent), c, r * (0.6f + 0.9f * appear)), r * 1.6f, c)
+            // donen enerji halkalari
+            for (k in 0 until 3) {
+                val rr = r * (0.95f + 0.08f * k)
+                drawArc(listOf(Color(0xFFFF3B30), Color(0xFFFFC14D), Color(0xFFFF6A00))[k].copy(alpha = 0.8f * appear), spin * (if (k % 2 == 0) 1 else -1) + k * 40f, 70f + 50f * appear, false,
+                    androidx.compose.ui.geometry.Offset(c.x - rr, c.y - rr), androidx.compose.ui.geometry.Size(rr * 2, rr * 2), style = androidx.compose.ui.graphics.drawscope.Stroke(6f - k))
             }
-            Spacer(Modifier.height(10.dp))
-            Crown(Gold, Modifier.size(90.dp, 56.dp))
-            Logo(46.sp)
-            Text("Kişisel Yapay Zeka Asistanın", color = Color.White, fontSize = 18.sp)
-            Spacer(Modifier.height(24.dp))
-            Waveform(0.7f, Gold, Modifier.fillMaxWidth().height(60.dp))
-            Spacer(Modifier.weight(1f))
-            Text("Başlatılıyor...", color = Color.White, fontSize = 16.sp)
-            Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                LinearProgressIndicator({ p }, Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp)), color = Gold, trackColor = Color(0xFF2A1218))
-                Text("%${(p * 100).toInt()}", color = Color.White, modifier = Modifier.padding(start = 10.dp))
+            // gozlerin parlamasi
+            val f = kotlin.math.sin(flare * Math.PI.toFloat())
+            if (f > 0f) for (ex in listOf(-0.19f, 0.19f)) {
+                val p = androidx.compose.ui.geometry.Offset(c.x + r * ex * 1.45f, c.y - r * 0.26f)
+                drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color.White.copy(alpha = f), Color(0xFFFF7A00).copy(alpha = 0.7f * f), Color.Transparent), p, r * 0.35f), r * 0.35f, p)
             }
-            Spacer(Modifier.height(20.dp))
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.erhanyaman.sari.R.drawable.erhan_logo), "ERHAN AI",
+                Modifier.fillMaxWidth(0.72f).aspectRatio(1f).graphicsLayer {
+                    alpha = appear; val sc = 0.6f + 0.4f * appear; scaleX = sc; scaleY = sc; rotationZ = (1f - appear) * -12f
+                })
+            Spacer(Modifier.height(18.dp))
+            Text("Kişisel Yapay Zeka Asistanın", color = Color.White.copy(alpha = text), fontSize = 18.sp)
+            Spacer(Modifier.height(16.dp))
+            Waveform(0.4f + 0.5f * text, Gold, Modifier.fillMaxWidth(0.7f).height(46.dp))
         }
     }
 }
