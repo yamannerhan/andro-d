@@ -59,6 +59,11 @@ object Personal {
             Field("jokes", "Sevdiğin şaka türü", Kind.CHOICE, options = listOf("Fıkra", "Absürt", "Kelime oyunu", "Taklit", "Hepsi")),
             Field("sfx", "Ses efektleri", Kind.CHOICE, options = listOf("Bol bol!", "Arada bir", "Hiç")),
         )),
+        Form("fm", "Müzik Zevkin", "Sana en sevdiğin frekansı bulayım! Müzik zevkini biraz anlat.", listOf(
+            Field("genres", "Sevdiğin türler", Kind.MULTILINE, hint = "Örn. Türkçe pop, arabesk, rock, türkü"),
+            Field("artists", "Sevdiğin sanatçılar", Kind.MULTILINE, required = false),
+            Field("team", "Tuttuğun takım", Kind.TEXT, required = false, hint = "Maç skorları için"),
+        )),
         Form("furkan", "İlişki Profilin", "Sana gerçekten yardımcı olabilmem için durumunu biraz anlat; bilgilerin şifreli kalır.", listOf(
             Field("status", "İlişki durumun", Kind.CHOICE, options = listOf("Bekâr", "Flört / yeni tanışma", "Sevgili", "Nişanlı", "Evli", "Ayrılık sonrası", "Karmaşık")),
             Field("goal", "Ne istiyorsun?", Kind.CHOICE, options = listOf("Birini bulmak", "İlişkimi güçlendirmek", "Sorunu çözmek", "Barışmak", "Unutmak", "Kendimi tanımak")),
