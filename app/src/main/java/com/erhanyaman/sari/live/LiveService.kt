@@ -26,9 +26,14 @@ class LiveService : Service() {
         const val ID = 4242
         const val ACTION_STOP = "com.erhanyaman.sari.STOP_LIVE"
 
+        private var lastUpdate = 0L
+
         fun update(ctx: Context) {
             val app = ctx.applicationContext as SariApp
             if (!app.voice.active) return
+            val now = System.currentTimeMillis()
+            if (now - lastUpdate < 700) return
+            lastUpdate = now
             runCatching { ctx.getSystemService(NotificationManager::class.java).notify(ID, build(ctx)) }
         }
 

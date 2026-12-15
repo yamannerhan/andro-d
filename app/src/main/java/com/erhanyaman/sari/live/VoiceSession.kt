@@ -185,7 +185,8 @@ class VoiceSession(private val app: SariApp) {
             is LiveProtocol.Event.Audio -> {
                 thinkJob?.cancel()
                 if (userBuf.isNotEmpty()) commitUser()
-                if (!gateAllows()) { held += e.pcm; return }
+                if (gate == false) return
+                if (!gateAllows()) { if (gate == null) held += e.pcm; return }
                 if (_state.value != LiveState.SPEAKING) { setState(LiveState.SPEAKING); app.sfx.tick() }
                 player.enqueue(e.pcm)
             }
@@ -320,6 +321,12 @@ class VoiceSession(private val app: SariApp) {
         if (!wanted) return
         when {
             !wasSetup && LiveProtocol.isAuthProblem(reason) -> fail("API anahtarı geçersiz veya yetkisiz. Ayarlar > Gemini Anahtarı'ndan kontrol edin.")
+            !wasSetup && searchEnabled && (LiveProtocol.isToolProblem(reason) || code == 1007) -> {
+                // Bazi modeller arama aracini canli oturumda kabul etmez: aramasiz tekrar dene
+                app.logger.log("canli", "Arama aracı reddedildi, aramasız bağlanılıyor.")
+                searchEnabled = false
+                connect()
+            }
             !wasSetup && LiveProtocol.isModelProblem(reason) && !modelFallbackTried -> {
                 modelFallbackTried = true
                 val alt = withContext(Dispatchers.IO) { discoverModel() }
@@ -328,12 +335,7 @@ class VoiceSession(private val app: SariApp) {
                     app.settings.liveModel = alt
                     resumeHandle = null
                     connect()
-                } else fail("Bu anahtarla kullanılabilen canlı ses modeli bulunamadı.")
-            }
-            !wasSetup && code == 1007 && searchEnabled -> {
-                // Bazi modeller arama aracini canli oturumda kabul etmez: aramasiz tekrar dene
-                searchEnabled = false
-                connect()
+                } else fail("Bu anahtarla kullanılabilen canlı ses modeli bulunamadı. (${reason.take(120)})")
             }
             else -> {
                 if (!wasSetup) resumeHandle = null

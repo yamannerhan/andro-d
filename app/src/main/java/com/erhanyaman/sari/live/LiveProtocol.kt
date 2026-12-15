@@ -124,7 +124,12 @@ object LiveProtocol {
 
     fun isModelProblem(reason: String): Boolean {
         val r = reason.lowercase()
-        return "not found" in r || "not supported" in r || "unsupported" in r && "model" in r
+        return ("not found" in r || "not supported" in r || "unsupported" in r) && "model" in r && "search" !in r && "tool" !in r
+    }
+
+    fun isToolProblem(reason: String): Boolean {
+        val r = reason.lowercase()
+        return "search" in r || "tool" in r || "function" in r
     }
 
     fun isAuthProblem(reason: String): Boolean {

@@ -64,7 +64,7 @@ class Settings(context: Context) {
     var notifTranscript: Boolean get() = b("notif_tr", true); set(v) = setB("notif_tr", v)
     var sfxOn: Boolean get() = b("sfx", true); set(v) = setB("sfx", v)
     var sfxVolume: Float get() = f("sfx_vol", 0.2f); set(v) = setF("sfx_vol", v)
-    var humOn: Boolean get() = b("hum", true); set(v) = setB("hum", v)
+    var humOn: Boolean get() = b("hum", false); set(v) = setB("hum", v)
     var thinkingSound: Boolean get() = b("think_snd", true); set(v) = setB("think_snd", v)
     var haptics: Boolean get() = b("haptics", true); set(v) = setB("haptics", v)
     var nameOnly: Boolean get() = b("name_only", false); set(v) = setB("name_only", v)
