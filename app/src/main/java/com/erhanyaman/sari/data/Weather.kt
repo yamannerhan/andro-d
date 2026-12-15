@@ -43,6 +43,10 @@ object Weather {
         val alerts: List<Alert> get() = alertsFor(hours.take(12))
     }
 
+    /** Ana ekran seridi icin son rapor (30 dk'da bir yenilenir). */
+    val latest = kotlinx.coroutines.flow.MutableStateFlow<Report?>(null)
+    @Volatile var latestAt = 0L
+
     fun codeText(c: Int): String = when (c) {
         0 -> "açık"; 1 -> "çoğunlukla açık"; 2 -> "parçalı bulutlu"; 3 -> "kapalı"
         45, 48 -> "sisli"
@@ -178,7 +182,7 @@ object Weather {
             app.http.newCall(Request.Builder().url(url(loc.first, loc.second)).header("User-Agent", "EROAI-Android").build()).execute()
                 .use { if (it.isSuccessful) it.body?.string() else null }
         }.getOrNull() ?: return@withContext Result.Err("Hava durumu servisine ulaşılamadı. İnternet bağlantını kontrol et.")
-        runCatching { Result.Ok(parse(body, placeName(app, loc.first, loc.second))) }.getOrElse { Result.Err("Hava durumu okunamadı.") }
+        runCatching { Result.Ok(parse(body, placeName(app, loc.first, loc.second)).also { latest.value = it; latestAt = System.currentTimeMillis() }) }.getOrElse { Result.Err("Hava durumu okunamadı.") }
     }
 
     /** Yeni uyarilari bildirir (ayni gun ayni uyari bir kez). */

@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.SportsSoccer
+import androidx.compose.material.icons.outlined.Radio
 import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
@@ -69,7 +70,8 @@ fun openWhatsApp(ctx: android.content.Context, number: String, text: String) {
 fun ToolsHub(vm: MainViewModel, nav: Nav) {
     Screen("Araçlar", nav) {
         NeonRow({ IconGlyph(Icons.Outlined.Cloud) }, "Hava Durumu", "Bulunduğun yerin anlık havası ve uyarılar") { nav.go("page:weather") }
-        NeonRow({ IconGlyph(Icons.Outlined.SportsSoccer, Color(0xFF8E887C)) }, "Maç Sonuçları", "Çok yakında", color = Color(0xFF8E887C)) {}
+        NeonRow({ IconGlyph(Icons.Outlined.SportsSoccer) }, "Maç Sonuçları", "Canlı skorlar, favori maçlar, gol bildirimi") { nav.go("page:matches") }
+        NeonRow({ IconGlyph(Icons.Outlined.Radio) }, "ERO FM Radyo", "Ruh haline göre canlı radyo") { nav.go("page:radio") }
         NeonRow({ IconGlyph(Icons.Outlined.Bolt) }, "Tam Yetki", "Tüm izinleri tek seferde ver") { nav.go("page:wizard") }
         NeonRow({ IconGlyph(Icons.Outlined.WorkspacePremium) }, "Premium Satın Al", "Haftalık, aylık, yıllık paketler") { nav.go("page:store") }
     }

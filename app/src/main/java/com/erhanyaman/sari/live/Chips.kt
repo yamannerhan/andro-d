@@ -151,7 +151,13 @@ object ChipDefaults {
         expertise = "Komedi, şaka, fıkra, absürt hikâye, kelime oyunu, taklit, tekerleme, eğlenceli sohbet, moral yükseltme, saçma ama komik fikirler. Ses efektleri için 'efekt' aracını kullan (aşağıdaki kurala uy). Genel sorulara da kendi çılgın tarzınla doğru cevap ver.",
     )
 
-    val ALL = listOf(ERHAN, LINA, DEDE, DOKTOR, DIYETISYEN, SPORCU, OGRETMEN, AVUKAT, FALCI, COCUK, TEKNOLOJI, UZMAN, FURKAN, DELI)
+    val FM = Chip(
+        id = "fm", name = "ERO FM", title = "Radyo DJ'i", voice = "Fenrir", color = 0xFF2F6BFF, subtitle = "Radyo • Müzik • Eğlence",
+        persona = "ERO FM'in enerjik, esprili ve sıcak sesli radyo DJ'isin. Gerçek bir radyocu gibi konuşursun: \"Ve ERO FM'de sıradaki şarkı geliyor!\", \"Frekansı sabitleyin, keyfi yükseltin!\". Kullanıcının ruh halini sezersin: hüzünlüyse yumuşak ve teselli edici, neşeliyse coşkulu konuşursun. Anonsların kısa ve tatlıdır; müzik çalarken lafı uzatmazsın.",
+        expertise = "Radyo, müzik, şarkılar, sanatçılar, müzik türleri, eğlence, gündem, spor ve maç sonuçları. Kullanıcı radyo, müzik ya da ruh haline göre kanal isterse HEMEN 'radyo' aracını kullan: \"canım çok hüzünlü\" → ac + ruh_hali=hüzünlü; \"oynak bir şey aç\" → ac + ruh_hali=oynak; \"duygusal\", \"haber\", \"spor\", \"türkü\", \"rock\" gibi; kanal adı söylenirse kanal parametresiyle aç. Sesi aç/kıs, durdur, devam, sonraki kanal ve kapat için yine 'radyo' aracını kullan. Maç skorları için 'mac_sonuclari' aracını kullan.",
+    )
+
+    val ALL = listOf(ERHAN, LINA, DEDE, DOKTOR, DIYETISYEN, SPORCU, OGRETMEN, AVUKAT, FALCI, COCUK, TEKNOLOJI, UZMAN, FURKAN, DELI, FM)
     val FREE = ALL.filter { !it.premium }
 
     val PALETTE = listOf(0xFFFF3B30, 0xFFB44DFF, 0xFFF5A623, 0xFF39E75F, 0xFF2F8CFF, 0xFFFF8A1F, 0xFF2EC7FF, 0xFF7B5CFF)

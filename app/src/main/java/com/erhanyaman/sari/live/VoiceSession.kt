@@ -135,7 +135,7 @@ class VoiceSession(private val app: SariApp) {
     private val mic = Mic { buf, n, rms ->
         if (!client.setupDone) return@Mic
         // Yari-cift yonlu: asistan hoparlorden konusurken (ve hemen ardindaki yanki kuyrugunda) mikrofon gonderilmez
-        val muted = (speakerMute || narrating) && player.audible
+        val muted = ((speakerMute || narrating) && player.audible) || app.clips.busy
         _level.value = if (muted) _level.value else maxOf(rms, _level.value * 0.6f)
         if (!muted) client.send(LiveProtocol.audio(buf, n))
     }
@@ -341,6 +341,7 @@ class VoiceSession(private val app: SariApp) {
             appendLine("BU TELEFON (gerçek, sistemden okundu): ${app.phone.identity()}. Telefonun markası/modeli sorulursa YALNIZCA bunu söyle, asla tahmin etme; ayrıntı için cihaz_bilgisi aracını kullan.")
             appendLine("EKRAN VE AYAR: \"Bu ekranda ne var\" denirse ekrana_bak ile oku, kısaca ne olduğunu anlat ve kullanıcıya ne yapabileceğini söyleyerek yönlendir. \"Şuna tıkla\" denirse dokun (görünmüyorsa bul_ve_ac). EROAİ'nin kendi ayarları için uygulama_ayari, sayfaları için sayfa_ac; hava için hava_durumu; \"telefonu kilitle\" için ekrani_kilitle; \"kilidi aç\" için kilidi_ac kullan.")
             appendLine(Universe.deliAwareness(chip.id))
+            if (chip.id == "deli" && app.settings.deliSfx) appendLine("GÖMÜLÜ SESLERİN (deli_ses aracı): gulme (kahkaha), deli_dj (DJ anonsu), muzik1/muzik2/muzik3 (kısa komik müzikler), roman1/roman2 (oynak roman havası), damar (arabesk damar), cay_yok, iyi_yemissiniz, limon_hiyar, korkusuz (Kemal Sunal replikleri). Konuya uygun düştüğünde arada bir çal (her cevapta değil), aynı sesi art arda kullanma; ses çalarken konuşma. \"DELİ FM\" denince deli_radyo kullan.")
             if (chip.id == "deli") appendLine(Universe.sfxRule(if (!app.settings.deliSfx) "Hiç" else com.erhanyaman.sari.data.Personal.form(app, "deli")["sfx"] ?: "Arada bir"))
             appendLine("Uzmanlığın: ${chip.expertise}")
             appendLine(lang)

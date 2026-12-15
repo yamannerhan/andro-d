@@ -75,6 +75,8 @@ class ToolBox(private val app: SariApp) {
             "hikaye_modu" -> bool({ s.storyMode = it }, "Hikâye modu")
             "anlik_bildirim" -> bool({ s.instantPush = it }, "Anlık bildirimler")
             "hud_halkasi" -> bool({ s.hudRing = it }, "Karakter halkası")
+            "gol_sesi" -> bool({ s.raw.edit().putBoolean("goal_sound", it).apply() }, "Gol sesi")
+            "gol_sesli_duyuru" -> bool({ s.raw.edit().putBoolean("goal_voice", it).apply() }, "Golü sesli söyleme")
             else -> "Bu ayarı bulamadım."
         }
     }
@@ -160,7 +162,15 @@ class ToolBox(private val app: SariApp) {
                 mapOf("karakter" to ("STRING" to "Karakter kimliği: erhan, lina, dede, doktor, diyetisyen, sporcu, ogretmen, avukat, falci, cocuk, teknoloji, uzman")), listOf("karakter")))
             .put(fn("efekt", "Ses efekti çalar (DELİ karakteri için). Konuşmanın arasına sıraya girer.", mapOf("tur" to ("STRING" to "Efekt türü")), listOf("tur"),
                 mapOf("tur" to DeliSfx.KINDS)))
-            .put(fn("deli_radyo", "DELİ FM: gerçek müzik açar (YouTube Music/Spotify/YouTube'da bulup çalar).", mapOf("tur" to ("STRING" to "Müzik türü"), "sarki" to ("STRING" to "İsteğe bağlı şarkı/sanatçı adı")), listOf("tur"),
+            .put(fn("radyo", "ERO FM: uygulamanın içinde gerçek internet radyosu çalar. Ruh haline, türe veya kanal adına göre kanal bulur; sesi açar/kısar, durdurur, sonraki kanala geçer, kapatır.",
+                mapOf("islem" to ("STRING" to "İşlem"), "ruh_hali" to ("STRING" to "Ruh hali veya tür: hüzünlü, oynak, duygusal, damar, türkü, pop, rock, haber, spor, sakin, enerjik, roman..."),
+                    "kanal" to ("STRING" to "İsteğe bağlı kanal adı, örn. Power Türk, Kral Pop, TRT FM"), "seviye" to ("INTEGER" to "Ses seviyesi 0-100 (isteğe bağlı)")), listOf("islem"),
+                mapOf("islem" to listOf("ac", "kapat", "durdur", "devam", "sonraki", "ses_ac", "ses_kis", "ses_ayarla", "ne_caliyor"))))
+            .put(fn("mac_sonuclari", "Canlı ve günün maç skorlarını getirir (Süper Lig, Şampiyonlar Ligi, Avrupa ligleri). Favori maçlar ana ekranda döner; gol olunca haber verilir.",
+                mapOf("lig" to ("STRING" to "Lig"), "takim" to ("STRING" to "İsteğe bağlı takım adı")), listOf("lig"), mapOf("lig" to com.erhanyaman.sari.data.Matches.LEAGUES.map { it.id } + "favoriler")))
+            .put(fn("deli_ses", "DELİ'nin uygulamaya gömülü komik sesleri ve kısa müzikleri: kahkaha, DJ anonsu, komik müzikler, roman havası, damar, Kemal Sunal replikleri. Konuşma arasında yerinde ve TEKRARSIZ kullan.",
+                mapOf("ses" to ("STRING" to "Ses")), listOf("ses"), mapOf("ses" to Clips.DELI_IDS)))
+            .put(fn("deli_radyo", "DELİ FM: DJ anonsu yapar, sonra uygulamanın içindeki radyodan türe uygun gerçek müzik çalar (şarkı adı verilirse müzik uygulamasında açar).", mapOf("tur" to ("STRING" to "Müzik türü"), "sarki" to ("STRING" to "İsteğe bağlı şarkı/sanatçı adı")), listOf("tur"),
                 mapOf("tur" to listOf("ankara", "roman", "ciftetelli", "damar", "korku", "neseli", "sarki"))))
             .put(fn("fotograf_iste", "Kahve falı, el falı veya görsel isteyen her yorum için kullanıcıdan fotoğraf ister; ekranda kamera ve galeri seçenekleri açılır. Fotoğraf gelene kadar yorum YAPMA.",
                 mapOf("tur" to ("STRING" to "Fotoğraf türü")), listOf("tur"), mapOf("tur" to listOf("kahve", "el", "diger"))))
@@ -253,7 +263,38 @@ class ToolBox(private val app: SariApp) {
                 val r = PAGES[a.optString("sayfa")]
                 if (r == null) ok("Böyle bir sayfa yok.") else { openPage(r); ok("Sayfa açıldı. Tek cümleyle söyle.") }
             }
+            "radyo" -> {
+                val r = app.radio
+                val lvl = if (a.has("seviye")) a.optInt("seviye") else null
+                when (a.optString("islem")) {
+                    "ac" -> {
+                        val q = a.optString("kanal").ifBlank { a.optString("ruh_hali") }
+                        ok(r.find(q) + " Kısa, enerjik bir radyocu anonsu yap ve sus; müzik çalarken konuşma.")
+                    }
+                    "kapat" -> { r.stop(); ok("Radyo kapatıldı.") }
+                    "durdur" -> { r.pause(); ok("Radyo duraklatıldı.") }
+                    "devam" -> { r.resume(); ok("Radyo devam ediyor.") }
+                    "sonraki" -> ok(r.next())
+                    "ses_ac", "ses_kis", "ses_ayarla" -> ok(r.volume(a.optString("islem"), lvl))
+                    else -> ok(r.state.value.station?.let { "Şu an ERO FM'de ${it.name} çalıyor${if (it.tags.isNotBlank()) " (${it.tags.take(60)})" else ""}." } ?: "Radyo kapalı.")
+                }
+            }
+            "mac_sonuclari" -> {
+                val lg = a.optString("lig", "tur.1")
+                val takim = TurkishText.normalize(a.optString("takim"))
+                val list = if (lg == "favoriler") com.erhanyaman.sari.data.Matches.favMatches.value
+                    else com.erhanyaman.sari.data.Matches.fetch(app, lg)
+                val f = list.orEmpty().filter { takim.isBlank() || TurkishText.normalize(it.home + " " + it.away).contains(takim) }
+                if (list == null) ok("Skor servisine ulaşılamadı.") else ok(if (f.isEmpty()) "Bugün ${com.erhanyaman.sari.data.Matches.leagueName(lg)} için maç bulunamadı." else com.erhanyaman.sari.data.Matches.leagueName(lg) + ": " + f.joinToString("; ") { it.line() })
+            }
+            "deli_ses" -> if (!app.settings.deliSfx) ok("Efektler kapalı.") else if (app.clips.play(a.optString("ses"))) ok("çalıyor; ses bitene kadar sus, sonra devam et.") else ok("Bilinmeyen ses.")
             "deli_radyo" -> {
+                val tur = a.optString("tur")
+                if (a.optString("sarki").isBlank() && tur != "sarki") {
+                    val mood = when (tur) { "ankara" -> "oynak"; "roman", "ciftetelli" -> "roman"; "damar" -> "damar"; "korku" -> "sakin"; else -> "oynak" }
+                    app.clips.play("deli_dj") { app.scope.launch { app.radio.find(mood) } }
+                    ok("DELİ FM açılıyor: DJ anonsu çalıyor, ardından uygulamanın içinde $mood radyosu başlayacak. Anons bitince tek komik cümle söyle ve sus.")
+                } else {
                 val q = a.optString("sarki").ifBlank {
                     when (a.optString("tur")) {
                         "ankara" -> listOf("ankara oyun havası", "ankara havaları oyun", "ankara misket").random()
@@ -268,6 +309,7 @@ class ToolBox(private val app: SariApp) {
                 app.voice.mediaTouchedAt = System.currentTimeMillis()
                 app.scope.launch { kotlinx.coroutines.delay(1800); app.control.play(q) }
                 ok("DELİ FM açılıyor: \"$q\" aranıp çalınacak. Kısa, komik bir radyocu anonsu yap ve sus; müzik başlayınca konuşmayı bırak.")
+                }
             }
             "fotograf_iste" -> {
                 photoRequest.value = a.optString("tur", "diger")
@@ -464,10 +506,10 @@ class ToolBox(private val app: SariApp) {
             "ana_sayfa" to "home", "sohbet" to "chat", "ayarlar" to "settings", "tema" to "theme", "araclar" to "tools", "hava_durumu" to "page:weather",
             "premium" to "page:store", "lisans" to "page:license", "promosyon" to "page:promo", "tam_yetki" to "page:wizard", "cihaz_bilgisi" to "page:device",
             "gecmis" to "page:history", "profil" to "page:profile", "guncelleme" to "page:update", "ses_ayarlari" to "page:sound", "mesajlar_aramalar" to "page:phonelog",
-            "hakkinda" to "page:about", "karakterler" to "profiles",
+            "hakkinda" to "page:about", "karakterler" to "profiles", "radyo" to "page:radio", "mac_sonuclari" to "page:matches",
         )
         val SETTING_KEYS = listOf("ortam_muzigi", "ortam_ses_seviyesi", "asistan_ses_seviyesi", "ses_efektleri", "efekt_ses_seviyesi", "deli_efektleri", "deli_ekran_efekti",
-            "hizli_cevap", "otomatik_dinleme", "arka_planda_dinleme", "mesajlari_seslendir", "aramalari_otomatik_cevapla", "acilis_karsilama", "karakter_degisince_selam",
+            "gol_sesi", "gol_sesli_duyuru", "hizli_cevap", "otomatik_dinleme", "arka_planda_dinleme", "mesajlari_seslendir", "aramalari_otomatik_cevapla", "acilis_karsilama", "karakter_degisince_selam",
             "gurultu_filtresi", "mikrofon_hassasiyeti", "konusma_hizi", "ses_tonu", "titresim", "hava_uyarilari", "sesli_hava_uyarisi", "hikaye_modu", "anlik_bildirim", "hud_halkasi")
         val SENSITIVE = Regex("\\b(sifre|parola|password|pin|iban|kart|kredi karti|cvv|tc kimlik|kimlik no|hesap no)")
     }

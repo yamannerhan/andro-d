@@ -67,6 +67,8 @@ import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Handyman
+import androidx.compose.material.icons.outlined.Radio
+import androidx.compose.material.icons.outlined.SportsSoccer
 import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Image
@@ -150,6 +152,7 @@ fun chipTags(c: Chip): String = when (c.id) {
     "avukat" -> "Hukuk • Sözleşme • Haklar • Dilekçe"
     "deli" -> "Kahkaha • Şaka • Çılgınlık • Sürpriz"
     "furkan" -> "Aşk • İlişki • Sevgi • Çift"
+    "fm" -> "Radyo • Müzik • Haber • Spor"
     else -> c.subtitle.ifBlank { c.title }
 }
 
@@ -263,7 +266,7 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
                             BrandTitle(30.sp, neon, Modifier.padding(horizontal = 6.dp))
                             Waveform(0.55f, neon, Modifier.size(30.dp, 22.dp), bars = 7)
                         }
-                        Text("Kişisel Yapay Zeka Asistanın", color = Color.White, fontSize = 13.sp)
+                        HomeTicker(vm, nav, neon)
                     }
                     val store = remember(cfgTick) { com.erhanyaman.sari.data.StoreConfig.parse(app.settings.storeConfig) }
                     if (store.whatsapp.isNotBlank()) { SupportChatButton(neon) { openWhatsApp(ctx, store.whatsapp, store.waText) }; Spacer(Modifier.width(6.dp)) }
@@ -517,7 +520,7 @@ private fun AppDrawer(vm: MainViewModel, nav: Nav, close: () -> Unit) {
                 Triple(Icons.Outlined.FitnessCenter, "Spor & Diyet", "sport"), Triple(Icons.Outlined.MonitorHeart, "Sağlık", "health"),
                 Triple(Icons.Outlined.School, "Eğitim", "edu"), Triple(Icons.Outlined.SportsEsports, "Eğlence", "fun"),
                 Triple(Icons.Outlined.Search, "Mesajlar ve Aramalar", "page:phonelog"), Triple(Icons.Outlined.Insights, "İlerleme Takibi", "page:progress"),
-                Triple(Icons.Outlined.Handyman, "Araçlar", "tools"), Triple(Icons.Outlined.WorkspacePremium, "Premium Satın Al", "page:store"),
+                Triple(Icons.Outlined.Handyman, "Araçlar", "tools"), Triple(Icons.Outlined.Radio, "ERO FM Radyo", "page:radio"), Triple(Icons.Outlined.SportsSoccer, "Maç Sonuçları", "page:matches"), Triple(Icons.Outlined.WorkspacePremium, "Premium Satın Al", "page:store"),
                 Triple(Icons.Outlined.CardGiftcard, "Promosyon Kodu", "page:promo"), Triple(Icons.Outlined.BookmarkBorder, "Hatırlatıcı", "page:auto"),
                 Triple(Icons.Outlined.PhoneAndroid, "Telefon Kontrolü ve Otomasyon", "page:phone"), Triple(Icons.Outlined.Memory, "Yapay Zeka Bağlantıları", "connections"),
                 Triple(Icons.Outlined.Palette, "Tema & Profil", "theme"), Triple(Icons.Outlined.Settings, "Ayarlar", "settings"),

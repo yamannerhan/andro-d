@@ -1,0 +1,45 @@
+package com.erhanyaman.sari
+
+import com.erhanyaman.sari.data.Matches
+import com.erhanyaman.sari.live.ChipDefaults
+import com.erhanyaman.sari.live.Radio
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class FmMatchTest {
+    private val espn = """{"events":[{"id":"401","date":"2026-12-16T17:00Z","competitions":[{"status":{"displayClock":"67'","type":{"state":"in","shortDetail":"67'"}},
+      "competitors":[{"homeAway":"home","score":"2","team":{"id":"1","shortDisplayName":"Galatasaray","logo":""}},{"homeAway":"away","score":"1","team":{"id":"2","shortDisplayName":"Fenerbahçe","logo":""}}],
+      "details":[{"scoringPlay":true,"team":{"id":"1"},"clock":{"displayValue":"12'"},"athletesInvolved":[{"displayName":"Osimhen"}]}]}]}]}"""
+
+    @Test fun parsesLiveMatch() {
+        val m = Matches.parse("tur.1", espn).single()
+        assertEquals("Galatasaray", m.home); assertEquals(2, m.hs); assertEquals(1, m.aws)
+        assertTrue(m.live); assertEquals("67'", m.statusText())
+        assertEquals("Osimhen", m.goals.single().scorer)
+        assertEquals("tur.1|401", m.key)
+    }
+
+    @Test fun detectsGoals() {
+        val m = Matches.parse("tur.1", espn).single()
+        assertEquals(listOf(0), Matches.goalsBetween("1-1", m))
+        assertEquals(listOf(0, 1), Matches.goalsBetween("1-0", m))
+        assertTrue(Matches.goalsBetween("2-1", m).isEmpty())
+        assertTrue(Matches.goalsBetween(null, m).isEmpty())
+    }
+
+    @Test fun moods() {
+        assertEquals("Hüzünlü", Radio.moodFor("canım çok hüzünlü bugün")?.first)
+        assertEquals("Oynak", Radio.moodFor("çok oynak bir şey aç")?.first)
+        assertEquals("Duygusal", Radio.moodFor("duygusal şarkılar")?.first)
+        assertEquals("Haber", Radio.moodFor("haber kanalı aç")?.first)
+        val st = Radio.parse("""[{"stationuuid":"a","name":"Test FM","url_resolved":"https://x/stream","tags":"pop","clickcount":5,"lastcheckok":1},{"stationuuid":"b","name":"Kırık","url_resolved":"","lastcheckok":1}]""")
+        assertEquals(1, st.size)
+    }
+
+    @Test fun fmCharacter() {
+        val fm = ChipDefaults.ALL.last()
+        assertEquals("fm", fm.id); assertFalse(fm.exclusive)
+    }
+}
