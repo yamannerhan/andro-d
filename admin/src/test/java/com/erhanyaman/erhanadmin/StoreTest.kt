@@ -12,3 +12,20 @@ class StoreTest {
         assertEquals(Store.DEFAULT, Store.parse(""))
     }
 }
+
+class DeviceBindTest {
+    @Test fun bindAndSounds() {
+        var t = Registry.addKey("", "abc", "yillik", "n")
+        t = Registry.bindDevice(t, "abc", "dev1", "Ali", "Seri")
+        assertEquals("DEV1", Registry.keys(t).single().device)
+        assertEquals(t, Registry.bindDevice(t, "abc", "dev2", "", "Seri")) // ilk cihaz kalir
+        t = Registry.bindDevice(t, "new", "dev3", "", "Kart")
+        assertEquals(2, Registry.keys(t).size)
+        var s = Registry.addSound("", "y_davul_1", "deli", "Davul", "sounds/y_davul_1.mp3", 1000)
+        assertEquals("Davul", Registry.sounds(s).single().label)
+        s = Registry.removeSound(s, "y_davul_1"); assertEquals(0, Registry.sounds(s).size)
+        val signed = org.json.JSONObject(Push.sign(ByteArray(32), "i", 1, "t", "b", "", "DEV1", "SARI-K"))
+        assertEquals("SARI-K", signed.getString("key"))
+        assertEquals("fm", Crypto.CHIPS.last())
+    }
+}

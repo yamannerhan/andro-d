@@ -78,6 +78,7 @@ class SariApp : Application() {
         gemini = GeminiClient(http, secure, settings, logger)
         license = LicenseManager(secure, http, BuildConfig.LICENSE_REPO)
         license.passes = passes
+        license.deviceId = settings.installId
         license.onActivated = { kind, id, label -> com.erhanyaman.sari.data.Usage.report(this, kind, id, label) }
         apps = AppRepository(this, db.dao())
         phone = PhoneCore(this)

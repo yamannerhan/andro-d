@@ -30,7 +30,8 @@ object PushCodec {
     const val TOPIC = "erhanai-7a33cefb09f5ce6b2806"
     const val SERVER = "https://ntfy.sh"
 
-    fun canonical(o: JSONObject) = listOf("id", "time", "title", "body", "chip", "to").joinToString("\n") { o.opt(it)?.toString() ?: "" }
+    fun canonical(o: JSONObject) = listOf("id", "time", "title", "body", "chip", "to").joinToString("\n") { o.opt(it)?.toString() ?: "" } +
+        (o.optString("key").takeIf { it.isNotBlank() }?.let { "\nkey:$it" } ?: "")
 
     /** Gecerli imzali duyuruyu Feed.Msg'e cevirir; imza yoksa/bozuksa null. */
     fun verify(json: String, keys: List<String> = LicenseCodec.TRUSTED): Feed.Msg? = runCatching {
@@ -38,7 +39,7 @@ object PushCodec {
         val sig = LicenseCodec.hexToBytes(o.getString("sig"))
         val msg = canonical(o).toByteArray(Charsets.UTF_8)
         if (keys.none { LicenseCodec.verify(LicenseCodec.hexToBytes(it), msg, sig) }) return null
-        Feed.Msg(o.getString("id"), o.optString("title"), o.optString("body"), o.optLong("time"), o.optString("chip"), o.optLong("expires"), o.optString("to"))
+        Feed.Msg(o.getString("id"), o.optString("title"), o.optString("body"), o.optLong("time"), o.optString("chip"), o.optLong("expires"), o.optString("to"), o.optString("key"))
     }.getOrNull()
 
     /** ntfy JSON akisindaki bir satirdan bizim mesaj govdesini cikarir. */

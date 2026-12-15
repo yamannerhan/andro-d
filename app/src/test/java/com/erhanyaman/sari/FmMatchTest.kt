@@ -58,3 +58,30 @@ class VoiceStyleThemeTest {
         assertEquals(com.erhanyaman.sari.ui.Themes.ALL.size, com.erhanyaman.sari.ui.Themes.ALL.map { it.id }.toSet().size)
     }
 }
+
+class Release39Test {
+    @Test fun apiFootballParse() {
+        val j = """{"errors":[],"response":[{"fixture":{"id":99,"timestamp":1765900000,"status":{"short":"2H","elapsed":71}},"league":{"id":203},
+          "teams":{"home":{"id":1,"name":"Galatasaray","logo":""},"away":{"id":2,"name":"Fenerbahçe","logo":""}},"goals":{"home":1,"away":0},
+          "events":[{"type":"Goal","detail":"Normal Goal","time":{"elapsed":33},"team":{"id":1},"player":{"name":"Icardi"}}]}]}"""
+        val m = Matches.parseAf(j).single()
+        assertEquals("tur.1|af99", m.key); assertTrue(m.live); assertEquals("71'", m.statusText()); assertEquals("Icardi", m.goals.single().scorer)
+    }
+
+    @Test fun radioSearchAndHosts() {
+        val st = Radio.Station("x", "CNN TÜRK Radyo", "https://a", "haber,news", "", "TR", 128, 10)
+        assertTrue(Radio.matches(st, "cnn türk")); assertTrue(Radio.matches(st, "CNN TURK"))
+        assertTrue(Radio.NAME_HINTS["Haber"]!!.contains("cnn"))
+        val hosts = com.erhanyaman.sari.live.Universe.FM_HOSTS
+        assertTrue(hosts.size >= 4 && hosts.map { it.voice }.toSet().size == hosts.size)
+        assertEquals("ayla", com.erhanyaman.sari.live.Universe.nextHost("ero").id)
+    }
+
+    @Test fun pushWithKeyCanonical() {
+        val o = org.json.JSONObject().put("id", "a").put("time", 1).put("title", "t").put("body", "b").put("chip", "").put("to", "DEV1").put("key", "SARI-XYZ")
+        assertTrue(com.erhanyaman.sari.data.PushCodec.canonical(o).endsWith("\nkey:SARI-XYZ"))
+        val old = org.json.JSONObject().put("id", "a").put("time", 1).put("title", "t").put("body", "b").put("chip", "").put("to", "")
+        assertEquals("a\n1\nt\nb\n\n", com.erhanyaman.sari.data.PushCodec.canonical(old))
+        assertEquals("fm", com.erhanyaman.sari.license.PassCodec.CHIPS.last())
+    }
+}

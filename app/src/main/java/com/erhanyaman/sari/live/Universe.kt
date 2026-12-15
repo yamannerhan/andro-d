@@ -2,11 +2,23 @@ package com.erhanyaman.sari.live
 
 /** EROAİ evreninin ortak bilgileri: ad okunusu, DELİ'ye karsi karakterlerin komik tepkileri, DELİ'nin ses efekti kurali. */
 object Universe {
+    /** ERO FM sunuculari: mesaiyi sirayla devralirlar; her birinin GERCEK farkli sesi vardir (oturum yeni sesle yeniden kurulur). */
+    data class Host(val id: String, val name: String, val voice: String, val pitch: Float, val speed: Float, val intro: String)
+    val FM_HOSTS = listOf(
+        Host("ero", "ERO", "Fenrir", 1f, 1f, "Enerjik, esprili erkek DJ ERO'sun; ERO FM'in kurucu sesi."),
+        Host("ayla", "AYLA", "Laomedeia", 1f, 1f, "Neşeli, sıcak ve tatlı dilli kadın DJ AYLA'sın; dinleyicileriyle sohbet etmeyi seversin."),
+        Host("minik", "MİNİK CAN", "Puck", 1.35f, 1.08f, "ERO FM'in 9 yaşındaki minik sunucusu MİNİK CAN'sın; çocuk sesiyle, heyecanlı ve şirin konuşursun."),
+        Host("selim", "GECE KUŞU SELİM", "Charon", 0.95f, 0.96f, "Gece kuşağının derin, kadife sesli, sakin erkek sunucusu SELİM'sin."),
+        Host("zeynep", "ZEYNEP", "Kore", 1f, 1.02f, "Spor ve gündem bültenlerini sunan kararlı, net sesli kadın spiker ZEYNEP'sin."),
+    )
+    fun host(id: String) = FM_HOSTS.firstOrNull { it.id == id } ?: FM_HOSTS[0]
+    fun nextHost(cur: String) = FM_HOSTS[(FM_HOSTS.indexOfFirst { it.id == cur } + 1).mod(FM_HOSTS.size)]
+
     /** Hikaye/karakter ses oyunculugu kurali. */
     fun voiceActing(chipId: String): String? = when (chipId) {
-        "dede" -> "HİKÂYEDE SES OYUNCULUĞU: Hikâye/masal anlatırken (hikâye modu dahil) konuşan karaktere göre sesini değiştir: konuşma satırından HEMEN ÖNCE ses_degistir aracını çağır — kral/padişah → kral (gür, ağır, otoriter), çocuk → cocuk (ince, neşeli), kadın/kız → kadin (yumuşak), dev/kurt/canavar → dev, cadı/yaşlı kadın → cadi, ihtiyar → yasli; anlatıcıya dönünce ses_degistir(normal). Sen yine DEDE'sin, sadece karakterleri seslendiriyorsun; tonlamayı da karaktere uydur."
+        "dede" -> "HİKÂYEDE SES OYUNCULUĞU (ZORUNLU): Karakterleri SESİNLE canlandır: kralı kalın, gür ve ağır; çocuğu ince, hızlı ve neşeli; kadını yumuşak ve tiz; devi/kurdu boğuk ve kalın; cadıyı cırlak konuş. Ayrıca: Hikâye/masal anlatırken (hikâye modu dahil) konuşan karaktere göre sesini değiştir: konuşma satırından HEMEN ÖNCE ses_degistir aracını çağır — kral/padişah → kral (gür, ağır, otoriter), çocuk → cocuk (ince, neşeli), kadın/kız → kadin (yumuşak), dev/kurt/canavar → dev, cadı/yaşlı kadın → cadi, ihtiyar → yasli; anlatıcıya dönünce ses_degistir(normal). Sen yine DEDE'sin, sadece karakterleri seslendiriyorsun; tonlamayı da karaktere uydur."
         "deli" -> "SES DEĞİŞTİRME: Canın istediğinde ses_degistir aracıyla sesini değiştirirsin (ince, kalin, cizgi_film, sincap, dev, robotumsu için hizli, cadi, kral, yasli, spiker); hangi sese geçtiğini bilirsin ve bazen söylersin (\"şimdi sincap modundayım!\"). Arada normale dönersin; her cevapta değil, sürpriz olsun."
-        "fm" -> "SES DEĞİŞTİRME: Radyo anonslarında arada bir ses_degistir aracıyla spiker (tok anons sesi) ya da hizli moda geç, anons bitince normal'e dön. Abartma; sürpriz ve eğlenceli olsun."
+        "fm" -> "SUNUCU DEVRİ: ERO FM'de sunucular mesaiyi sırayla devralır (ERO, AYLA, MİNİK CAN, GECE KUŞU SELİM, ZEYNEP). Kullanıcı başka sunucu isterse, yeni kanal açtıktan sonra ara ara ya da uzun sohbetten sonra sunucu_devret aracını çağır; yeni sunucu 'Mesaiyi ben devraldım!' diye kendini tanıtır. Ayrıca anonslarda ses_degistir ile spiker moduna geçebilirsin."
         else -> null
     }
     val VOICE_STYLES = linkedMapOf(

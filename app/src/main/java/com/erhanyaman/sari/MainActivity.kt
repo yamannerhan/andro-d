@@ -74,6 +74,7 @@ class MainActivity : ComponentActivity() {
         app.inForeground = true
         app.ambience.playForChip(app.chips.active.value.id)
         app.feed.onForeground()
+        com.erhanyaman.sari.data.Usage.heartbeat(app)
         if (app.settings.instantPush) com.erhanyaman.sari.data.PushService.start(this) else app.push.start()
         if (resumeOnReturn) { resumeOnReturn = false; startVoice() }
     }

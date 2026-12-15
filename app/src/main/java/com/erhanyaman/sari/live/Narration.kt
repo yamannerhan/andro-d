@@ -5,7 +5,7 @@ import com.erhanyaman.sari.command.TurkishText
 /** Uzun anlatim kurallari: hikaye/masal/ders yarida kesilmeden, gerekirse parca parca otomatik devam eder. */
 object Narration {
     const val MARK = "devam ediyorum"
-    const val CONTINUE = "[Sistem: Kaldığın yerden, önceki kısmı tekrar etmeden anlatmaya devam et.]"
+    const val CONTINUE = "[Sistem: Kaldığın yerden, önceki kısmı tekrar etmeden anlatmaya devam et. Karakterlerin konuşmalarını sesinle canlandırmayı ve ses_degistir ile ses rengini değiştirmeyi sürdür.]"
 
     val RULE = """UZUN ANLATIM: Hikâye, masal, kıssa, ders, kitap özeti veya uzun açıklama istendiğinde ASLA yarıda kesme ve özetleme; baştan sona eksiksiz anlat (örneğin Kırmızı Başlıklı Kız istenirse ormana gidişinden kurtarılışına kadar tamamını). Karakterlerin konuşmalarını canlandır, betimlemeleri atlama. Anlatım bir cevaba sığmayacak kadar uzunsa her parçanın sonunda başka hiçbir şey eklemeden yalnızca "$MARK" de; sistem seni otomatik olarak kaldığın yerden devam ettirir. Bitince "Hikâyemiz burada bitti." gibi açık bir kapanış yap. "Devam edeyim mi?" diye SORMA."""
 

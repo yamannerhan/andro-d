@@ -52,6 +52,23 @@ class Radio(private val app: SariApp) {
             Triple("Çocuk", listOf("cocuk", "masal"), listOf("çocuk", "children", "kids")),
         )
 
+        /** Kanal adinda gecen ipuclari (ornegin haber kanallari etiketsiz olabilir). */
+        val NAME_HINTS = mapOf(
+            "Haber" to listOf("haber", "cnn", "ntv", "trt haber", "tgrt", "sozcu", "halk tv", "tele1", "bloomberg", "a haber", "ekol"),
+            "Spor" to listOf("spor", "sport", "fenerbahce", "galatasaray", "besiktas", "trabzonspor"),
+            "Damar / Arabesk" to listOf("arabesk", "damar", "fantezi"), "Hüzünlü" to listOf("arabesk", "damar", "slow"),
+            "Türkü" to listOf("turku", "halk", "turkuvaz"), "Pop" to listOf("pop", "hit"), "Rock" to listOf("rock"), "Rap" to listOf("rap"),
+            "Dini" to listOf("ilahi", "diyanet", "kuran", "dini"), "Çocuk" to listOf("cocuk", "kids"), "Türk Sanat" to listOf("sanat", "tsm", "fasil"),
+            "Duygusal" to listOf("slow", "romantik", "ask"), "Oynak" to listOf("dans", "oyun havasi", "pop"), "Roman / Oyun havası" to listOf("roman", "oyun havasi"),
+            "Caz" to listOf("jazz", "caz"), "Klasik" to listOf("klasik", "classic"),
+        )
+
+        /** Kanal adi/etiketi aramasi (Turkce harf duyarsiz). */
+        fun matches(st: Station, q: String): Boolean {
+            val n = TurkishText.normalize(st.name + " " + st.tags)
+            return TurkishText.normalize(q).split(' ').filter { it.isNotBlank() }.all { n.contains(it) }
+        }
+
         fun moodFor(text: String): Triple<String, List<String>, List<String>>? {
             val n = TurkishText.normalize(text)
             return MOODS.firstOrNull { m -> m.second.any { n.contains(it) } }
@@ -102,6 +119,16 @@ class Radio(private val app: SariApp) {
     suspend fun byName(name: String): List<Station> =
         get("/json/stations/search?name=${enc(name)}&hidebroken=true&order=clickcount&reverse=true&limit=25")?.let { runCatching { parse(it) }.getOrNull() } ?: emptyList()
 
+    private var allTr: List<Station> = emptyList()
+    private var allTrAt = 0L
+    /** Turkiye'deki tum calisan radyolar (bir kez indirilir, 6 saat saklanir). */
+    suspend fun allTurkey(): List<Station> {
+        if (allTr.isNotEmpty() && System.currentTimeMillis() - allTrAt < 6 * 3600_000L) return allTr
+        val l = get("/json/stations/bycountrycodeexact/TR?hidebroken=true&order=clickcount&reverse=true&limit=1500")?.let { runCatching { parse(it) }.getOrNull() }.orEmpty()
+        if (l.isNotEmpty()) { allTr = l; allTrAt = System.currentTimeMillis() }
+        return allTr
+    }
+
     suspend fun popularTurkey(): List<Station> =
         get("/json/stations/search?countrycode=TR&hidebroken=true&order=clickcount&reverse=true&limit=40")?.let { runCatching { parse(it) }.getOrNull() } ?: emptyList()
 
@@ -109,10 +136,15 @@ class Radio(private val app: SariApp) {
     suspend fun find(query: String): String {
         val mood = moodFor(query)
         _state.value = _state.value.copy(buffering = true, error = "", label = mood?.first ?: query)
+        val all = allTurkey()
         var list = when {
-            mood != null -> byTags(mood.third).ifEmpty { byTags(mood.third, turkey = false) }
-            query.isBlank() -> popularTurkey()
-            else -> byName(query).ifEmpty { byTags(listOf(TurkishText.normalize(query))) }
+            mood != null -> {
+                val hints = NAME_HINTS[mood.first].orEmpty()
+                val byHint = all.filter { s -> TurkishText.normalize(s.name + " " + s.tags).let { n -> hints.any { n.contains(it) } } }
+                (byHint + byTags(mood.third)).distinctBy { it.id }.ifEmpty { byTags(mood.third, turkey = false) }
+            }
+            query.isBlank() -> all.take(60).ifEmpty { popularTurkey() }
+            else -> all.filter { matches(it, query) }.ifEmpty { byName(query) }.ifEmpty { byTags(listOf(TurkishText.normalize(query))) }
         }
         if (list.isEmpty() && mood == null && query.isNotBlank()) list = popularTurkey()
         if (list.isEmpty()) { _state.value = _state.value.copy(buffering = false, error = "Kanal bulunamadı. İnternet bağlantını kontrol et."); return "Uygun radyo kanalı bulunamadı." }

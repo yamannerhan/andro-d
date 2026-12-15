@@ -171,11 +171,75 @@ class Admin(context: Context) {
     suspend fun usage(): List<Push.Use> = withContext(Dispatchers.IO) {
         val old = runCatching {
             val a = JSONArray(secure.get("usage") ?: "[]")
-            (0 until a.length()).map { a.getJSONObject(it) }.map { Push.Use(it.optString("k"), it.optString("i"), it.optString("l"), it.optString("d"), it.optLong("t")) }
+            (0 until a.length()).map { a.getJSONObject(it) }.map { Push.Use.fromJson(it) }
         }.getOrDefault(emptyList())
         val fresh = runCatching { Push.fetchUsage() }.getOrDefault(emptyList())
         val all = (old + fresh).distinctBy { it.id + it.device + it.time }.sortedByDescending { it.time }.take(1000)
-        secure.put("usage", JSONArray().apply { all.forEach { put(JSONObject().put("k", it.kind).put("i", it.id).put("l", it.label).put("d", it.device).put("t", it.time)) } }.toString())
+        secure.put("usage", JSONArray().apply { all.forEach { put(it.toJson()) } }.toString())
+        if (hasToken) runCatching { autoBind(all) }
         all
+    }
+
+    // ---- Cihazlar: her kod tek cihaza baglanir, cihaza isim verilir, cihaza ozel bildirim ve dogrudan lisans
+    data class Device(val id: String, val brand: String, val model: String, val name: String, val android: String, val app: String, val lastSeen: Long,
+                      val label: String, val codes: List<Push.Use>, val premium: Boolean)
+
+    fun deviceNames(): MutableMap<String, String> = runCatching {
+        val o = JSONObject(secure.get("dev_names") ?: "{}"); o.keys().asSequence().associateWith { o.getString(it) }.toMutableMap()
+    }.getOrDefault(mutableMapOf())
+    fun setDeviceName(id: String, label: String) {
+        val m = deviceNames(); if (label.isBlank()) m.remove(id) else m[id] = label.trim()
+        secure.put("dev_names", JSONObject(m as Map<*, *>).toString())
+    }
+
+    fun devices(uses: List<Push.Use>): List<Device> {
+        val names = deviceNames()
+        return uses.filter { it.device.isNotBlank() }.groupBy { it.device.uppercase() }.map { (id, l) ->
+            val info = l.firstOrNull { it.model.isNotBlank() } ?: l.first()
+            Device(id, info.brand, info.model, info.name, info.android, info.app, l.maxOf { it.time }, names[id].orEmpty(),
+                l.filter { it.kind != "cihaz" && it.id.isNotBlank() }.distinctBy { it.id }, l.maxByOrNull { it.time }?.premium == true)
+        }.sortedByDescending { it.lastSeen }
+    }
+
+    /** Etkinlestirilen her kodu ilk etkinlestiren cihaza baglar (baska cihazda gecersiz olur). */
+    private fun autoBind(uses: List<Push.Use>) {
+        val acts = uses.filter { it.kind != "cihaz" && it.id.isNotBlank() && it.device.isNotBlank() }.sortedBy { it.time }.distinctBy { it.id }
+        if (acts.isEmpty()) return
+        val f = gh.read("licenses.json")
+        val names = deviceNames()
+        val next = acts.fold(f.text) { t, u -> Registry.bindDevice(t, u.id, u.device, names[u.device.uppercase()].orEmpty(), u.label) }
+        if (next != f.text) gh.write("licenses.json", next, f.sha, "Kodları cihazlara bağla")
+    }
+
+    /** Kisiye dogrudan lisans: anahtar uretilir, cihaza baglanir ve imzali mesajla o cihaza gonderilip otomatik etkinlesir. */
+    suspend fun activateFor(device: String, plan: String, personName: String): Issued = withContext(Dispatchers.IO) {
+        val dev = device.uppercase().trim()
+        require(dev.length >= 4) { "Cihaz kimliği geçersiz." }
+        val issued = when (plan) {
+            "aylik" -> createMulti(4, 1, emptyList(), "Doğrudan: $personName", 30)
+            else -> createSerial(plan, "Doğrudan: $personName", 30)
+        }
+        if (hasToken) runCatching { gh.update("licenses.json", "Cihaza bağla: ${issued.id}") { Registry.bindDevice(it, issued.id, dev, personName, issued.label) } }
+        if (personName.isNotBlank()) setDeviceName(dev, personName)
+        val id = "l" + System.currentTimeMillis().toString(36)
+        Push.publish(Push.sign(seed(), id, System.currentTimeMillis(), "👑 Premium lisansın hazır", "${issued.label} lisansın bu cihazda etkinleştirildi. İyi kullanımlar!", "", dev, issued.key))
+        issued
+    }
+
+    // ---- Karakterlere ozel ses efektleri (sounds.json + sounds/ klasoru)
+    suspend fun sounds(): List<Registry.SoundRow> = withContext(Dispatchers.IO) { Registry.sounds(gh.read("sounds.json").text) }
+    suspend fun uploadSound(chip: String, label: String, bytes: ByteArray, ext: String): String = withContext(Dispatchers.IO) {
+        needGitHub("Ses yüklemek")
+        require(bytes.size in 1..1_500_000) { "Ses dosyası en fazla 1,5 MB olabilir." }
+        val e = ext.lowercase().takeIf { it in setOf("mp3", "ogg", "wav", "m4a", "aac") } ?: "mp3"
+        val id = Registry.idOf(label).ifBlank { "ses" } + "_" + (System.currentTimeMillis() % 100000)
+        val file = "sounds/$id.$e"
+        gh.writeBytes(file, bytes, null, "Ses yükle: $label")
+        gh.update("sounds.json", "Ses ekle: $label") { Registry.addSound(it, id, chip, label, file, bytes.size.toLong()) }
+        id
+    }
+    suspend fun deleteSound(id: String) = withContext(Dispatchers.IO) {
+        needGitHub("Ses silmek")
+        gh.update("sounds.json", "Ses sil: $id") { Registry.removeSound(it, id) }
     }
 }

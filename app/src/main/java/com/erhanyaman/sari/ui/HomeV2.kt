@@ -242,10 +242,10 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
         vm.sendChat(t)
     }
 
-    ModalNavigationDrawer(drawerState = drawer, drawerContent = { AppDrawer(vm, nav) { scope.launch { drawer.close() } } }) {
+    ModalNavigationDrawer(drawerState = drawer, drawerContent = { NeonDrawer(vm, nav, activity) { scope.launch { drawer.close() } } }) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
             val screenW = maxWidth
-            val neon = Color(Themes.byId(app.settings.themeId).accent)
+            val neon = Color(Themes.current(app).accent)
             val t = rememberInfiniteTransition(label = "alive")
             val ph by t.animateFloat(0f, 6.2832f, infiniteRepeatable(tween(4200, easing = LinearEasing)), label = "ph")
             val spin by t.animateFloat(0f, 360f, infiniteRepeatable(tween(26000, easing = LinearEasing)), label = "spin")
@@ -492,59 +492,6 @@ private fun InboxRow(it: InboxItem, fmt: SimpleDateFormat, onAction: (String) ->
         }
     }
     HorizontalDivider(color = Color(0x22FFFFFF))
-}
-
-@Composable
-private fun AppDrawer(vm: MainViewModel, nav: Nav, close: () -> Unit) {
-    val chip by vm.app.chips.active.collectAsState()
-    val neon = Color(Themes.byId(vm.app.settings.themeId).accent)
-    ModalDrawerSheet(drawerContainerColor = Color.Transparent, modifier = Modifier.width(320.dp)) {
-        Column(Modifier.fillMaxHeight().background(Brush.verticalGradient(listOf(Color(0xFF081424), Color(0xFF040A14))), RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp))
-            .border(1.5.dp, Brush.verticalGradient(listOf(neon, neon.copy(alpha = 0.3f))), RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp))
-            .verticalScroll(rememberScrollState()).statusBarsPadding().padding(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 6.dp)) {
-                Portrait(chip, Modifier.size(74.dp).shadow(16.dp, CircleShape, spotColor = Color(chip.color)).border(2.5.dp, Color(chip.color), CircleShape))
-                Spacer(Modifier.width(12.dp))
-                Column {
-                    Crown(Color(0xFFFBBF24), Modifier.padding(start = 70.dp).size(30.dp, 18.dp))
-                    BrandTitle(28.sp, neon)
-                    Text("✦ ${chip.name} · ${chip.title}", color = neon, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
-            Canvas(Modifier.fillMaxWidth().height(14.dp).padding(bottom = 6.dp)) {
-                val p = androidx.compose.ui.graphics.Path(); p.moveTo(size.width * 0.3f, size.height * 0.8f)
-                p.cubicTo(size.width * 0.55f, 0f, size.width * 0.75f, size.height, size.width, size.height * 0.2f)
-                drawPath(p, Brush.horizontalGradient(listOf(Color.Transparent, neon, Color.Transparent)), style = androidx.compose.ui.graphics.drawscope.Stroke(2.5f))
-            }
-            val items = listOf(
-                Triple(Icons.Outlined.Home, "Ana Sayfa", ""), Triple(Icons.Outlined.ChatBubbleOutline, "Sohbet", "chat"),
-                Triple(Icons.Outlined.Mic, "Ses Profilleri", "profiles"), Triple(Icons.Outlined.Groups, "Uzmanlar", "experts"),
-                Triple(Icons.Outlined.FitnessCenter, "Spor & Diyet", "sport"), Triple(Icons.Outlined.MonitorHeart, "Sağlık", "health"),
-                Triple(Icons.Outlined.School, "Eğitim", "edu"), Triple(Icons.Outlined.SportsEsports, "Eğlence", "fun"),
-                Triple(Icons.Outlined.Search, "Mesajlar ve Aramalar", "page:phonelog"), Triple(Icons.Outlined.Insights, "İlerleme Takibi", "page:progress"),
-                Triple(Icons.Outlined.Handyman, "Araçlar", "tools"), Triple(Icons.Outlined.Radio, "ERO FM Radyo", "page:radio"), Triple(Icons.Outlined.SportsSoccer, "Maç Sonuçları", "page:matches"), Triple(Icons.Outlined.WorkspacePremium, "Premium Satın Al", "page:store"),
-                Triple(Icons.Outlined.CardGiftcard, "Promosyon Kodu", "page:promo"), Triple(Icons.Outlined.BookmarkBorder, "Hatırlatıcı", "page:auto"),
-                Triple(Icons.Outlined.PhoneAndroid, "Telefon Kontrolü ve Otomasyon", "page:phone"), Triple(Icons.Outlined.Memory, "Yapay Zeka Bağlantıları", "connections"),
-                Triple(Icons.Outlined.Palette, "Tema & Profil", "theme"), Triple(Icons.Outlined.Settings, "Ayarlar", "settings"),
-            )
-            items.forEachIndexed { i, (icon, label, route) ->
-                val first = i == 0
-                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)
-                    .then(if (first) Modifier.shadow(12.dp, RoundedCornerShape(14.dp), spotColor = neon, ambientColor = neon) else Modifier)
-                    .background(if (first) Color(0xFF0C2340) else Color(0xFF0A1626), RoundedCornerShape(14.dp))
-                    .border(if (first) 1.8.dp else 1.dp, if (first) neon else neon.copy(alpha = 0.18f), RoundedCornerShape(14.dp))
-                    .clip(RoundedCornerShape(14.dp)).clickable { close(); if (route.isNotBlank()) nav.go(route) }.padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(44.dp).background(Color(0xFF0D2236), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                        Icon(icon, null, tint = neon, modifier = Modifier.size(26.dp))
-                    }
-                    Spacer(Modifier.width(14.dp))
-                    Text(label, color = Color.White, fontSize = 17.sp, modifier = Modifier.weight(1f), lineHeight = 20.sp)
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Color.White, modifier = Modifier.size(26.dp))
-                }
-            }
-        }
-    }
 }
 
 /** "EROAİ" yazisi: ERO gumus, Aİ tema renginde. */

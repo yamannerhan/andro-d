@@ -29,12 +29,47 @@ object Registry {
         return pretty(o)
     }
 
-    data class KeyRow(val id: String, val plan: String, val note: String, val status: String, val created: String, val type: String, val chip: String)
+    /** Kodu cihaza baglar; kayit yoksa (mobil anahtarla uretilmis) eklenir. Zaten bagliysa degistirmez. */
+    fun bindDevice(text: String, id: String, device: String, owner: String, label: String): String {
+        val o = obj(text)
+        val keys = o.optJSONArray("keys") ?: JSONArray().also { o.put("keys", it) }
+        for (i in 0 until keys.length()) keys.optJSONObject(i)?.let { k ->
+            if (k.optString("id") == id) {
+                if (k.optString("device").isNotBlank()) return text
+                k.put("device", device.uppercase()); if (owner.isNotBlank()) k.put("owner", owner)
+                return pretty(o)
+            }
+        }
+        keys.put(JSONObject().put("id", id).put("plan", label).put("note", "Otomatik kayıt").put("status", "active").put("created", today())
+            .put("device", device.uppercase()).apply { if (owner.isNotBlank()) put("owner", owner) })
+        return pretty(o)
+    }
+
+    data class SoundRow(val id: String, val chip: String, val label: String, val file: String, val size: Long)
+    fun sounds(text: String): List<SoundRow> {
+        val a = obj(text).optJSONArray("sounds") ?: return emptyList()
+        return (0 until a.length()).mapNotNull { a.optJSONObject(it) }.filter { it.optString("status", "active") == "active" }
+            .map { SoundRow(it.optString("id"), it.optString("chip", "*"), it.optString("label"), it.optString("file"), it.optLong("size")) }
+    }
+    fun addSound(text: String, id: String, chip: String, label: String, file: String, size: Long): String {
+        val o = obj(text)
+        val a = o.optJSONArray("sounds") ?: JSONArray().also { o.put("sounds", it) }
+        a.put(JSONObject().put("id", id).put("chip", chip).put("label", label).put("file", file).put("size", size).put("status", "active").put("created", today()))
+        return pretty(o)
+    }
+    fun removeSound(text: String, id: String): String {
+        val o = obj(text)
+        val a = o.optJSONArray("sounds") ?: return pretty(o)
+        val keep = JSONArray(); for (i in 0 until a.length()) a.optJSONObject(i)?.let { if (it.optString("id") != id) keep.put(it) }
+        o.put("sounds", keep); return pretty(o)
+    }
+
+    data class KeyRow(val id: String, val plan: String, val note: String, val status: String, val created: String, val type: String, val chip: String, val device: String = "", val owner: String = "")
 
     fun keys(text: String): List<KeyRow> {
         val a = obj(text).optJSONArray("keys") ?: return emptyList()
         return (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map {
-            KeyRow(it.optString("id"), it.optString("plan"), it.optString("note"), it.optString("status", "active"), it.optString("created"), it.optString("type", "serial"), it.optString("chip"))
+            KeyRow(it.optString("id"), it.optString("plan"), it.optString("note"), it.optString("status", "active"), it.optString("created"), it.optString("type", "serial"), it.optString("chip"), it.optString("device"), it.optString("owner"))
         }
     }
 

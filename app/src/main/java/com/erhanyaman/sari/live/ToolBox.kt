@@ -172,7 +172,14 @@ class ToolBox(private val app: SariApp) {
                 mapOf("ses" to ("STRING" to "Ses")), listOf("ses"), mapOf("ses" to Clips.DELI_IDS)))
             .put(fn("ses_degistir", "Konuşurken kendi sesinin rengini değiştirir (hikâyede kral/çocuk/kadın seslendirmek, DELİ'nin ve ERO FM'in ses oyunları için). Değişiklik bir sonraki cümlende başlar; anlatıcıya dönünce normal.",
                 mapOf("stil" to ("STRING" to "Ses rengi")), listOf("stil"), mapOf("stil" to Universe.VOICE_STYLES.keys.toList())))
-            .put(fn("deli_radyo", "DELİ FM: DJ anonsu yapar, sonra uygulamanın içindeki radyodan türe uygun gerçek müzik çalar (şarkı adı verilirse müzik uygulamasında açar).", mapOf("tur" to ("STRING" to "Müzik türü"), "sarki" to ("STRING" to "İsteğe bağlı şarkı/sanatçı adı")), listOf("tur"),
+            .apply {
+                val own = com.erhanyaman.sari.data.Sounds.forChip(app, app.chips.active.value.id)
+                if (own.isNotEmpty()) put(fn("ozel_ses", "Yöneticinin bu karaktere yüklediği özel ses efektlerini çalar: " + own.joinToString(", ") { "${it.id} (${it.label})" } + ". Yerinde ve tekrarsız kullan; ses çalarken konuşma.",
+                    mapOf("ses" to ("STRING" to "Ses")), listOf("ses"), mapOf("ses" to own.map { it.id })))
+            }
+            .put(fn("sunucu_devret", "ERO FM: mesaiyi başka bir radyo sunucusuna devreder (gerçekten farklı sesle). Yalnızca ERO FM kullanabilir.",
+                mapOf("sunucu" to ("STRING" to "Sunucu")), listOf("sunucu"), mapOf("sunucu" to listOf("siradaki") + Universe.FM_HOSTS.map { it.id })))
+            .put(fn("deli_radyo", "DELİ FM: DJ anonsu yapar, sonra DELİ'nin gömülü müziklerinden türe uygun olanı çalar (şarkı adı verilirse müzik uygulamasında açar).", mapOf("tur" to ("STRING" to "Müzik türü"), "sarki" to ("STRING" to "İsteğe bağlı şarkı/sanatçı adı")), listOf("tur"),
                 mapOf("tur" to listOf("ankara", "roman", "ciftetelli", "damar", "korku", "neseli", "sarki"))))
             .put(fn("fotograf_iste", "Kahve falı, el falı veya görsel isteyen her yorum için kullanıcıdan fotoğraf ister; ekranda kamera ve galeri seçenekleri açılır. Fotoğraf gelene kadar yorum YAPMA.",
                 mapOf("tur" to ("STRING" to "Fotoğraf türü")), listOf("tur"), mapOf("tur" to listOf("kahve", "el", "diger"))))
@@ -265,7 +272,10 @@ class ToolBox(private val app: SariApp) {
                 val r = PAGES[a.optString("sayfa")]
                 if (r == null) ok("Böyle bir sayfa yok.") else { openPage(r); ok("Sayfa açıldı. Tek cümleyle söyle.") }
             }
-            "radyo" -> {
+            "sunucu_devret" -> ok(app.voice.handover(a.optString("sunucu")))
+            "ozel_ses" -> com.erhanyaman.sari.data.Sounds.forChip(app, app.chips.active.value.id).firstOrNull { it.id == a.optString("ses") }
+                ?.let { if (app.clips.playFile(com.erhanyaman.sari.data.Sounds.local(app, it))) ok("çalıyor; bitene kadar sus.") else ok("Ses çalınamadı.") } ?: ok("Bilinmeyen ses.")
+            "radyo" -> if (app.chips.active.value.id != "fm") ok("Radyoyu yalnızca ERO FM yönetir. Kullanıcıya radyo için ERO FM'e geçmesini öner (karakter_degistir ile fm).") else {
                 val r = app.radio
                 val lvl = if (a.has("seviye")) a.optInt("seviye") else null
                 when (a.optString("islem")) {
@@ -297,9 +307,9 @@ class ToolBox(private val app: SariApp) {
             "deli_radyo" -> {
                 val tur = a.optString("tur")
                 if (a.optString("sarki").isBlank() && tur != "sarki") {
-                    val mood = when (tur) { "ankara" -> "oynak"; "roman", "ciftetelli" -> "roman"; "damar" -> "damar"; "korku" -> "sakin"; else -> "oynak" }
-                    app.clips.play("deli_dj") { app.scope.launch { app.radio.find(mood) } }
-                    ok("DELİ FM açılıyor: DJ anonsu çalıyor, ardından uygulamanın içinde $mood radyosu başlayacak. Anons bitince tek komik cümle söyle ve sus.")
+                    val pick = when (tur) { "roman", "ciftetelli", "ankara" -> listOf("roman1", "roman2"); "damar" -> listOf("damar"); "korku" -> listOf("korku"); else -> listOf("muzik1", "muzik2", "muzik3", "roman1", "roman2", "tezgah", "teke") }.random()
+                    app.clips.play("deli_dj") { app.scope.launch { delay(200); app.clips.play(pick) } }
+                    ok("DELİ FM: DJ anonsu ve ardından gömülü \"${Clips.byId(pick)?.label}\" çalıyor. Ses bitince tek komik radyocu cümlesi söyle. (Gerçek radyo kanallarını yalnızca ERO FM açar.)")
                 } else {
                 val q = a.optString("sarki").ifBlank {
                     when (a.optString("tur")) {

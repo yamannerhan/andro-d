@@ -173,7 +173,22 @@ fun MatchesPage(vm: MainViewModel) {
             key(favTick, favs) { l.sortedWith(compareBy({ it.state != "in" }, { it.timeMs })).forEach { m -> MatchRow(m, Matches.isFav(app, m)) { Matches.toggleFav(app, m); favTick++ } } }
         }
     }
-    Hint("Yıldıza dokunarak maçı favorile. Skorlar canlı maçlarda 20 saniyede bir yenilenir; kaynak ESPN skor servisi.")
+    var keyText by remember { mutableStateOf("") }
+    val remaining by Matches.afRemaining.collectAsState()
+    var hasKey by remember { mutableStateOf(Matches.afKey(app) != null) }
+    Panel {
+        Body("⚙ Veri kaynağı")
+        if (hasKey) {
+            Hint("API-Football bağlı ✓" + if (remaining >= 0) " · bugün kalan istek: $remaining / 100" else "")
+            Hint("Ücretsiz planda günde 100 istek var; bitince skorlar otomatik olarak yedek kaynaktan (ESPN) gelir.")
+            OutlineButton("Anahtarı kaldır") { app.secure.delete("apifootball_key"); hasKey = false }
+        } else {
+            Hint("Şu an yedek kaynak (ESPN) kullanılıyor. Daha ayrıntılı skor ve gol bilgisi için dashboard.api-football.com adresinden ücretsiz API-Football anahtarı alıp buraya yapıştır. Anahtar bu telefonda şifreli saklanır.")
+            OutlinedTextField(keyText, { keyText = it.trim() }, label = { Text("API-Football anahtarı") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            if (keyText.length >= 20) OutlineButton("Kaydet") { app.secure.put("apifootball_key", keyText); keyText = ""; hasKey = true }
+        }
+    }
+    Hint("Yıldıza dokunarak maçı favorile. Canlı favori maçlar sık aralıklarla yenilenir; gol olunca haber verilir.")
 }
 
 @Composable
@@ -230,6 +245,21 @@ fun RadioPage(vm: MainViewModel) {
         }
         OutlinedTextField(q, { q = it }, label = { Text("Kanal ara (örn. Kral Pop, TRT FM)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         if (q.isNotBlank()) OutlineButton("Ara ve çal") { scope.launch { app.radio.find(q) } }
+    }
+    var all by remember { mutableStateOf<List<Radio.Station>>(emptyList()) }
+    var filter by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) { all = app.radio.allTurkey() }
+    Panel {
+        Body("📻 Tüm radyolar (${all.size})")
+        OutlinedTextField(filter, { filter = it }, label = { Text("Listede ara: CNN Türk, Power, TRT…") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        val shown = remember(all, filter) { (if (filter.isBlank()) all else all.filter { Radio.matches(it, filter) }).take(80) }
+        if (all.isEmpty()) Hint("Liste yükleniyor…")
+        shown.forEach { s ->
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { app.radio.play(s) }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(if (s.id == st.station?.id) "🔊" else "📻", fontSize = 15.sp); Spacer(Modifier.width(8.dp))
+                Text(s.name, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            }
+        }
     }
     if (st.list.isNotEmpty()) Panel {
         Body("Kanallar")

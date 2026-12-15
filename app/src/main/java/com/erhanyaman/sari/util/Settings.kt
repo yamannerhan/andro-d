@@ -113,6 +113,7 @@ class Settings(context: Context) {
     var deliScreenFx: Boolean get() = b("deli_fx", true); set(v) = setB("deli_fx", v)
     var weatherAlerts: Boolean get() = b("wx_alerts", true); set(v) = setB("wx_alerts", v)
     var weatherVoice: Boolean get() = b("wx_voice", true); set(v) = setB("wx_voice", v)
+    var fmHost: String get() = s("fm_host", "ero"); set(v) = setS("fm_host", v)
     var storeConfig: String get() = s("store_cfg", ""); set(v) = setS("store_cfg", v)
     var fastVoice: Boolean get() = b("fast_voice", true); set(v) = setB("fast_voice", v)
     var autoListen: Boolean get() = b("auto_listen", true); set(v) = setB("auto_listen", v)

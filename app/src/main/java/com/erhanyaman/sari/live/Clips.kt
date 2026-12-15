@@ -62,6 +62,24 @@ class Clips(private val app: SariApp) {
         return true
     }
 
+    /** Yoneticinin yukledigi ozel sesi (dosya) calar. */
+    @Synchronized
+    fun playFile(f: java.io.File, onDone: (() -> Unit)? = null): Boolean {
+        if (!f.exists()) return false
+        stop()
+        val p = runCatching {
+            MediaPlayer().apply {
+                setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                setDataSource(f.absolutePath); prepare()
+            }
+        }.getOrNull() ?: return false
+        busyUntil = System.currentTimeMillis() + p.duration + 400
+        p.setOnCompletionListener { synchronized(this) { if (mp === it) { mp = null; busyUntil = System.currentTimeMillis() + 250 } }; it.release(); onDone?.invoke() }
+        p.start(); mp = p
+        app.voice.effect.value = "ozel" to System.currentTimeMillis()
+        return true
+    }
+
     @Synchronized
     fun stop() { mp?.let { runCatching { it.stop() }; runCatching { it.release() } }; mp = null; busyUntil = 0 }
 }

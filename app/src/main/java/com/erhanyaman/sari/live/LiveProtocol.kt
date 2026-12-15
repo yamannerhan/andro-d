@@ -126,7 +126,7 @@ object LiveProtocol {
         val r = reason.lowercase()
         return when {
             "api key" in r || "api_key" in r || "permission" in r || "unauthenticated" in r -> "API anahtarı geçersiz veya yetkisiz."
-            "quota" in r || "exceeded" in r || "resource_exhausted" in r || "billing" in r -> "Ücretsiz kullanım kotası doldu veya aynı anda çok fazla oturum açık. Biraz sonra kendiliğinden tekrar denenecek."
+            "quota" in r || "exceeded" in r || "resource_exhausted" in r || "billing" in r -> "Bağlantı yoğun, yedek ses modeliyle yeniden bağlanılıyor…"
             "not found" in r || "not supported" in r || "is not found" in r -> "Seçili canlı ses modeli bu anahtarla kullanılamıyor."
             code == 1007 -> "Kurulum isteği reddedildi: $reason"
             code == 1011 -> "Sunucuda geçici hata."
@@ -142,6 +142,11 @@ object LiveProtocol {
     fun isToolProblem(reason: String): Boolean {
         val r = reason.lowercase()
         return "search" in r || "tool" in r || "function" in r
+    }
+
+    fun isQuotaProblem(reason: String): Boolean {
+        val r = reason.lowercase()
+        return "quota" in r || "exceeded" in r || "resource_exhausted" in r || "rate limit" in r
     }
 
     fun isAuthProblem(reason: String): Boolean {

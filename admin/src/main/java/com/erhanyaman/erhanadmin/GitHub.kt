@@ -39,6 +39,14 @@ class GitHub(private val token: () -> String?, private val repo: () -> String) {
         }
     }
 
+    fun writeBytes(path: String, bytes: ByteArray, sha: String?, message: String, branch: String = "main") {
+        val o = JSONObject().put("message", message).put("branch", branch).put("content", java.util.Base64.getEncoder().encodeToString(bytes))
+        if (sha != null) o.put("sha", sha)
+        http.newCall(req("https://api.github.com/repos/${repo()}/contents/$path").put(o.toString().toRequestBody("application/json".toMediaType())).build()).execute().use { r ->
+            if (!r.isSuccessful) throw GhException(err(r.code, r.body?.string().orEmpty()))
+        }
+    }
+
     /** Oku-degistir-yaz; arada baskasi degistirdiyse (409/422) bir kez yeniden dener. */
     fun update(path: String, message: String, change: (String) -> String) {
         repeat(2) { attempt ->

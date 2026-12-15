@@ -30,7 +30,7 @@ import java.util.concurrent.TimeUnit
  * favori macta gol olunca gol sesi + bildirim + sesli duyuru yapilir.
  */
 object Matches {
-    data class League(val id: String, val name: String)
+    data class League(val id: String, val name: String, val af: Int = 0)
     data class Goal(val side: Int, val minute: String, val scorer: String)
     data class Match(
         val league: String, val id: String, val home: String, val away: String, val hs: Int, val aws: Int,
@@ -53,10 +53,10 @@ object Matches {
     data class GoalEvent(val match: Match, val side: Int, val scorer: String, val minute: String, val at: Long)
 
     val LEAGUES = listOf(
-        League("tur.1", "Süper Lig"), League("tur.2", "1. Lig"), League("tur.cup", "Türkiye Kupası"),
-        League("uefa.champions", "Şampiyonlar Ligi"), League("uefa.europa", "Avrupa Ligi"), League("uefa.europa.conf", "Konferans Ligi"),
-        League("eng.1", "Premier Lig"), League("esp.1", "La Liga"), League("ita.1", "Serie A"), League("ger.1", "Bundesliga"), League("fra.1", "Ligue 1"),
-        League("fifa.world", "Dünya Kupası"), League("uefa.nations", "Uluslar Ligi"), League("fifa.friendly", "Hazırlık Maçları"),
+        League("tur.1", "Süper Lig", 203), League("tur.2", "1. Lig", 204), League("tur.cup", "Türkiye Kupası", 206),
+        League("uefa.champions", "Şampiyonlar Ligi", 2), League("uefa.europa", "Avrupa Ligi", 3), League("uefa.europa.conf", "Konferans Ligi", 848),
+        League("eng.1", "Premier Lig", 39), League("esp.1", "La Liga", 140), League("ita.1", "Serie A", 135), League("ger.1", "Bundesliga", 78), League("fra.1", "Ligue 1", 61),
+        League("fifa.world", "Dünya Kupası", 1), League("uefa.nations", "Uluslar Ligi", 5), League("fifa.friendly", "Hazırlık Maçları", 10),
     )
     fun leagueName(id: String) = LEAGUES.firstOrNull { it.id == id }?.name ?: id
 
@@ -99,8 +99,71 @@ object Matches {
         }
     }
 
+    // ---- API-Football (api-sports.io): kullanicinin kendi ucretsiz anahtariyla (gunde 100 istek). Anahtar sifreli saklanir.
+    private const val AF = "https://v3.football.api-sports.io"
+    fun afKey(app: SariApp): String? = app.secure.get("apifootball_key")?.takeIf { it.isNotBlank() }
+    val afRemaining = MutableStateFlow(-1)
+    @Volatile private var afLastIds = 0L
+    @Volatile private var afFavResult: List<Match> = emptyList()
+    private val afCache = HashMap<String, Pair<Long, List<Match>>>()
+
+    private fun afState(short: String) = when (short) {
+        "NS", "TBD" -> "pre"
+        "1H", "HT", "2H", "ET", "BT", "P", "SUSP", "INT", "LIVE" -> "in"
+        else -> "post"
+    }
+
+    fun parseAf(json: String): List<Match> {
+        val arr = JSONObject(json).optJSONArray("response") ?: return emptyList()
+        return (0 until arr.length()).mapNotNull { i ->
+            runCatching {
+                val o = arr.getJSONObject(i)
+                val fx = o.getJSONObject("fixture"); val st = fx.getJSONObject("status")
+                val lgId = o.getJSONObject("league").optInt("id")
+                val code = LEAGUES.firstOrNull { it.af == lgId }?.id ?: return@runCatching null
+                val th = o.getJSONObject("teams").getJSONObject("home"); val ta = o.getJSONObject("teams").getJSONObject("away")
+                val g = o.getJSONObject("goals")
+                val short = st.optString("short")
+                val homeId = th.optInt("id")
+                val ev = o.optJSONArray("events")
+                val goals = if (ev == null) emptyList() else (0 until ev.length()).mapNotNull { k ->
+                    val e = ev.getJSONObject(k)
+                    if (e.optString("type") != "Goal" || e.optString("detail").contains("Missed", true)) null
+                    else Goal(if (e.optJSONObject("team")?.optInt("id") == homeId) 0 else 1, "${e.optJSONObject("time")?.optInt("elapsed") ?: ""}'",
+                        e.optJSONObject("player")?.optString("name").orEmpty() + if (e.optString("detail").contains("Own", true)) " (k.k.)" else "")
+                }
+                Match(code, "af" + fx.getLong("id"), th.optString("name"), ta.optString("name"), if (g.isNull("home")) 0 else g.optInt("home"), if (g.isNull("away")) 0 else g.optInt("away"),
+                    afState(short), if (st.isNull("elapsed")) "" else "${st.optInt("elapsed")}'",
+                    when (short) { "HT" -> "half time"; "PST" -> "Ertelendi"; "CANC" -> "İptal"; else -> short },
+                    fx.optLong("timestamp") * 1000, th.optString("logo"), ta.optString("logo"), goals)
+            }.getOrNull()
+        }
+    }
+
+    private fun afGet(app: SariApp, key: String, path: String): String? = runCatching {
+        app.http.newCall(Request.Builder().url(AF + path).header("x-apisports-key", key).build()).execute().use { r ->
+            r.header("x-ratelimit-requests-remaining")?.toIntOrNull()?.let { afRemaining.value = it }
+            if (!r.isSuccessful) null else r.body?.string()?.takeIf { b -> (JSONObject(b).optJSONObject("errors")?.length() ?: 0) == 0 }
+        }
+    }.getOrNull()
+
+    /** Gunun tum maclari tek istekle (onbellek: canli varken 2 dk, yoksa 15 dk). */
+    private fun afDay(app: SariApp, key: String, day: String): List<Match>? {
+        afCache[day]?.let { (at, l) -> if (System.currentTimeMillis() - at < (if (l.any { it.live }) 120_000L else 900_000L)) return l }
+        val d = "${day.take(4)}-${day.substring(4, 6)}-${day.takeLast(2)}"
+        val l = afGet(app, key, "/fixtures?date=$d&timezone=Europe/Istanbul")?.let { parseAf(it) }?.map { it.copy(day = day) } ?: return null
+        afCache[day] = System.currentTimeMillis() to l
+        return l
+    }
+
     suspend fun fetch(app: SariApp, league: String, day: String = dayKey()): List<Match>? = withContext(Dispatchers.IO) {
-        runCatching {
+        val key = afKey(app)
+        if (key != null && afRemaining.value != 0) afDay(app, key, day)?.let { all -> return@withContext all.filter { it.league == league } }
+        espn(app, league, day)
+    }
+
+    private fun espn(app: SariApp, league: String, day: String): List<Match>? {
+        return runCatching {
             app.http.newCall(Request.Builder().url("https://site.api.espn.com/apis/site/v2/sports/soccer/$league/scoreboard?dates=$day&lang=tr").build()).execute()
                 .use { if (it.isSuccessful) parse(league, it.body!!.string()).map { m -> m.copy(day = day) } else null }
         }.getOrNull()
@@ -133,12 +196,20 @@ object Matches {
     suspend fun tick(app: SariApp): Boolean {
         val favs = favorites(app)
         if (favs.isEmpty()) { favMatches.value = emptyList(); return false }
-        val pairs = favs.flatMap { k ->
+        val afFavs = favs.filter { it.substringAfter('|').startsWith("af") }
+        val espnFavs = favs - afFavs.toSet()
+        val key = afKey(app)
+        if (afFavs.isNotEmpty() && key != null && System.currentTimeMillis() - afLastIds > 75_000L) {
+            afLastIds = System.currentTimeMillis()
+            withContext(Dispatchers.IO) { afGet(app, key, "/fixtures?ids=" + afFavs.take(20).joinToString("-") { it.substringAfter("|af") }) }?.let { afFavResult = parseAf(it) }
+        }
+        val pairs = espnFavs.flatMap { k ->
             val d = app.settings.raw.getString("md_$k", null)
             if (d != null) listOf(k.substringBefore('|') to d) else listOf(-1, 0, 1).map { k.substringBefore('|') to dayKey(it) }
         }.toSet()
         val found = ArrayList<Match>()
-        for ((lg, d) in pairs) fetch(app, lg, d)?.let { l -> found += l.filter { it.key in favs } }
+        for ((lg, d) in pairs) withContext(Dispatchers.IO) { espn(app, lg, d) }?.let { l -> found += l.filter { it.key in favs } }
+        found += afFavResult.filter { it.key in favs }
         found.forEach { if (it.day.isNotBlank()) app.settings.raw.edit().putString("md_${it.key}", it.day).apply() }
         val fresh = found.distinctBy { it.key }.sortedBy { it.timeMs }
         if (fresh.isNotEmpty() || favMatches.value.isEmpty()) favMatches.value = fresh

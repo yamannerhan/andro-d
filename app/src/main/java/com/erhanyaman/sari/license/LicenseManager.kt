@@ -16,6 +16,8 @@ class LicenseManager(
     val repo: String,
 ) {
     private val engine = LicenseEngine(store, this::fetchRegistry)
+    /** Bu cihazin kimligi (kod-cihaz baglama icin). */
+    @Volatile var deviceId: String = ""
     private val _status = MutableStateFlow(LicenseEngine.Status(false, "Lisans kontrol ediliyor…"))
     val status: StateFlow<LicenseEngine.Status> = _status
 
@@ -38,7 +40,9 @@ class LicenseManager(
                         val m = HashMap<String, String>()
                         if (keys != null) for (i in 0 until keys.length()) {
                             val k = keys.getJSONObject(i)
-                            m[k.optString("id")] = k.optString("status", "active").lowercase()
+                            val dev = k.optString("device")
+                            // Her kod tek cihaza baglidir: baska cihaza bagli kod burada gecersiz sayilir
+                            m[k.optString("id")] = if (dev.isNotBlank() && deviceId.isNotBlank() && !dev.equals(deviceId, true)) "baska_cihaz" else k.optString("status", "active").lowercase()
                         }
                         LicenseEngine.RegistryResult.Ok(m)
                     } catch (e: Exception) {

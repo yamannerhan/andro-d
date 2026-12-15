@@ -28,7 +28,7 @@ import java.util.concurrent.TimeUnit
  * Uygulama aciksa her 45 sn'de, kapaliyken WorkManager ile ~15 dk'da bir bakilir.
  */
 class Feed(private val app: SariApp) {
-    data class Msg(val id: String, val title: String, val body: String, val time: Long, val chip: String, val expires: Long, val to: String = "")
+    data class Msg(val id: String, val title: String, val body: String, val time: Long, val chip: String, val expires: Long, val to: String = "", val key: String = "")
 
     /** Ana ekranda gosterilecek guncelleme teklifi. */
     val updateOffer = MutableStateFlow<Updater.Release?>(null)
@@ -40,7 +40,7 @@ class Feed(private val app: SariApp) {
         loop = app.scope.launch {
             while (isActive) {
                 runCatching { pollMessages(foreground = true) }
-                if (System.currentTimeMillis() - lastUpdateCheck > 5 * 60_000L) { lastUpdateCheck = System.currentTimeMillis(); runCatching { checkUpdate() }; runCatching { syncCharacters() }; runCatching { syncStore() } }
+                if (System.currentTimeMillis() - lastUpdateCheck > 5 * 60_000L) { lastUpdateCheck = System.currentTimeMillis(); runCatching { checkUpdate() }; runCatching { syncCharacters() }; runCatching { syncStore() }; runCatching { Sounds.sync(app) } }
                 delay(45_000)
             }
         }
@@ -126,6 +126,12 @@ class Feed(private val app: SariApp) {
         if (m.chip.isNotBlank() && m.chip != "*" && app.chips.byId(m.chip) == null) return false
         // Bireysel duyuru: yalnizca hedef cihaz kimligine
         if (!forMe(m.to, app.settings.installId)) return false
+        // Yoneticinin bu cihaza gonderdigi lisans: otomatik etkinlestirilir (yalniz bu cihaza ozel mesajlarda)
+        if (m.key.isNotBlank() && m.to.isNotBlank()) app.scope.launch {
+            val r = runCatching { app.license.redeemPromo(m.key) }.getOrElse { "Lisans etkinleştirilemedi: ${it.message}" }
+            app.inbox.message("premium", "👑 Lisansın etkinleştirildi", "${m.body}\n$r".trim(), key = "lic:" + m.id)
+            if (app.voice.active) app.voice.sayNotice("Müjde! Premium lisansın yönetici tarafından etkinleştirildi.")
+        }
         app.inbox.message("duyuru", m.title.ifBlank { "EROAİ duyurusu" }, m.body, key = "msg:" + m.id)
         Notifier.show(app, 9100 + (m.id.hashCode() and 0xFF), m.title.ifBlank { "EROAİ" }, m.body, Notifier.CH_UPDATE)
         if (foreground && app.voice.active) app.voice.sayNotice("Yeni duyuru: ${m.title}. ${m.body}")

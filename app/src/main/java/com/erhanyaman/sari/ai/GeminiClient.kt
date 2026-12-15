@@ -100,7 +100,7 @@ class GeminiClient(
         inlineMime: String = "image/png",
     ): Reply = withContext(Dispatchers.IO) {
         val key = apiKey ?: throw GeminiException("anahtar", "Yapay zekâ anahtarı girilmemiş. Ayarlar > Yapay Zekâ Bağlantıları'ndan ekleyin.")
-        var model = ensureModel()
+        var model = ensureModel().let { m -> if (System.currentTimeMillis() - (quotaHit[m] ?: 0L) < 10 * 60_000L) nextModel(m) ?: m else m }
         val contents = JSONArray()
         history.forEachIndexed { i, t ->
             val parts = JSONArray().put(JSONObject().put("text", t.text))
@@ -143,6 +143,8 @@ class GeminiClient(
                 when (e.kind) {
                     "anahtar" -> throw e
                     "model" -> { settings.model = ""; model = runCatching { ensureModel() }.getOrElse { throw e } }
+                    // Kota dolunca ayri kotasi olan yedek modele gecilir (kullaniciya kota yazisi gosterilmez)
+                    "kota" -> { quotaHit[model] = System.currentTimeMillis(); nextModel(model)?.let { model = it; logger.log("gemini", "Kota: $it modeline geçildi") } }
                     "bos" -> if (e.message?.contains("güvenlik") == true) throw e
                     "bilinmeyen" -> if (useSearch && attempt == 0) { body.remove("tools") } else throw e
                 }
@@ -187,7 +189,7 @@ class GeminiClient(
             code == 400 && msg.contains("API key", true) -> GeminiException("anahtar", "API anahtarı geçersiz.")
             code == 401 || code == 403 -> GeminiException("anahtar", "Yetkilendirme hatası (anahtar veya izin): $msg")
             code == 404 -> GeminiException("model", "Seçili model bulunamadı. Ayarlar'dan başka model seçin. $msg")
-            code == 429 -> GeminiException("kota", "Kota / hız sınırı aşıldı. Biraz sonra tekrar deneyin.")
+            code == 429 -> GeminiException("kota", "Yapay zekâ şu an çok yoğun, birkaç saniye içinde tekrar dene.")
             code >= 500 -> GeminiException("sunucu", "Yapay zekâ sunucusu geçici hata verdi ($code).")
             else -> GeminiException("bilinmeyen", "Yapay zekâ hatası $code: $msg")
         }
@@ -217,7 +219,7 @@ class GeminiClient(
      */
     suspend fun stream(system: String, history: List<Turn>, useSearch: Boolean = false, onDelta: (String) -> Unit): Reply = withContext(Dispatchers.IO) {
         val key = apiKey ?: throw GeminiException("anahtar", "Yapay zekâ anahtarı girilmemiş. Ayarlar > Yapay Zekâ Bağlantıları'ndan ekleyin.")
-        val model = ensureModel()
+        val model = ensureModel().let { m -> if (System.currentTimeMillis() - (quotaHit[m] ?: 0L) < 10 * 60_000L) nextModel(m) ?: m else m }
         val contents = JSONArray()
         history.forEach { t -> contents.put(JSONObject().put("role", t.role).put("parts", JSONArray().put(JSONObject().put("text", t.text)))) }
         val body = JSONObject()
@@ -257,7 +259,18 @@ class GeminiClient(
         }
     }
 
+    /** Kotasi dolan modeller (10 dk dinlenir). */
+    private val quotaHit = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /** Ayni anahtarla ayri ucretsiz kotasi olan yedek metin modelleri. */
+    private fun nextModel(cur: String): String? {
+        val now = System.currentTimeMillis()
+        return FALLBACK_MODELS.firstOrNull { it != cur && now - (quotaHit[it] ?: 0L) > 10 * 60_000L }
+    }
+
     companion object {
+        val FALLBACK_MODELS = listOf("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-2.0-flash-lite", "gemini-flash-latest", "gemini-flash-lite-latest")
+
         fun parseReply(txt: String): Reply {
             val o = JSONObject(txt)
             val cands = o.optJSONArray("candidates")

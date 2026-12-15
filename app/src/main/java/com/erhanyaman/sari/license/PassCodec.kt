@@ -9,7 +9,7 @@ package com.erhanyaman.sari.license
  */
 object PassCodec {
     const val PREFIX = "ERHN"
-    val CHIPS = listOf("*", "erhan", "lina", "dede", "doktor", "diyetisyen", "sporcu", "ogretmen", "avukat", "falci", "cocuk", "teknoloji", "uzman", "furkan", "deli")
+    val CHIPS = listOf("*", "erhan", "lina", "dede", "doktor", "diyetisyen", "sporcu", "ogretmen", "avukat", "falci", "cocuk", "teknoloji", "uzman", "furkan", "deli", "fm")
     val UNITS = mapOf(1 to "saat", 2 to "gün", 3 to "hafta", 4 to "ay", 5 to "yıl", 6 to "sınırsız")
     private val UNIT_MS = mapOf(1 to 3_600_000L, 2 to 86_400_000L, 3 to 7 * 86_400_000L, 4 to 30 * 86_400_000L, 5 to 365 * 86_400_000L)
 

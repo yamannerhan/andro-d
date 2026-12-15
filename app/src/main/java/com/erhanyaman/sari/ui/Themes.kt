@@ -116,6 +116,12 @@ object Themes {
         ThemeDef("kirmizi_mavi", "Kırmızı-Mavi Neon", PRISM, 0xFFFF1744, 0xFF2979FF, 0xFFFF4D6D),
     )
     fun byId(id: String) = ALL.firstOrNull { it.id == id } ?: ALL.first()
+    /** Ilk 3 tema herkese acik; digerleri Premium. */
+    val FREE_IDS = setOf("klasik_mavi", "mor_enerji", "kirmizi_ates")
+    fun premium(app: com.erhanyaman.sari.SariApp) = com.erhanyaman.sari.premium.PremiumRules.isPremium(app.license.status.value) || app.passes.fullPremium()
+    fun locked(app: com.erhanyaman.sari.SariApp, th: ThemeDef) = th.id !in FREE_IDS && !premium(app)
+    /** Premium bittiyse kilitli tema yerine varsayilan. */
+    fun current(app: com.erhanyaman.sari.SariApp) = byId(app.settings.themeId).let { if (locked(app, it)) ALL.first() else it }
 }
 
 /** Tema arka plani (Canvas ile canli cizilir). */
@@ -373,7 +379,7 @@ fun ThemeStudio(vm: MainViewModel, nav: Nav) {
     val s = app.settings
     val tick by s.changes.collectAsState()
     var tab by remember { mutableIntStateOf(0) }
-    val current = remember(tick) { Themes.byId(s.themeId) }
+    val current = remember(tick) { Themes.current(vm.app) }
     val accent = Color(current.accent)
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         ThemeFx(current, Modifier.fillMaxSize(), s.animSpeed, 0.35f, s.livePreview)
@@ -406,11 +412,12 @@ fun ThemeStudio(vm: MainViewModel, nav: Nav) {
                             val sel = th.id == current.id
                             Box(Modifier.weight(1f).aspectRatio(1.05f).clip(RoundedCornerShape(16.dp))
                                 .border(if (sel) 2.5.dp else 1.2.dp, Color(th.accent).copy(alpha = if (sel) 1f else 0.6f), RoundedCornerShape(16.dp))
-                                .clickable { s.themeId = th.id; s.accent = th.accent }) {
+                                .clickable { if (Themes.locked(vm.app, th)) nav.go("page:store") else { s.themeId = th.id; s.accent = th.accent } }) {
                                 ThemeFx(th, Modifier.fillMaxSize(), s.animSpeed, 1f, s.livePreview)
                                 Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color(0xCC0B0F1A)).padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
                                     Text(th.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                                 }
+                                if (Themes.locked(vm.app, th)) Text("👑", fontSize = 15.sp, modifier = Modifier.align(Alignment.TopStart).padding(6.dp).background(Color(0xAA000000), CircleShape).padding(3.dp))
                                 Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(22.dp).border(1.5.dp, Color.White.copy(alpha = 0.7f), CircleShape)
                                     .background(if (sel) Color(th.accent) else Color.Transparent, CircleShape), contentAlignment = Alignment.Center) {
                                     if (sel) Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(15.dp))
@@ -562,7 +569,7 @@ fun HomeBackground(vm: MainViewModel, modifier: Modifier) {
                 val bmp = remember(tick) { runCatching { BitmapFactory.decodeFile(File(ctx.filesDir, "bg.jpg").absolutePath)?.asImageBitmap() }.getOrNull() }
                 if (bmp != null) Image(bmp, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else Box(Modifier.fillMaxSize().background(Color.Black))
             }
-            else -> ThemeFx(Themes.byId(s.themeId), Modifier.fillMaxSize(), s.animSpeed, s.animIntensity * 0.55f, true)
+            else -> ThemeFx(Themes.current(vm.app), Modifier.fillMaxSize(), s.animSpeed, s.animIntensity * 0.55f, true)
         }
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = remember(tick) { s.backgroundDim })))
     }

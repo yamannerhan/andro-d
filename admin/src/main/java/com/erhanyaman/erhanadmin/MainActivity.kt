@@ -34,10 +34,14 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val Gold = Color(0xFFF5B942)
-private val Red = Color(0xFFFF3B30)
-private val Card = Color(0xFF151012)
-private val Dim = Color(0xFFA89FA3)
+// Premium mavi neon yonetici temasi
+private val Gold = Color(0xFF00D9FF)        // vurgu (turkuaz)
+private val Blue = Color(0xFF008CFF)        // ana renk (elektrik mavisi)
+private val RealGold = Color(0xFFFBBF24)    // premium
+private val Red = Color(0xFFFF3B4E)
+private val Card = Color(0xFF071629)
+private val Bg = Color(0xFF020817)
+private val Dim = Color(0xFF8FA3BF)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -46,8 +50,8 @@ class MainActivity : ComponentActivity() {
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         val admin = Admin(this)
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(primary = Gold, secondary = Red, background = Color.Black, surface = Card)) {
-                Surface(Modifier.fillMaxSize(), color = Color.Black) {
+            MaterialTheme(colorScheme = darkColorScheme(primary = Blue, secondary = Gold, background = Bg, surface = Card, onPrimary = Color.White)) {
+                Surface(Modifier.fillMaxSize(), color = Bg) {
                     var unlocked by remember { mutableStateOf(false) }
                     if (!unlocked) Lock(admin) { unlocked = true } else Home(admin)
                 }
@@ -64,7 +68,8 @@ private fun Field(v: String, label: String, on: (String) -> Unit, secret: Boolea
 
 @Composable
 private fun Box2(content: @Composable ColumnScope.() -> Unit) =
-    Column(Modifier.fillMaxWidth().background(Card, RoundedCornerShape(16.dp)).border(1.dp, Gold.copy(alpha = 0.4f), RoundedCornerShape(16.dp)).padding(14.dp),
+    Column(Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF0A1E3A), Card)), RoundedCornerShape(18.dp))
+        .border(1.dp, androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Blue.copy(alpha = 0.8f), Gold.copy(alpha = 0.45f))), RoundedCornerShape(18.dp)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -73,7 +78,7 @@ private fun Chips(options: List<String>, sel: Int, on: (Int) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         options.forEachIndexed { i, o ->
             Text(o, color = if (i == sel) Color.Black else Color.White, fontSize = 13.sp,
-                modifier = Modifier.background(if (i == sel) Gold else Color(0xFF241A1C), RoundedCornerShape(12.dp)).clickable { on(i) }.padding(horizontal = 10.dp, vertical = 7.dp))
+                modifier = Modifier.background(if (i == sel) Gold else Color(0xFF0E2340), RoundedCornerShape(12.dp)).clickable { on(i) }.padding(horizontal = 10.dp, vertical = 7.dp))
         }
     }
 }
@@ -125,7 +130,7 @@ private fun UpdateBanner() {
             modifier = Modifier.padding(horizontal = 16.dp).clickable { skipped = 0 })
         return
     }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp).background(Color(0xFF1E1606), RoundedCornerShape(14.dp)).border(1.dp, Gold, RoundedCornerShape(14.dp)).padding(12.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp).background(Color(0xFF0A1E3A), RoundedCornerShape(14.dp)).border(1.dp, Gold, RoundedCornerShape(14.dp)).padding(12.dp)) {
         Text("Yeni sürüm: ${r.version}", color = Gold, fontWeight = FontWeight.Bold)
         if (r.notes.isNotBlank()) Text(r.notes, color = Dim, fontSize = 12.sp)
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -143,27 +148,32 @@ private fun UpdateBanner() {
 
 @Composable
 private fun Home(admin: Admin) {
-    var tab by remember { mutableIntStateOf(if (admin.hasKey) 0 else 5) }
-    val tabs = listOf("🔑 Kod", "🔔 Bildirim", "🎭 Karakter", "🛒 Mağaza", "📋 Kayıt", "⚙ Ayarlar")
-    Column(Modifier.fillMaxSize().systemBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("EROAİ", color = Red, fontWeight = FontWeight.Black, fontSize = 22.sp)
-            Text("  Yönetici", color = Gold, fontSize = 18.sp)
+    val settingsTab = 7
+    var tab by remember { mutableIntStateOf(if (admin.hasKey) 0 else settingsTab) }
+    val tabs = listOf("🔑 Kod", "📱 Cihazlar", "🔔 Bildirim", "🎭 Karakter", "🔊 Sesler", "🛒 Mağaza", "📋 Kayıt", "⚙ Ayarlar")
+    Column(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF051733), Bg, Bg))).systemBarsPadding()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("ERO", color = Color.White, fontWeight = FontWeight.Black, fontSize = 24.sp, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
+            Text("Aİ", color = Gold, fontWeight = FontWeight.Black, fontSize = 24.sp, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
+            Text("  Yönetim Paneli", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
-            Text("v${BuildConfig.VERSION_NAME}", color = Dim, fontSize = 11.sp)
+            Text("v${BuildConfig.VERSION_NAME}", color = Dim, fontSize = 11.sp, modifier = Modifier.border(1.dp, Blue.copy(alpha = 0.6f), RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 3.dp))
         }
+        Box(Modifier.fillMaxWidth().padding(horizontal = 40.dp).height(2.dp).background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color.Transparent, Blue, Gold, Blue, Color.Transparent))))
         UpdateBanner()
-        TabRow(tab, containerColor = Color.Black, contentColor = Gold) {
-            tabs.forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t, fontSize = 11.sp, maxLines = 1) }) }
+        ScrollableTabRow(tab, containerColor = Color.Transparent, contentColor = Gold, edgePadding = 8.dp, divider = {}) {
+            tabs.forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t, fontSize = 13.sp, maxLines = 1, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal) }) }
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (tab != 5 && !admin.hasKey) Text("Önce ⚙ Ayarlar sekmesinden anahtar dosyasını seç.", color = Red)
+            if (tab != settingsTab && !admin.hasKey) Text("Önce ⚙ Ayarlar sekmesinden anahtar dosyasını seç.", color = Red)
             when (tab) {
                 0 -> CodeTab(admin)
-                1 -> MessageTab(admin)
-                2 -> CharacterTab(admin)
-                3 -> StoreTab(admin)
-                4 -> RecordsTab(admin)
+                1 -> DevicesTab(admin)
+                2 -> MessageTab(admin)
+                3 -> CharacterTab(admin)
+                4 -> SoundsTab(admin)
+                5 -> StoreTab(admin)
+                6 -> RecordsTab(admin)
                 else -> SettingsTab(admin)
             }
         }
@@ -176,11 +186,11 @@ private fun Home(admin: Admin) {
 private fun CharacterPicker(all: Boolean, selected: Set<String>, onAll: () -> Unit, onToggle: (String) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text((if (all) "✓ " else "") + "Tüm karakterler", color = if (all) Color.Black else Color.White, fontSize = 13.sp,
-            modifier = Modifier.background(if (all) Gold else Color(0xFF241A1C), RoundedCornerShape(12.dp)).clickable { onAll() }.padding(horizontal = 10.dp, vertical = 7.dp))
+            modifier = Modifier.background(if (all) Gold else Color(0xFF0E2340), RoundedCornerShape(12.dp)).clickable { onAll() }.padding(horizontal = 10.dp, vertical = 7.dp))
         Crypto.CHIPS.drop(1).forEachIndexed { i, id ->
             val on = !all && id in selected
             Text((if (on) "✓ " else "") + Crypto.CHIP_NAMES[i + 1], color = if (on) Color.Black else Color.White, fontSize = 13.sp,
-                modifier = Modifier.background(if (on) Gold else Color(0xFF241A1C), RoundedCornerShape(12.dp)).clickable { onToggle(id) }.padding(horizontal = 10.dp, vertical = 7.dp))
+                modifier = Modifier.background(if (on) Gold else Color(0xFF0E2340), RoundedCornerShape(12.dp)).clickable { onToggle(id) }.padding(horizontal = 10.dp, vertical = 7.dp))
         }
     }
 }
@@ -296,6 +306,16 @@ private fun MessageTab(admin: Admin) {
         Chips(listOf("Herkese", "Bireysel", "Karakter kullananlara"), target) { target = it }
         if (target == 1) {
             Field(to, "Cihaz kimliği (birden fazlaysa virgülle)", { to = it.uppercase().take(400) })
+            var devs by remember { mutableStateOf<List<Admin.Device>>(emptyList()) }
+            LaunchedEffect(Unit) { devs = runCatching { admin.devices(admin.usage()) }.getOrDefault(emptyList()) }
+            if (devs.isNotEmpty()) Text("Cihaz seç:", color = Dim, fontSize = 12.sp)
+            devs.take(30).forEach { d ->
+                val on = to.split(',').map { it.trim() }.contains(d.id)
+                Text((if (on) "✓ " else "") + (d.label.ifBlank { d.name.ifBlank { "${d.brand} ${d.model}" } }) + " · ${d.id}", color = if (on) Color.Black else Color.White, fontSize = 13.sp,
+                    modifier = Modifier.fillMaxWidth().background(if (on) Gold else Color(0xFF0E2340), RoundedCornerShape(10.dp)).clickable {
+                        val l = to.split(',').map { it.trim() }.filter { it.isNotBlank() }.toMutableList(); if (on) l.remove(d.id) else l.add(d.id); to = l.joinToString(",")
+                    }.padding(horizontal = 10.dp, vertical = 7.dp))
+            }
             Text("Kullanıcı kimliğini uygulamada Menü > Promosyon Kodu ekranında görür (ör. ERH-AB12CD).", color = Dim, fontSize = 12.sp)
         }
         if (target == 2) Chips(Crypto.CHIP_NAMES.drop(1), chip - 1) { chip = it + 1 }
@@ -346,6 +366,7 @@ private val BUILTINS = listOf(
     Registry.CharRow("uzman", "UZMAN", "Tüm Alanlar", "Rasalgethi", 0xFF7B5CFF, "", "", true, true, "Tüm Alanlar"),
     Registry.CharRow("furkan", "FURKAN", "İlişki Uzmanı", "Algieba", 0xFFFF1F3D, "", "", true, false, "İlişki Uzmanı"),
     Registry.CharRow("deli", "DELİ", "Çılgın Komedyen", "Puck", 0xFFFF1744, "", "", true, true, "Çılgın Komedyen"),
+    Registry.CharRow("fm", "ERO FM", "Radyo DJ'i", "Fenrir", 0xFF2F6BFF, "", "", true, false, "Radyo DJ'i"),
 )
 
 @Composable
@@ -468,9 +489,118 @@ private fun RecordsTab(admin: Admin) {
         Box2 {
             Text("${k.id} · ${k.plan}" + (if (k.chip.isNotBlank()) " · ${k.chip}" else ""), color = Color.White)
             Text("${k.note} · ${k.created} · ${if (k.status == "active") "etkin" else "iptal"}", color = if (k.status == "active") Color(0xFF6BE38A) else Red, fontSize = 12.sp)
+            if (k.device.isNotBlank()) Text("📱 ${k.owner.ifBlank { "Cihaz" }} · ${k.device}", color = Gold, fontSize = 12.sp)
             TextButton(onClick = { scope.launch { runCatching { if (k.status == "active") admin.revoke(k.id) else admin.reactivate(k.id) }; reload() } }) {
                 Text(if (k.status == "active") "İptal et" else "Yeniden etkinleştir", color = if (k.status == "active") Red else Gold)
             }
+        }
+    }
+}
+
+@Composable
+private fun DevicesTab(admin: Admin) {
+    val scope = rememberCoroutineScope()
+    val ctx = LocalContext.current
+    var uses by remember { mutableStateOf<List<Push.Use>?>(null) }
+    var tick by remember { mutableIntStateOf(0) }
+    var msg by remember { mutableStateOf("") }
+    LaunchedEffect(tick) { uses = runCatching { admin.usage() }.getOrDefault(emptyList()) }
+    val f = remember { SimpleDateFormat("d MMM HH:mm", Locale("tr")) }
+    Box2 {
+        Text("📱 Cihazlar", color = Gold, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        Text("EROAİ'yi açan her telefon burada görünür (marka, model, Android, sürüm). Cihaza isim verebilir, yalnızca o cihaza bildirim gönderebilir ve tek dokunuşla lisans etkinleştirebilirsin. Her kod ilk girildiği cihaza otomatik bağlanır; başka telefonda çalışmaz.", color = Dim, fontSize = 13.sp)
+        OutlinedButton(onClick = { tick++ }) { Text("Yenile") }
+        if (msg.isNotBlank()) Text(msg, color = if (msg.startsWith("✓")) Color(0xFF6BE38A) else Red)
+    }
+    val list = uses?.let { admin.devices(it) }
+    when {
+        list == null -> Text("Yükleniyor…", color = Dim)
+        list.isEmpty() -> Text("Henüz cihaz kaydı yok. Kullanıcılar EROAİ'yi açtıkça (günde bir kez) burada görünür.", color = Dim)
+    }
+    list?.forEach { d ->
+        var open by remember(d.id) { mutableStateOf(false) }
+        Box2 {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { open = !open }) {
+                Text(if (d.premium) "👑" else "📱", fontSize = 24.sp)
+                Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                    Text(d.label.ifBlank { d.name.ifBlank { "${d.brand} ${d.model}".trim().ifBlank { "Bilinmeyen cihaz" } } }, color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("${d.brand} ${d.model} · Android ${d.android} · EROAİ ${d.app}".replace("  ", " "), color = Dim, fontSize = 12.sp)
+                    Text("Kimlik ${d.id} · son görülme ${f.format(Date(d.lastSeen))}", color = Dim, fontSize = 11.sp)
+                }
+                Text(if (open) "▲" else "▼", color = Gold)
+            }
+            if (d.codes.isNotEmpty()) Text("Kodlar: " + d.codes.joinToString(", ") { it.label }, color = RealGold, fontSize = 12.sp)
+            if (open) {
+                var name by remember(d.id) { mutableStateOf(d.label) }
+                Field(name, "Kişinin adı", { name = it.take(40) })
+                OutlinedButton(onClick = { admin.setDeviceName(d.id, name); msg = "✓ İsim kaydedildi."; tick++ }) { Text("İsmi kaydet") }
+                HorizontalDivider(color = Blue.copy(alpha = 0.3f))
+                var title by remember(d.id) { mutableStateOf("") }
+                var body by remember(d.id) { mutableStateOf("") }
+                Text("Bu cihaza bildirim", color = Gold, fontWeight = FontWeight.SemiBold)
+                Field(title, "Başlık", { title = it.take(80) })
+                Field(body, "Mesaj", { body = it.take(600) }, lines = 2)
+                Button(enabled = title.isNotBlank(), onClick = {
+                    scope.launch { runCatching { admin.sendMessage(title, body, "", 0, d.id) }.onSuccess { msg = "✓ Bildirim gönderildi."; title = ""; body = "" }.onFailure { msg = it.message ?: "Hata" } }
+                }) { Text("Gönder") }
+                HorizontalDivider(color = Blue.copy(alpha = 0.3f))
+                Text("Doğrudan lisans etkinleştir", color = RealGold, fontWeight = FontWeight.SemiBold)
+                Text("Lisans üretilir, bu cihaza bağlanır ve telefona anında gönderilip kendiliğinden etkinleşir.", color = Dim, fontSize = 12.sp)
+                var plan by remember(d.id) { mutableIntStateOf(0) }
+                val plans = listOf("haftalik" to "Haftalık", "aylik" to "Aylık", "yillik" to "Yıllık", "sinirsiz" to "Sınırsız")
+                Chips(plans.map { it.second }, plan) { plan = it }
+                var busy by remember(d.id) { mutableStateOf(false) }
+                Button(enabled = !busy, colors = ButtonDefaults.buttonColors(containerColor = RealGold, contentColor = Color.Black), onClick = {
+                    busy = true
+                    scope.launch {
+                        runCatching { admin.activateFor(d.id, plans[plan].first, name.ifBlank { d.label }) }
+                            .onSuccess { msg = "✓ ${it.label} lisansı ${name.ifBlank { d.id }} cihazına gönderildi."; copy(ctx, it.key) }.onFailure { msg = it.message ?: "Hata" }
+                        busy = false
+                    }
+                }) { Text(if (busy) "Gönderiliyor…" else "👑 ${plans[plan].second} lisansı etkinleştir") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SoundsTab(admin: Admin) {
+    val scope = rememberCoroutineScope()
+    val ctx = LocalContext.current
+    var list by remember { mutableStateOf<List<Registry.SoundRow>>(emptyList()) }
+    var msg by remember { mutableStateOf("") }
+    var chip by remember { mutableIntStateOf(0) }
+    var label by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    fun reload() = scope.launch { runCatching { admin.sounds() }.onSuccess { list = it }.onFailure { msg = it.message ?: "" } }
+    LaunchedEffect(Unit) { reload() }
+    val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        val bytes = runCatching { ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+        val nameGuess = runCatching { ctx.contentResolver.query(uri, null, null, null, null)?.use { c -> c.moveToFirst(); c.getString(c.getColumnIndexOrThrow(android.provider.OpenableColumns.DISPLAY_NAME)) } }.getOrNull().orEmpty()
+        if (bytes == null) { msg = "Dosya okunamadı."; return@rememberLauncherForActivityResult }
+        busy = true
+        scope.launch {
+            runCatching { admin.uploadSound(Crypto.CHIPS[chip], label.ifBlank { nameGuess.substringBeforeLast('.') }, bytes, nameGuess.substringAfterLast('.', "mp3")) }
+                .onSuccess { msg = "✓ Ses yüklendi; kullanıcılara birkaç dakika içinde iner."; label = ""; reload() }.onFailure { msg = it.message ?: "Hata" }
+            busy = false
+        }
+    }
+    Box2 {
+        Text("🔊 Karakter sesleri", color = Gold, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        Text("MP3/OGG/WAV ses efekti yükle (en fazla 1,5 MB). Seçtiğin karakter konuşurken bu sesi yerinde çalar. \"Tüm karakterler\" seçersen hepsi kullanabilir.", color = Dim, fontSize = 13.sp)
+        Text("Karakter", color = Color.White)
+        Chips(Crypto.CHIP_NAMES, chip) { chip = it }
+        Field(label, "Sesin adı (örn. Davul, Alkış, Korna)", { label = it.take(40) })
+        Button(enabled = !busy, onClick = { pick.launch(arrayOf("audio/*")) }) { Text(if (busy) "Yükleniyor…" else "Ses dosyası seç ve yükle") }
+        if (msg.isNotBlank()) Text(msg, color = if (msg.startsWith("✓")) Color(0xFF6BE38A) else Red)
+    }
+    if (list.isEmpty()) Text("Henüz yüklenmiş ses yok.", color = Dim)
+    list.forEach { snd ->
+        Box2 {
+            Text("🔊 ${snd.label}", color = Color.White, fontWeight = FontWeight.SemiBold)
+            Text("${Crypto.CHIP_NAMES.getOrElse(Crypto.CHIPS.indexOf(snd.chip)) { "Tüm karakterler" }} · ${snd.size / 1024} KB · ${snd.id}", color = Dim, fontSize = 12.sp)
+            TextButton(onClick = { scope.launch { runCatching { admin.deleteSound(snd.id) }.onSuccess { reload() }.onFailure { msg = it.message ?: "" } } }) { Text("Sil", color = Red) }
         }
     }
 }

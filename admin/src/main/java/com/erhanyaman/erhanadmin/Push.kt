@@ -12,10 +12,13 @@ object Push {
     const val TOPIC = "erhanai-7a33cefb09f5ce6b2806"
     private val http = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).build()
 
-    fun canonical(o: JSONObject) = listOf("id", "time", "title", "body", "chip", "to").joinToString("\n") { o.opt(it)?.toString() ?: "" }
+    fun canonical(o: JSONObject) = listOf("id", "time", "title", "body", "chip", "to").joinToString("\n") { o.opt(it)?.toString() ?: "" } +
+        (o.optString("key").takeIf { it.isNotBlank() }?.let { "\nkey:$it" } ?: "")
 
-    fun sign(seed: ByteArray, id: String, time: Long, title: String, body: String, chip: String, to: String): String {
+    /** key: hedef cihazda otomatik etkinlestirilecek lisans (yalnizca 'to' dolu mesajlarda). */
+    fun sign(seed: ByteArray, id: String, time: Long, title: String, body: String, chip: String, to: String, key: String = ""): String {
         val o = JSONObject().put("id", id).put("time", time).put("title", title).put("body", body).put("chip", chip).put("to", to)
+        if (key.isNotBlank()) o.put("key", key)
         o.put("sig", Crypto.hex(Crypto.sign(seed, canonical(o).toByteArray(Charsets.UTF_8))))
         return o.toString()
     }
@@ -27,7 +30,13 @@ object Push {
     }
 
     const val USAGE_TOPIC = "erhanai-act-5e1c0b7d93a2f4"
-    data class Use(val kind: String, val id: String, val label: String, val device: String, val time: Long)
+    data class Use(val kind: String, val id: String, val label: String, val device: String, val time: Long,
+                   val brand: String = "", val model: String = "", val name: String = "", val android: String = "", val app: String = "", val premium: Boolean = false) {
+        fun toJson() = JSONObject().put("k", kind).put("i", id).put("l", label).put("d", device).put("t", time).put("b", brand).put("m", model).put("n", name).put("a", android).put("v", app).put("p", premium)
+        companion object {
+            fun fromJson(o: JSONObject) = Use(o.optString("k"), o.optString("i"), o.optString("l"), o.optString("d"), o.optLong("t"), o.optString("b"), o.optString("m"), o.optString("n"), o.optString("a"), o.optString("v"), o.optBoolean("p"))
+        }
+    }
 
     /** Son 12 saatteki kullanim kayitlari (ntfy onbellegi). */
     fun fetchUsage(): List<Use> {
@@ -38,7 +47,8 @@ object Push {
                 runCatching {
                     val o = JSONObject(line); if (o.optString("event") != "message") return@runCatching null
                     val m = JSONObject(o.getString("message"))
-                    Use(m.optString("kind"), m.optString("id"), m.optString("label"), m.optString("device"), m.optLong("time"))
+                    Use(m.optString("kind"), m.optString("id"), m.optString("label"), m.optString("device"), m.optLong("time"),
+                        m.optString("brand"), m.optString("model"), m.optString("name"), m.optString("android"), m.optString("app"), m.optBoolean("premium"))
                 }.getOrNull()
             }
         }

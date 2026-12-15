@@ -259,7 +259,24 @@ class VoiceSession(private val app: SariApp) {
         connect()
     }
 
-    private fun currentChip(): Chip = introChip ?: app.chips.active.value
+    private fun currentChip(): Chip = introChip ?: app.chips.active.value.let { c ->
+        if (c.id != "fm") c else Universe.host(app.settings.fmHost).let { h ->
+            c.copy(voice = h.voice, pitch = h.pitch, speed = h.speed, persona = "Şu an mesaideki sunucu: ${h.name}. ${h.intro} " + c.persona)
+        }
+    }
+
+    /** ERO FM: mesaiyi siradaki (veya secilen) sunucuya devret; oturum yeni sesle yeniden kurulur. */
+    private var hostIntro: String? = null
+    fun handover(hostId: String?): String {
+        if (app.chips.active.value.id != "fm") return "Sunucu devri yalnızca ERO FM'de olur."
+        val h = if (hostId.isNullOrBlank() || hostId == "siradaki") Universe.nextHost(app.settings.fmHost) else Universe.host(hostId)
+        val prev = Universe.host(app.settings.fmHost)
+        if (h.id == prev.id) return "Mesai zaten ${h.name}'da."
+        app.settings.fmHost = h.id
+        hostIntro = "[Sistem: Sen ${h.name}'sın ve ERO FM'de mesaiyi az önce ${prev.name}'dan devraldın. Kısa, enerjik bir anonsla kendini tanıt (\"Mesaiyi ben devraldım!\" gibi) ve dinleyiciyi selamla.]"
+        app.scope.launch { delay(1800); app.clips.play("radyo_acilis", 0.8f); restartForChip() }
+        return "Devir yapılıyor: ${h.name} geliyor. ${prev.name} olarak tek kısa veda cümlesi söyle (\"Mikrofonu ${h.name}'a bırakıyorum!\")."
+    }
 
     fun stop(sound: Boolean = true) {
         if (!app.inForeground) app.ambience.stop()
@@ -294,7 +311,7 @@ class VoiceSession(private val app: SariApp) {
     private fun connect() {
         val key = app.gemini.apiKey ?: return
         setState(LiveState.CONNECTING)
-        currentModel = app.settings.liveModel.ifBlank { com.erhanyaman.sari.util.Settings.DEFAULT_LIVE_MODEL }
+        currentModel = modelOverride ?: app.settings.liveModel.ifBlank { com.erhanyaman.sari.util.Settings.DEFAULT_LIVE_MODEL }
         val chip = currentChip()
         relay = if (introChip == null) app.brain.relayProvider() else null
         app.scope.launch {
@@ -409,6 +426,11 @@ class VoiceSession(private val app: SariApp) {
                     welcomeOnConnect = false
                     lastReplyEnd = System.currentTimeMillis()
                     client.send(LiveProtocol.text("[Sistem: Uygulama yeni açıldı. Tek kısa cümleyle \"Eroeyay hazır\" de (EROAİ böyle okunur), kendini adınla tanıt ve kullanıcıyı selamla. Sonra dinlemeye geç.]"))
+                    setState(LiveState.THINKING)
+                } else if (hostIntro != null) {
+                    val t = hostIntro!!; hostIntro = null
+                    lastReplyEnd = System.currentTimeMillis()
+                    client.send(LiveProtocol.text(t))
                     setState(LiveState.THINKING)
                 } else if (greetOnConnect) {
                     greetOnConnect = false
@@ -651,6 +673,23 @@ class VoiceSession(private val app: SariApp) {
                 searchEnabled = false
                 connect()
             }
+            LiveProtocol.isQuotaProblem(reason) -> {
+                // Kota: ayri kotasi olan baska canli ses modeline sessizce gec; hepsi doluysa bekleyip yeniden dene
+                quotaTried += currentModel
+                val alt = withContext(Dispatchers.IO) { liveModels() }.firstOrNull { it !in quotaTried }
+                resumeHandle = null
+                setState(LiveState.CONNECTING)
+                if (alt != null) {
+                    app.logger.log("canli", "Kota: $currentModel -> $alt")
+                    modelOverride = alt
+                    connect()
+                } else {
+                    quotaTried.clear(); modelOverride = null
+                    _error.value = "Bağlanıyor…"
+                    reconnectJob?.cancel()
+                    reconnectJob = app.scope.launch { delay(45_000); if (wanted) connect() }
+                }
+            }
             !wasSetup && LiveProtocol.isModelProblem(reason) && !modelFallbackTried -> {
                 modelFallbackTried = true
                 val alt = withContext(Dispatchers.IO) { discoverModel() }
@@ -685,6 +724,18 @@ class VoiceSession(private val app: SariApp) {
         app.sfx.stopAll()
         _state.value = LiveState.ERROR
         app.stopService(Intent(app, LiveService::class.java))
+    }
+
+    private val quotaTried = HashSet<String>()
+    @Volatile private var modelOverride: String? = null
+    private var liveModelsCache: List<String> = emptyList()
+    private fun liveModels(): List<String> {
+        if (liveModelsCache.isNotEmpty()) return liveModelsCache
+        val key = app.gemini.apiKey ?: return emptyList()
+        return runCatching {
+            app.http.newCall(Request.Builder().url("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200").header("x-goog-api-key", key).build()).execute()
+                .use { r -> if (r.isSuccessful) LiveProtocol.pickLiveModels(JSONObject(r.body?.string() ?: "{}")) else emptyList() }
+        }.getOrDefault(emptyList()).also { liveModelsCache = it }
     }
 
     private fun discoverModel(): String? = try {
