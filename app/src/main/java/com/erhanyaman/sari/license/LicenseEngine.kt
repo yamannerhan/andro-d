@@ -95,7 +95,10 @@ class LicenseEngine(
         if (checkOnline || wall - (last?.ts ?: 0L) > RECHECK) {
             when (val r = if (repo.isBlank()) RegistryResult.Missing else registry(repo)) {
                 is RegistryResult.Ok -> {
-                    val ok = r.statuses[d.id] == "active"
+                    // Yonetici (telefon) anahtariyla imzalananlar kayit defterinde olmasa da gecerlidir; yalnizca iptal edilirse kapanir.
+                    val mobileSigned = publicKeyHex == null && LicenseCodec.decode(key, LicenseCodec.PUBLIC_KEY_HEX) == null
+                    val st = r.statuses[d.id]
+                    val ok = if (mobileSigned) (st == null || st == "active") else st == "active"
                     last = Last(wall, ok)
                     saveLast(last)
                     if (!ok) return Status(false, "Bu anahtar lisans kayıt defterinde yok veya iptal edilmiş.", plan.name, d.id)

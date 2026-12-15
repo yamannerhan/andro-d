@@ -37,11 +37,30 @@ class Admin(context: Context) {
         return "Özel anahtar doğrulandı ($which) ve şifreli kaydedildi."
     }
 
-    fun setToken(t: String) = secure.put("gh_token", t.trim())
+    /** Jetonu temizler (bosluk, tirnak, satir sonu) ve GitHub'da dogrular; gecerliyse kaydeder. */
+    suspend fun setToken(raw: String): String = withContext(Dispatchers.IO) {
+        val t = raw.trim().trim('"', '\'', ' ').replace(Regex("\\s"), "").removePrefix("Bearer").removePrefix("token")
+        if (t.length < 20) return@withContext "Jeton çok kısa; GitHub'da \"Generate token\" sonrası çıkan ghp_… ile başlayan metnin tamamını kopyala."
+        val old = secure.get("gh_token")
+        secure.put("gh_token", t)
+        val r = runCatching { gh.check() }
+        if (r.isFailure || r.getOrNull()?.startsWith("Bağlantı tamam") != true) {
+            if (old != null) secure.put("gh_token", old) else secure.delete("gh_token")
+            return@withContext (r.exceptionOrNull()?.message ?: r.getOrNull() ?: "Doğrulanamadı") + " Jeton kaydedilmedi."
+        }
+        r.getOrNull()!!
+    }
+
+    private fun needGitHub(what: String) { if (!hasToken) throw IllegalStateException("$what için GitHub bağlantısı gerekli. ⚙ Ayarlar > \"GitHub'a bağlan\" ile bir kez bağla.") }
+
+    /** Kayit defterine ekle; olmazsa anahtar yine de gecerlidir (imzali), sadece uyari doner. */
+    private fun tryRegister(message: String, change: (String) -> String): String =
+        if (!hasToken) "Kayıt defterine eklenmedi (GitHub bağlı değil). Anahtar yine de çalışır; iptal edebilmek için GitHub'ı bağla."
+        else runCatching { gh.update("licenses.json", message, change); "" }.getOrElse { "Kayıt defterine eklenemedi: ${it.message}. Anahtar yine de çalışır." }
     private fun seed(): ByteArray = Crypto.unhex(secure.get("seed") ?: throw IllegalStateException("Önce Ayarlar'dan özel anahtarı gir."))
 
     // ---- uretilen anahtarlarin yerel kaydi (kodlar depoda acik yazilmaz, burada tutulur) ----
-    data class Issued(val time: Long, val kind: String, val key: String, val id: String, val label: String, val code: String)
+    data class Issued(val time: Long, val kind: String, val key: String, val id: String, val label: String, val code: String, val warn: String = "")
 
     fun issued(): List<Issued> = runCatching {
         val a = JSONArray(secure.get("issued") ?: "[]")
@@ -58,8 +77,8 @@ class Admin(context: Context) {
     // ---- islemler ----
     suspend fun createSerial(plan: String, note: String, activateDays: Int): Issued = withContext(Dispatchers.IO) {
         val m = Crypto.makeSari(seed(), plan, activateDays)
-        gh.update("licenses.json", "Lisans ekle: $plan ${m.id}") { Registry.addKey(it, m.id, plan, note) }
-        Issued(System.currentTimeMillis(), "Seri", m.key, m.id, "Seri · $plan", "").also { remember(it) }
+        val warn = tryRegister("Lisans ekle: $plan ${m.id}") { Registry.addKey(it, m.id, plan, note) }
+        Issued(System.currentTimeMillis(), "Seri", m.key, m.id, "Seri · $plan", "", warn).also { remember(it) }
     }
 
     suspend fun createPass(unit: Int, amount: Int, chipIndex: Int, note: String, activateDays: Int): Issued = withContext(Dispatchers.IO) {
@@ -77,18 +96,19 @@ class Admin(context: Context) {
         val m = Crypto.makeMulti(seed(), unit, amount, chips, activateDays)
         val plan = if (unit == 6) "sinirsiz" else "${amount}${listOf("", "saat", "gun", "hafta", "ay", "yil")[unit]}"
         val chipText = if (chips.isEmpty()) "*" else chips.joinToString(",")
-        gh.update("licenses.json", "Anahtar ekle: $chipText $plan ${m.id}") {
+        val warn = tryRegister("Anahtar ekle: $chipText $plan ${m.id}") {
             Registry.addKey(it, m.id, plan, note, mapOf("type" to "kart", "chip" to chipText, "unit" to unit, "amount" to amount))
         }
         val names = if (chips.isEmpty()) "Tüm karakterler" else chips.joinToString(", ") { Crypto.CHIP_NAMES[Crypto.CHIPS.indexOf(it)] }
         val label = "$names · " + (if (unit == 6) "Sınırsız" else "$amount " + listOf("", "saat", "gün", "hafta", "ay", "yıl")[unit])
-        Issued(System.currentTimeMillis(), "Anahtar", m.key, m.id, label, "").also { remember(it) }
+        Issued(System.currentTimeMillis(), "Anahtar", m.key, m.id, label, "", warn).also { remember(it) }
     }
 
     /** Promosyon kodu: once kart/seri uretilir, sonra kod promos.json'a (ozet + sifreli) eklenir. */
     suspend fun createPromo(code: String, base: Issued, expires: String, note: String): Issued = withContext(Dispatchers.IO) {
         val c = code.trim().uppercase()
         require(c.length in 4..32 && c.all { it.isLetterOrDigit() || it == '-' }) { "Kod 4-32 karakter, harf/rakam/tire olmalı." }
+        needGitHub("Promosyon kodu")
         gh.update("promos.json", "Promosyon ekle: ${base.label}") { Registry.addPromo(it, c, base.key, expires, note, base.label) }
         Issued(System.currentTimeMillis(), "Promosyon", base.key, base.id, base.label, c).also { remember(it) }
     }
@@ -99,6 +119,7 @@ class Admin(context: Context) {
     suspend fun keys(): List<Registry.KeyRow> = withContext(Dispatchers.IO) { Registry.keys(gh.read("licenses.json").text) }
 
     suspend fun sendMessage(title: String, body: String, chip: String, hours: Int, to: String = ""): String = withContext(Dispatchers.IO) {
+        needGitHub("Bildirim göndermek")
         val id = "m" + System.currentTimeMillis().toString(36)
         val exp = if (hours > 0) System.currentTimeMillis() + hours * 3_600_000L else 0L
         gh.update("messages.json", "Duyuru: $title") { Registry.addMessage(it, id, title, body, chip, exp, to = to.uppercase().trim()) }

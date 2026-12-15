@@ -110,19 +110,45 @@ private fun Lock(admin: Admin, onOk: () -> Unit) {
 }
 
 @Composable
+private fun UpdateBanner() {
+    val ctx = LocalContext.current
+    val up = remember { SelfUpdate(ctx) }
+    var rel by remember { mutableStateOf<SelfUpdate.Release?>(null) }
+    var state by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { rel = runCatching { up.latest() }.getOrNull() }
+    val r = rel ?: return
+    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp).background(Color(0xFF1E1606), RoundedCornerShape(14.dp)).border(1.dp, Gold, RoundedCornerShape(14.dp)).padding(12.dp)) {
+        Text("Yeni sürüm: ${r.version}", color = Gold, fontWeight = FontWeight.Bold)
+        if (r.notes.isNotBlank()) Text(r.notes, color = Dim, fontSize = 12.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Button(enabled = state != "indiriliyor", onClick = {
+                if (!up.canInstall()) { up.openInstallPermission(); state = "İzin verip tekrar bas."; return@Button }
+                state = "indiriliyor"
+                scope.launch { up.download(r).onSuccess { state = ""; up.install(it) }.onFailure { state = it.message ?: "Hata" } }
+            }) { Text(if (state == "indiriliyor") "İndiriliyor…" else "Güncelle") }
+            if (state.isNotBlank() && state != "indiriliyor") Text("  $state", color = Red, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
 private fun Home(admin: Admin) {
-    var tab by remember { mutableIntStateOf(if (admin.hasKey && admin.hasToken) 0 else 3) }
+    var tab by remember { mutableIntStateOf(if (admin.hasKey) 0 else 3) }
     val tabs = listOf("🔑 Kod Üret", "🔔 Bildirim", "📋 Kayıtlar", "⚙ Ayarlar")
     Column(Modifier.fillMaxSize().systemBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("ERHAN AI", color = Red, fontWeight = FontWeight.Black, fontSize = 22.sp)
             Text("  Yönetici", color = Gold, fontSize = 18.sp)
+            Spacer(Modifier.weight(1f))
+            Text("v${BuildConfig.VERSION_NAME}", color = Dim, fontSize = 11.sp)
         }
+        UpdateBanner()
         TabRow(tab, containerColor = Color.Black, contentColor = Gold) {
             tabs.forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t, fontSize = 12.sp, maxLines = 1) }) }
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (tab != 3 && (!admin.hasKey || !admin.hasToken)) Text("Önce ⚙ Ayarlar sekmesinden imza anahtarını ve GitHub jetonunu gir.", color = Red)
+            if (tab != 3 && !admin.hasKey) Text("Önce ⚙ Ayarlar sekmesinden anahtar dosyasını seç.", color = Red)
             when (tab) {
                 0 -> CodeTab(admin)
                 1 -> MessageTab(admin)
@@ -201,11 +227,11 @@ private fun CodeTab(admin: Admin) {
                     val n = amount.toIntOrNull()?.coerceAtLeast(1) ?: 1
                     val chips = if (all) emptyList() else sel.toList()
                     val r = when (kind) {
-                        0 -> admin.createPromo(code, admin.createMulti(unit, n, chips, "promo $code", 0), expires, note)
+                        0 -> { if (!admin.hasToken) error("Promosyon kodu için GitHub bağlantısı gerekli. ⚙ Ayarlar > \"GitHub'a bağlan\" ile bir kez bağla."); admin.createPromo(code, admin.createMulti(unit, n, chips, "promo $code", 0), expires, note) }
                         1 -> admin.createMulti(unit, n, chips, note, 365)
                         else -> admin.createSerial(Crypto.PLANS.keys.toList()[plan], note, 365)
                     }
-                    if (device.isNotBlank()) {
+                    if (device.isNotBlank() && admin.hasToken) {
                         val shown = if (r.code.isNotBlank()) r.code else r.key
                         admin.sendMessage("Sana özel ERHAN AI kodu 🎁", "${r.label}\nKodun: $shown\nMenü > Promosyon Kodu bölümüne yapıştır.", "", 24 * 30, device)
                     }
@@ -213,7 +239,7 @@ private fun CodeTab(admin: Admin) {
                 }.onSuccess { made = it; if (kind == 0) code = Crypto.randomCode() }.onFailure { msg = it.message ?: it.javaClass.simpleName }
                 busy = false
             }
-        }) { Text(if (busy) "Oluşturuluyor ve GitHub'a gönderiliyor…" else "Üret ve GitHub'a gönder") }
+        }) { Text(if (busy) "Oluşturuluyor…" else "Üret") }
         if (msg.isNotBlank()) Text("Hata: $msg", color = Red)
     }
     Result(made)
@@ -224,7 +250,8 @@ private fun Result(i: Admin.Issued?) {
     val ctx = LocalContext.current
     i ?: return
     Box2 {
-        Text("Oluşturuldu ve GitHub'a gönderildi ✓", color = Color(0xFF6BE38A), fontWeight = FontWeight.Bold)
+        Text(if (i.warn.isBlank()) "Oluşturuldu ✓" else "Oluşturuldu ✓ (uyarı aşağıda)", color = Color(0xFF6BE38A), fontWeight = FontWeight.Bold)
+        if (i.warn.isNotBlank()) Text(i.warn, color = Gold, fontSize = 12.sp)
         Text(i.label, color = Gold)
         if (i.code.isNotBlank()) Text("Promosyon kodu: ${i.code}", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         Text(i.key, color = Color.White, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
@@ -243,7 +270,6 @@ private fun MessageTab(admin: Admin) {
     var target by remember { mutableIntStateOf(0) } // 0 herkes, 1 bireysel, 2 karakter kullanicilari
     var chip by remember { mutableIntStateOf(1) }
     var to by remember { mutableStateOf("") }
-    var hours by remember { mutableStateOf("72") }
     var busy by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf("") }
     var list by remember { mutableStateOf<List<Registry.MsgRow>>(emptyList()) }
@@ -262,11 +288,10 @@ private fun MessageTab(admin: Admin) {
         if (target == 2) Chips(Crypto.CHIP_NAMES.drop(1), chip - 1) { chip = it + 1 }
         Field(title, "Başlık", { title = it.take(80) })
         Field(body, "Mesaj", { body = it.take(1000) }, lines = 3)
-        Field(hours, "Kaç saat geçerli (0 = süresiz)", { hours = it.filter { c -> c.isDigit() }.take(5) }, number = true)
         Button(enabled = !busy && title.isNotBlank() && (target != 1 || to.isNotBlank()), onClick = {
             busy = true; msg = ""
             scope.launch {
-                runCatching { admin.sendMessage(title, body, if (target == 2) Crypto.CHIPS[chip] else "", hours.toIntOrNull() ?: 0, if (target == 1) to else "") }
+                runCatching { admin.sendMessage(title, body, if (target == 2) Crypto.CHIPS[chip] else "", 0, if (target == 1) to else "") }
                     .onSuccess { msg = "Gönderildi ✓"; title = ""; body = ""; reload() }.onFailure { msg = "Hata: " + (it.message ?: it.javaClass.simpleName) }
                 busy = false
             }
@@ -349,15 +374,20 @@ private fun SettingsTab(admin: Admin) {
             OutlinedButton(onClick = { msg = admin.setSeed(seed); seed = ""; refresh++ }) { Text("Doğrula ve kaydet") }
         }
         Box2 {
-            Text("GitHub bağlantısı", color = Gold, fontWeight = FontWeight.Bold)
-            Text(if (admin.hasToken) "Jeton kayıtlı ✓" else "Jeton yok", color = if (admin.hasToken) Color(0xFF6BE38A) else Red)
-            Text("GitHub > Settings > Developer settings > Fine-grained token: yalnızca lisans deposu, Contents: Read and write.", color = Dim, fontSize = 13.sp)
-            Field(repo, "Lisans deposu (kullanıcı/depo)", { repo = it })
-            Field(token, "GitHub jetonu", { token = it }, secret = true)
+            Text("GitHub bağlantısı (bir kez)", color = Gold, fontWeight = FontWeight.Bold)
+            Text(if (admin.hasToken) "Bağlı ✓" else "Bağlı değil", color = if (admin.hasToken) Color(0xFF6BE38A) else Red)
+            Text("Lisans anahtarı üretmek için gerekmez. Promosyon kodu ve bildirim göndermek için gerekir.\n1) \"GitHub'a bağlan\"a bas, GitHub açılır (izinler hazır seçili).\n2) En alttaki yeşil \"Generate token\"a bas.\n3) Çıkan ghp_… metnini kopyala, buraya yapıştır, Kaydet'e bas.", color = Dim, fontSize = 13.sp)
+            val ctx = LocalContext.current
+            Button(onClick = {
+                runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/settings/tokens/new?scopes=public_repo&description=ERHAN%20AI%20Yonetici"))) }
+            }) { Text("GitHub'a bağlan") }
+            Field(token, "Jetonu yapıştır (ghp_…)", { token = it }, secret = true)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { admin.repo = repo; if (token.isNotBlank()) admin.setToken(token); token = ""; refresh++; msg = "Kaydedildi." }) { Text("Kaydet") }
-                OutlinedButton(onClick = { scope.launch { msg = runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { admin.gh.check() } }.getOrElse { it.message ?: "Hata" } } }) { Text("Bağlantıyı test et") }
+                Button(enabled = token.isNotBlank(), onClick = { scope.launch { msg = admin.setToken(token); token = ""; refresh++ } }) { Text("Kaydet") }
+                OutlinedButton(onClick = { scope.launch { msg = runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { admin.gh.check() } }.getOrElse { it.message ?: "Hata" } } }) { Text("Test et") }
             }
+            Field(repo, "Lisans deposu", { repo = it })
+            TextButton(onClick = { admin.repo = repo; msg = "Depo kaydedildi." }) { Text("Depoyu kaydet") }
         }
     }
     if (msg.isNotBlank()) Text(msg, color = Color.White)

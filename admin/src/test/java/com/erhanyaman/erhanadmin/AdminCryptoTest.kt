@@ -53,3 +53,12 @@ class AdminCryptoTest {
         assertEquals(0, Registry.messages(Registry.removeMessage(m, "m1")).size)
     }
 }
+
+class SelfUpdateTest {
+    @Test fun parseManifest() {
+        val sha = "a".repeat(64)
+        val r = SelfUpdate.parse("""{"versionCode":21,"version":"1.0.21","apk":"ERHAN-AI-Yonetici-1.0.21.apk","size":10,"sha256":"$sha"}""", "https://x/")!!
+        assertEquals("https://x/ERHAN-AI-Yonetici-1.0.21.apk", r.url)
+        assertEquals(null, SelfUpdate.parse("""{"versionCode":21,"apk":"../a.apk","sha256":"$sha"}""", "https://x/"))
+    }
+}

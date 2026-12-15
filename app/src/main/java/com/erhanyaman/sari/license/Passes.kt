@@ -43,9 +43,9 @@ class Passes(private val store: SecureStore, private val http: OkHttpClient, pri
         val p = PassCodec.decode(key) ?: return "Geçersiz kart anahtarı."
         if (p.activateBy != 0L && now / 1000 > p.activateBy) return "Bu kartın etkinleştirme süresi dolmuş."
         if (registry is LicenseEngine.RegistryResult.Ok) {
+            // Imza gecerliyse kayit defterinde olmasi gerekmez; yalnizca iptal edilen kart reddedilir
             val st = registry.statuses[p.id]
-            if (st == null) return "Bu kart kayıt defterinde yok."
-            if (st != "active") return "Bu kart iptal edilmiş."
+            if (st != null && st != "active") return "Bu kart iptal edilmiş."
         }
         if (_list.value.any { it.pass.id == p.id }) return "Bu kart zaten etkin: ${p.label()}."
         save(_list.value.filter { it.valid(now) } + Active(key.trim(), p, now))
