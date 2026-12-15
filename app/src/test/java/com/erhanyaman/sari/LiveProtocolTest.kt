@@ -73,7 +73,7 @@ class LiveProtocolTest {
     @Test fun closeReasonsAreTurkishAndClassified() {
         assertTrue(LiveProtocol.isAuthProblem("API key not valid. Please pass a valid API key."))
         assertTrue(LiveProtocol.isModelProblem("models/foo is not found for API version v1beta"))
-        assertTrue(LiveProtocol.closeReason(1011, "You exceeded your current quota").contains("kota"))
+        assertTrue(LiveProtocol.closeReason(1011, "You exceeded your current quota").contains("yedek"))
     }
 
     @Test fun chipDefaultsAndNameRules() {

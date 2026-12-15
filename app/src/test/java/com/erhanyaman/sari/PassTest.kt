@@ -115,7 +115,7 @@ class DeliTest {
         assertNull(com.erhanyaman.sari.live.DeliSfx.pcm("yok"))
         assertTrue(com.erhanyaman.sari.live.Universe.deliAwareness("dede").contains("çay"))
         assertTrue(com.erhanyaman.sari.live.Universe.NAME_RULE.contains("Ero-ey-ay"))
-        assertEquals("deli", com.erhanyaman.sari.license.PassCodec.CHIPS.last())
+        assertEquals(14, com.erhanyaman.sari.license.PassCodec.CHIPS.indexOf("deli"))
     }
 }
 
