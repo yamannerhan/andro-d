@@ -114,174 +114,19 @@ fun SwitchLine(title: String, v: Boolean, on: (Boolean) -> Unit) {
 }
 
 @Composable
-fun GoldSlider(v: Float, on: (Float) -> Unit, modifier: Modifier = Modifier) = Slider(v, on, modifier, colors = SliderDefaults.colors(
+fun GoldSlider(v: Float, on: (Float) -> Unit, modifier: Modifier = Modifier, range: ClosedFloatingPointRange<Float> = 0f..1f) = Slider(v, on, modifier, valueRange = range, colors = SliderDefaults.colors(
     thumbColor = Color.White, activeTrackColor = Gold, inactiveTrackColor = Color(0xFF2E2B27)))
 
 @Composable
-private fun OutlineButton(t: String, onClick: () -> Unit) {
+fun OutlineButton(t: String, onClick: () -> Unit) {
     Box(Modifier.background(Color(0xFF1E170C), RoundedCornerShape(16.dp)).border(1.5.dp, Color(0xFF6B5225), RoundedCornerShape(16.dp))
         .clickable(onClick = onClick).padding(horizontal = 22.dp, vertical = 14.dp)) {
         Text(t.uppercase(Locale("tr")), color = Gold, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, letterSpacing = 4.sp, fontSize = 15.sp)
     }
 }
 
-private data class Item(val id: String, val title: String, val icon: ImageVector)
-
-private val items = listOf(
-    Item("history", "Sohbet geçmişi", Icons.Outlined.History),
-    Item("sound", "Ses ve titreşim", Icons.AutoMirrored.Outlined.VolumeUp),
-    Item("background", "Arka planda çalışma", Icons.Outlined.BatteryChargingFull),
-    Item("lang", "Dil", Icons.Outlined.Language),
-    Item("perms", "İzinler", Icons.Outlined.Security),
-    Item("memory", "Hafıza", Icons.Outlined.Psychology),
-    Item("story", "Hikâye modu", Icons.Outlined.Book),
-    Item("apps", "Uygulamalar", Icons.Outlined.Apps),
-    Item("groups", "WhatsApp grupları ve kişiler", Icons.Outlined.Groups),
-    Item("auto", "Otomasyonlar", Icons.Outlined.AutoMode),
-    Item("device", "Cihaz bilgisi", Icons.Outlined.PhoneAndroid),
-    Item("license", "Lisans", Icons.Outlined.Key),
-    Item("update", "Güncelleme", Icons.Outlined.SystemUpdate),
-    Item("logs", "Kayıtlar", Icons.AutoMirrored.Outlined.ListAlt),
-    Item("about", "Hakkında ve teşekkürler", Icons.Outlined.Info),
-)
-
 @Composable
-fun SettingsSheet(vm: MainViewModel, activity: MainActivity, onClose: () -> Unit) {
-    var page by remember { mutableStateOf<String?>(null) }
-    val p = page
-    if (p != null) {
-        val title = when (p) { "create" -> "Kendi çipini oluştur"; "gemini" -> "Gemini anahtarı"; else -> items.firstOrNull { it.id == p }?.title ?: "" }
-        SubPageScaffold(title, onBack = { page = null }) {
-            when (p) {
-                "history" -> HistoryPage(vm)
-                "sound" -> SoundPage(vm)
-                "background" -> BackgroundPage(vm)
-                "lang" -> LanguagePage(vm)
-                "perms" -> PermissionsPage(vm, activity)
-                "memory" -> MemoryPage(vm)
-                "story" -> StoryPage(vm)
-                "apps" -> Box(Modifier.height(640.dp)) { AppsScreen(vm) }
-                "groups" -> GroupsPage(vm)
-                "auto" -> AutomationPage(vm)
-                "device" -> DevicePage(vm)
-                "license" -> LicensePage(vm)
-                "update" -> UpdatePage(vm)
-                "logs" -> LogsPage(vm)
-                "create" -> CreateChipPage(vm) { page = null }
-                "gemini" -> GeminiPage(vm)
-                else -> AboutPage()
-            }
-        }
-        return
-    }
-    BackHandler { onClose() }
-    val app = vm.app
-    val tick by app.settings.changes.collectAsState()
-    val chips by app.chips.chips.collectAsState()
-    val lic by app.license.status.collectAsState()
-    var editing by remember { mutableStateOf<Chip?>(null) }
-    var keyDialog by remember { mutableStateOf(false) }
-
-    Column(Modifier.fillMaxSize().background(Black).statusBarsPadding().navigationBarsPadding()) {
-        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
-            Text("Ayarlar", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.Center))
-            Box(Modifier.align(Alignment.CenterEnd).background(Color(0xFF1A1816), RoundedCornerShape(30.dp)).border(1.dp, Color(0xFF2E2B27), RoundedCornerShape(30.dp))
-                .clickable { onClose() }.padding(horizontal = 22.dp, vertical = 12.dp)) {
-                Text("Bitti", color = Gold, fontSize = 21.sp)
-            }
-        }
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            // Kendi cipini olustur
-            Row(Modifier.fillMaxWidth().background(CardFill, RoundedCornerShape(26.dp)).border(1.dp, CardBorder, RoundedCornerShape(26.dp))
-                .clickable { page = "create" }.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.Memory, null, tint = Gold, modifier = Modifier.size(30.dp))
-                Spacer(Modifier.width(16.dp))
-                Text("Kendi çipini oluştur", color = Color.White, fontSize = 20.sp, modifier = Modifier.weight(1f))
-                Box(Modifier.border(1.5.dp, Gold, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 4.dp)) {
-                    Text("HEDİYE", color = Gold, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, letterSpacing = 3.sp, fontSize = 13.sp)
-                }
-                Icon(Icons.Filled.ChevronRight, null, tint = TextDim, modifier = Modifier.padding(start = 8.dp))
-            }
-
-            SectionLabel("Dinleme")
-            Panel {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.RecordVoiceOver, null, tint = Gold, modifier = Modifier.size(32.dp))
-                    Spacer(Modifier.width(14.dp))
-                    Text("Yalnız adını söyleyince cevap ver", color = Color.White, fontSize = 19.sp, modifier = Modifier.weight(1f))
-                    GoldSwitch(remember(tick) { app.settings.nameOnly }) { app.settings.nameOnly = it }
-                }
-                val n = app.chips.active.collectAsState().value.name
-                Hint("Açıkken $n yalnız adını duyunca cevap verir, ör. \"$n, saat kaç?\". Cevabından sonraki birkaç saniye adsız da dinler. Yazdıklarına her zaman cevap verir.")
-            }
-
-            SectionLabel("Çipler")
-            Panel {
-                chips.forEach { c ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(12.dp).background(Color(c.color), CircleShape))
-                        Spacer(Modifier.width(22.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(c.name, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = 6.sp)
-                            Text(Voices.find(c.voice)?.let { "${it.id} · ${it.desc}" } ?: c.voice, color = TextDim, fontSize = 13.sp)
-                        }
-                        Box(Modifier.size(52.dp).background(Color(c.color).copy(alpha = 0.16f), CircleShape).clickable { editing = c }, contentAlignment = Alignment.Center) {
-                            Icon(Icons.Filled.Edit, "Düzenle", tint = Color(c.color))
-                        }
-                    }
-                }
-                Hint("Her çipe 2–10 harflik bir ad ver; asistan kendini o adla tanıtır. Sesini ve karakterini de buradan değiştirebilirsin.")
-            }
-
-            SectionLabel("Gemini anahtarı")
-            Panel {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    val k = remember(tick, keyDialog) { app.gemini.apiKey }
-                    Text(if (k == null) "Girilmedi" else "•".repeat(13) + k.takeLast(4), color = Color(0xFFE8E4DC), fontSize = 20.sp,
-                        fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f))
-                    OutlineButton("Değiştir") { keyDialog = true }
-                }
-                Hint("Anahtar yalnızca bu telefonun Anahtar Deposu'nda saklanır. Canlı ses modeli: ${remember(tick) { app.settings.liveModel }}")
-            }
-
-            SectionLabel("Görüntü kalitesi")
-            Panel {
-                val hq = remember(tick) { app.settings.highQuality }
-                QualityOption("Yüksek kalite", "Halka ve sahneler bütün ışıltısıyla, en akıcı hâliyle çizilir.", hq) { app.settings.highQuality = true }
-                QualityOption("Performans", "Telefon ısınıyor ya da kasıyorsa seç: halkanın ışıltısı sadeleşir, saniyede 30 kare çizilir, daha az pil harcar.", !hq) { app.settings.highQuality = false }
-            }
-
-            SectionLabel("Lisans")
-            Panel {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(if (lic.valid) "Etkin · ${lic.tier}" else "Etkin değil", color = if (lic.valid) Gold else Color(0xFFFF8A80), fontSize = 19.sp)
-                        Hint(lic.text)
-                    }
-                    OutlineButton("Aç") { page = "license" }
-                }
-            }
-
-            Column(Modifier.fillMaxWidth().background(CardFill, RoundedCornerShape(26.dp)).border(1.dp, CardBorder, RoundedCornerShape(26.dp)).padding(vertical = 6.dp)) {
-                items.forEachIndexed { i, it ->
-                    Row(Modifier.fillMaxWidth().clickable { page = it.id }.padding(horizontal = 22.dp, vertical = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(it.icon, null, tint = Gold, modifier = Modifier.size(30.dp))
-                        Spacer(Modifier.width(22.dp))
-                        Text(it.title, color = Color.White, fontSize = 20.sp, modifier = Modifier.weight(1f))
-                        Icon(Icons.Filled.ChevronRight, null, tint = TextDim)
-                    }
-                    if (i < items.lastIndex) HorizontalDivider(Modifier.padding(start = 74.dp), color = Color(0xFF2A2620))
-                }
-            }
-            Spacer(Modifier.height(40.dp))
-        }
-    }
-    editing?.let { c -> ChipEditDialog(vm, c) { editing = null } }
-    if (keyDialog) KeyDialog(vm) { keyDialog = false }
-}
-
-@Composable
-private fun QualityOption(title: String, desc: String, selected: Boolean, onClick: () -> Unit) {
+fun QualityOption(title: String, desc: String, selected: Boolean, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
         RadioButton(selected, onClick, colors = RadioButtonDefaults.colors(selectedColor = Gold, unselectedColor = Color(0xFF55524D)))
         Spacer(Modifier.width(10.dp))
@@ -290,7 +135,7 @@ private fun QualityOption(title: String, desc: String, selected: Boolean, onClic
 }
 
 @Composable
-private fun VoicePicker(selected: String, onPick: (String) -> Unit) {
+fun VoicePicker(selected: String, onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         Row(Modifier.fillMaxWidth().background(Color(0xFF1C1915), RoundedCornerShape(14.dp)).clickable { open = true }.padding(14.dp)) {
@@ -304,7 +149,7 @@ private fun VoicePicker(selected: String, onPick: (String) -> Unit) {
 }
 
 @Composable
-private fun ChipEditDialog(vm: MainViewModel, chip: Chip, onDone: () -> Unit) {
+fun ChipEditDialog(vm: MainViewModel, chip: Chip, onDone: () -> Unit) {
     val app = vm.app
     var name by remember { mutableStateOf(chip.name) }
     var voice by remember { mutableStateOf(chip.voice) }
@@ -358,7 +203,7 @@ fun CreateChipPage(vm: MainViewModel, onDone: () -> Unit) {
 }
 
 @Composable
-private fun KeyDialog(vm: MainViewModel, onDone: () -> Unit) {
+fun KeyDialog(vm: MainViewModel, onDone: () -> Unit) {
     val app = vm.app
     var key by remember { mutableStateOf("") }
     var msg by remember { mutableStateOf("") }
@@ -443,7 +288,7 @@ fun BackgroundPage(vm: MainViewModel) {
     var ignoring by remember { mutableStateOf(pm.isIgnoringBatteryOptimizations(ctx.packageName)) }
     Panel {
         Body("Pil optimizasyonu")
-        Hint(if (ignoring) "ERHANAİ pil kısıtlamasından muaf. Arka planda konuşma kesilmemeli." else "Telefon, pil tasarrufu için ERHANAİ'yi arka planda durdurabilir. Muaf tutmak için aşağıdaki düğmeye bas.")
+        Hint(if (ignoring) "ERHAN AI pil kısıtlamasından muaf. Arka planda konuşma kesilmemeli." else "Telefon, pil tasarrufu için ERHAN AI'yi arka planda durdurabilir. Muaf tutmak için aşağıdaki düğmeye bas.")
         if (!ignoring) OutlineButton("Kısıtlamayı kaldır") {
             runCatching { ctx.startActivity(Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}"))) }
             ignoring = pm.isIgnoringBatteryOptimizations(ctx.packageName)
@@ -451,7 +296,7 @@ fun BackgroundPage(vm: MainViewModel) {
     }
     Panel {
         Body("Xiaomi / HyperOS")
-        Hint("1) Otomatik başlatma: ERHANAİ için açık.\n2) Pil tasarrufu: \"Kısıtlama yok\".\n3) Son uygulamalar ekranında ERHANAİ kartını aşağı çekip kilitle.")
+        Hint("1) Otomatik başlatma: ERHAN AI için açık.\n2) Pil tasarrufu: \"Kısıtlama yok\".\n3) Son uygulamalar ekranında ERHAN AI kartını aşağı çekip kilitle.")
         OutlineButton("Otomatik başlatma") {
             val i = Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"))
             runCatching { ctx.startActivity(i) }.onFailure { vm.app.phone.openSettings("uygulama") }
@@ -460,7 +305,7 @@ fun BackgroundPage(vm: MainViewModel) {
     }
     Panel {
         Body("Samsung")
-        Hint("Ayarlar › Pil › Arka plan kullanım sınırları › Hiç uyutulmayan uygulamalar listesine ERHANAİ'yi ekle.")
+        Hint("Ayarlar › Pil › Arka plan kullanım sınırları › Hiç uyutulmayan uygulamalar listesine ERHAN AI'yi ekle.")
     }
 }
 
@@ -527,7 +372,7 @@ fun InboxPage(vm: MainViewModel) {
 @Composable
 fun AboutPage() {
     Panel {
-        Text("ERHANAİ", color = Gold, fontSize = 28.sp, fontWeight = FontWeight.Black, letterSpacing = 8.sp)
+        Text("ERHAN AI", color = Gold, fontSize = 28.sp, fontWeight = FontWeight.Black, letterSpacing = 8.sp)
         Body("Tasarım: ERHAN YAMAN")
         Hint("Sürüm ${BuildConfig.VERSION_NAME}")
         Hint("Çipler: ${ChipDefaults.ALL.joinToString { it.name }} ve senin oluşturdukların.")

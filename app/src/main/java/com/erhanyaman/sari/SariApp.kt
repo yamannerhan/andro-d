@@ -41,6 +41,8 @@ class SariApp : Application() {
     lateinit var chips: ChipStore; private set
     lateinit var tools: ToolBox; private set
     lateinit var sfx: Sfx; private set
+    lateinit var textAI: com.erhanyaman.sari.ai.TextAI; private set
+    lateinit var trackers: com.erhanyaman.sari.data.Trackers; private set
     lateinit var messaging: Messaging; private set
     lateinit var email: EmailHelper; private set
     lateinit var updater: Updater; private set
@@ -68,6 +70,8 @@ class SariApp : Application() {
         chips = ChipStore(settings)
         sfx = Sfx(this, settings)
         tools = ToolBox(this)
+        textAI = com.erhanyaman.sari.ai.TextAI(http, secure, settings, gemini, logger)
+        trackers = com.erhanyaman.sari.data.Trackers(this)
         voice = VoiceSession(this)
         Notifier.createChannels(this)
         Updater.schedule(this)

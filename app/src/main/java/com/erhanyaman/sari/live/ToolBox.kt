@@ -11,6 +11,7 @@ import com.erhanyaman.sari.memory.Automation
 import com.erhanyaman.sari.memory.MemoryNote
 import com.erhanyaman.sari.messaging.Messaging
 import com.erhanyaman.sari.vision.SariAccessibilityService
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -70,7 +71,10 @@ class ToolBox(private val app: SariApp) {
             .put(fn("eposta", "Mail uygulamasını açar ya da taslak oluşturur (gönder'e kullanıcı basar).",
                 mapOf("islem" to ("STRING" to "ac veya taslak"), "alici" to ("STRING" to "E-posta adresi"), "konu" to ("STRING" to "Konu"), "metin" to ("STRING" to "Metin")), listOf("islem"),
                 mapOf("islem" to listOf("ac", "taslak"))))
-            .put(fn("guncelleme_kontrol", "ERHANAİ için yeni sürüm olup olmadığını GitHub'dan kontrol eder."))
+            .put(fn("uzmana_gec", "Konuşmayı uygun uzman karaktere devreder (alan dışı soru veya kullanıcı isteği).",
+                mapOf("karakter" to ("STRING" to "Karakter kimliği (erhan, lina, dede, diyetisyen, falci, ogretmen, cocuk, sporcu, doktor, avukat veya özel)"),
+                    "neden" to ("STRING" to "Kısa gerekçe")), listOf("karakter")))
+            .put(fn("guncelleme_kontrol", "ERHAN AI için yeni sürüm olup olmadığını GitHub'dan kontrol eder."))
     }
 
     private fun ok(text: String) = JSONObject().put("sonuc", text)
@@ -116,15 +120,16 @@ class ToolBox(private val app: SariApp) {
             "hafizaya_kaydet" -> {
                 val t = a.optString("bilgi")
                 if (app.settings.blockSensitiveMemory && SENSITIVE.containsMatchIn(TurkishText.normalize(t))) ok("Hassas bilgi (şifre/kart/kimlik) kaydı kapalı; kaydedilmedi.")
-                else { dao.insertNote(MemoryNote(kind = "bilgi", text = t)); ok("Kaydedildi.") }
+                else { dao.insertNote(MemoryNote(kind = app.chips.active.value.id, text = t)); ok("Kaydedildi.") }
             }
             "hafizayi_oku" -> ok(dao.notes().joinToString("\n") { "- ${it.text}" }.ifBlank { "Kayıtlı bilgi yok." })
             "guncelleme_kontrol" -> ok(when (val s = app.updater.check()) {
                 is com.erhanyaman.sari.update.Updater.State.Available -> "Yeni sürüm var: ${s.r.tag}. Kullanıcı mektup simgesinden veya Ayarlar > Güncelleme'den yükleyebilir."
                 is com.erhanyaman.sari.update.Updater.State.Error -> s.msg
-                else -> "ERHANAİ güncel."
+                else -> "ERHAN AI güncel."
             })
             "iptal_et" -> { _pending.value = null; ok("Bekleyen işlem iptal edildi.") }
+            "uzmana_gec" -> routeTo(a.optString("karakter"), a.optString("neden"))
             "onayla" -> {
                 val p = _pending.value
                 when {
@@ -218,12 +223,43 @@ class ToolBox(private val app: SariApp) {
         "eposta" -> if (a.optString("islem") == "taslak") {
             app.email.compose(a.optString("alici"), a.optString("konu"), a.optString("metin")); ok("Taslak mail uygulamasında açıldı; gönder'e kullanıcı basmalı.")
         } else {
-            ok(if (app.email.openInbox()) "Gelen kutusu açıldı. ERHANAİ maillerin içeriğini okuyamaz (Gmail API bağlı değil)." else "Mail uygulaması yok.")
+            ok(if (app.email.openInbox()) "Gelen kutusu açıldı. ERHAN AI maillerin içeriğini okuyamaz (Gmail API bağlı değil)." else "Mail uygulaması yok.")
         }
         else -> ok("Bilinmeyen araç.")
     }
 
     var moveToBack: (() -> Unit)? = null
+
+    /** Premium gerektiren bir karaktere yonlendirme olunca arayuz Premium kartini gosterir. */
+    val premiumPrompt = MutableStateFlow<com.erhanyaman.sari.live.Chip?>(null)
+
+    private fun findChip(q: String): Chip? {
+        val list = app.chips.chips.value
+        list.firstOrNull { it.id.equals(q.trim(), true) }?.let { return it }
+        val n = TurkishText.normalize(q)
+        return list.firstOrNull { TurkishText.normalize(it.name) == n || TurkishText.normalize(it.title).contains(n) && n.length > 3 }
+    }
+
+    private fun routeTo(id: String, why: String): JSONObject {
+        val target = findChip(id) ?: return ok("Böyle bir karakter yok.")
+        val cur = app.chips.active.value
+        if (target.id == cur.id) return ok("Zaten bu karakterdesin.")
+        if (!app.settings.expertRouting) return ok("Otomatik geçiş kapalı. Kullanıcıya ${target.name} karakterini Ses Profilleri ekranından seçebileceğini söyle.")
+        if (!com.erhanyaman.sari.premium.PremiumRules.canUse(target, app.license.status.value)) {
+            premiumPrompt.value = target
+            return ok("${target.name} Premium üyelik gerektiriyor ve kullanıcının Premium üyeliği yok. Bunu nazikçe söyle; ekranda Premium bilgisi gösterildi. Ücretsiz karakterler: ERHAN, LİNA, DEDE.")
+        }
+        val question = lastUserUtterance
+        val doSwitch: suspend () -> String = {
+            app.scope.launch { delay(1600); app.voice.switchTo(target, question) }
+            "${target.name} karakterine geçiliyor."
+        }
+        if (app.settings.switchWithoutAsking) {
+            app.scope.launch { delay(1800); app.voice.switchTo(target, question) }
+            return ok("${target.name} karakterine geçiliyor. Kullanıcıya tek kısa cümleyle veda et (ör. \"Seni ${target.name} ile buluşturuyorum.\").")
+        }
+        return request("Karakter değiştir", listOf("Yeni karakter" to "${target.name} – ${target.title}", "Neden" to why.ifBlank { "Uzmanlık alanı" }), doSwitch)
+    }
 
     companion object {
         val SENSITIVE = Regex("\\b(sifre|parola|password|pin|iban|kart|kredi karti|cvv|tc kimlik|kimlik no|hesap no)")

@@ -143,7 +143,7 @@ class UpdateWorker(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) 
         if (!app.settings.autoUpdateCheck) return Result.success()
         val s = app.updater.check()
         if (s is Updater.State.Available) {
-            Notifier.show(applicationContext, 9001, "ERHANAİ güncellemesi var", "Yeni sürüm ${s.r.tag}. Güncellemek için dokunun.", Notifier.CH_UPDATE)
+            Notifier.show(applicationContext, 9001, "ERHAN AI güncellemesi var", "Yeni sürüm ${s.r.tag}. Güncellemek için dokunun.", Notifier.CH_UPDATE)
         }
         return Result.success()
     }

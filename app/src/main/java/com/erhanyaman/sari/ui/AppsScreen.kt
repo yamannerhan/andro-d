@@ -84,7 +84,7 @@ fun AppsScreen(vm: MainViewModel) {
         }
         if (tab == 0) {
             if (registered.isEmpty()) {
-                Text("Henüz uygulama tanıtılmadı. \"Yüklü\" sekmesinden bir uygulama seçip ERHANAİ'ye bir ad verin. " +
+                Text("Henüz uygulama tanıtılmadı. \"Yüklü\" sekmesinden bir uygulama seçip ERHAN AI'ye bir ad verin. " +
                     "Örneğin YouTube Vanced'ı \"YouTube\" adıyla kaydederseniz \"YouTube'u aç\" dediğinizde gerçek paketi açarım.",
                     Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -145,7 +145,7 @@ fun AppEditDialog(a: AppAlias, onDismiss: () -> Unit, onSave: (AppAlias) -> Unit
     var def by remember { mutableStateOf(a.isDefault) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Uygulamayı ERHANAİ'ye tanıt") },
+        title = { Text("Uygulamayı ERHAN AI'ye tanıt") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Gerçek uygulama: ${a.realLabel}\nPaket: ${a.packageName}", style = MaterialTheme.typography.bodySmall)

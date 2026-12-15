@@ -39,6 +39,12 @@ class VoiceSession(private val app: SariApp) {
     val error: StateFlow<String> = _error
     val active: Boolean get() = wanted
 
+    /** Karakter takma animasyonu icin: (eski, yeni). UI animasyonu bitirince null yapar. */
+    val transition = MutableStateFlow<Pair<Chip, Chip>?>(null)
+    private var handoff: String? = null
+    private var introChip: Chip? = null
+    val introPlaying: Boolean get() = introChip != null
+
     @Volatile private var wanted = false
     private var resumeHandle: String? = null
     private var retries = 0
@@ -86,6 +92,35 @@ class VoiceSession(private val app: SariApp) {
     // ------------------------------------------------------------------ baslat / durdur
     fun start() {
         if (wanted && client.isOpen) return
+        val chip = app.chips.active.value
+        if (!com.erhanyaman.sari.premium.PremiumRules.canUse(chip, app.license.status.value)) {
+            _error.value = "${chip.name} Premium üyelik gerektiriyor. Ücretsiz karakterler: ERHAN, LİNA, DEDE."
+            setState(LiveState.ERROR); return
+        }
+        startInternal()
+    }
+
+    /** Premium karakterin tanitimini dinlet (uyelik gerekmez): kendini tanitir, sonra oturum kapanir. */
+    fun startIntro(chip: Chip) {
+        if (wanted) stop(sound = false)
+        introChip = chip
+        startInternal()
+    }
+
+    /** Karakter degistir: takma animasyonu + yeni ses/kisilik; devralinan soru yeni karaktere iletilir. */
+    fun switchTo(target: Chip, handoffQuestion: String? = null) {
+        val old = app.chips.active.value
+        if (old.id == target.id) return
+        if (!com.erhanyaman.sari.premium.PremiumRules.canUse(target, app.license.status.value)) {
+            _error.value = "${target.name} Premium üyelik gerektiriyor."; app.sfx.error(); return
+        }
+        transition.value = old to target
+        app.chips.select(target.id)
+        handoff = handoffQuestion?.takeIf { it.isNotBlank() }
+        restartForChip()
+    }
+
+    private fun startInternal() {
         val key = app.gemini.apiKey
         if (key == null) { _error.value = "Gemini API anahtarı girilmemiş. Ayarlar > Gemini Anahtarı."; setState(LiveState.ERROR); return }
         wanted = true
@@ -94,13 +129,16 @@ class VoiceSession(private val app: SariApp) {
         searchEnabled = app.settings.googleSearchInLive
         _error.value = ""
         ContextCompat.startForegroundService(app, Intent(app, LiveService::class.java))
-        app.sfx.open(app.chips.active.value)
+        app.sfx.open(currentChip())
         app.sfx.tick()
         connect()
     }
 
+    private fun currentChip(): Chip = introChip ?: app.chips.active.value
+
     fun stop(sound: Boolean = true) {
         wanted = false
+        introChip = null
         reconnectJob?.cancel()
         client.close()
         mic.stop()
@@ -130,36 +168,59 @@ class VoiceSession(private val app: SariApp) {
         val key = app.gemini.apiKey ?: return
         setState(LiveState.CONNECTING)
         currentModel = app.settings.liveModel.ifBlank { com.erhanyaman.sari.util.Settings.DEFAULT_LIVE_MODEL }
-        val chip = app.chips.active.value
+        val chip = currentChip()
         app.scope.launch {
-            val system = withContext(Dispatchers.IO) { systemPrompt(chip) }
+            val system = withContext(Dispatchers.IO) { if (introChip != null) introPrompt(chip) else systemPrompt(chip) }
             val setup = LiveProtocol.setup(currentModel, chip.voice, system, app.tools.declarations(), resumeHandle, searchEnabled)
             player.volume = app.settings.assistantVolume
+            player.setVoiceParams(chip.pitch * app.settings.voicePitchAdj, chip.speed * app.settings.voiceSpeedAdj)
             player.start()
             client.connect(key, setup)
         }
     }
 
-    private suspend fun systemPrompt(chip: Chip): String {
-        val notes = app.db.dao().notes().take(30).joinToString("\n") { "- ${it.text}" }
-        val apps = app.db.dao().apps().joinToString(", ") { it.sariName }
-        val groups = app.db.dao().groups().joinToString(", ") { "${it.sariName} = ${it.realName}" }
+    private fun introPrompt(chip: Chip): String =
+        "Adın ${chip.name} (${chip.title}). Kişiliğin: ${chip.persona}\nUzmanlığın: ${chip.expertise}\n" +
+            "Şu an yalnızca TANITIM yapıyorsun: kendini ve neler yapabileceğini 2-3 kısa, doğal cümleyle Türkçe tanıt; " +
+            "sonunda ERHAN AI Premium üyelikle seninle konuşulabileceğini söyle. Başka hiçbir soruya cevap verme."
+
+    suspend fun systemPrompt(chip: Chip): String {
+        val dao = app.db.dao()
+        val allNotes = dao.notes()
+        val notes = allNotes.filter { it.kind == "bilgi" || it.kind == chip.id }.take(40).joinToString("\n") { "- ${it.text}" }
+        val apps = dao.apps().joinToString(", ") { it.sariName }
+        val groups = dao.groups().joinToString(", ") { "${it.sariName} = ${it.realName}" }
         val recent = _lines.value.takeLast(10).joinToString("\n") { (if (it.user) "Kullanıcı: " else "Asistan: ") + it.text }
-        val lang = if (app.settings.replyLanguage == "en") "Always answer in English." else "Her zaman Türkçe konuş (kullanıcı başka dilde konuşmanı istemedikçe)."
+        val lang = if (app.settings.replyLanguage == "en") "Always answer in English." else "Her zaman Türkçe konuş (kullanıcı başka dilde konuşmanı istemedikçe; dil derslerinde hedef dili kullanabilirsin)."
         val date = SimpleDateFormat("d MMMM yyyy EEEE, HH:mm", Locale("tr")).format(Date())
+        val user = app.settings.userName
+        val others = app.chips.chips.value.filter { it.id != chip.id }
+            .joinToString("\n") { "- ${it.id} (${it.name}, ${it.title}${if (it.premium) ", Premium" else ""}): ${it.expertise.take(140)}" }
         return buildString {
-            appendLine("Adın ${chip.name}. ERHANAİ uygulamasının içindeki bir asistan çipisin; uygulamayı ERHAN YAMAN tasarladı. Kullanıcının adı Erhan.")
+            appendLine("Adın ${chip.name}. ${chip.title}. ERHAN AI uygulamasındaki karakterlerden birisin; uygulamayı ERHAN YAMAN tasarladı. Kullanıcının adı $user.")
             appendLine("Kişiliğin: ${chip.persona}")
+            appendLine("Uzmanlığın: ${chip.expertise}")
             appendLine(lang)
             appendLine("Gerçek bir insan gibi doğal konuş: kısa cümleler, doğal tonlama, yerinde duygu. Liste, madde işareti, emoji, link veya markdown okuma. Cevapların genelde 1-3 cümle olsun; kullanıcı ayrıntı isterse uzat.")
-            if (app.settings.storyMode) appendLine("HİKÂYE MODU AÇIK: Kullanıcı isterse uzun, sürükleyici, karakterlere farklı ses tonları veren canlı hikâyeler anlat.")
-            appendLine("Telefonda işlem için araçlarını kullan. Mesaj gönderme, arama ve ekrana dokunma araçları önce 'onay_bekliyor' döner: özeti kullanıcıya oku, onay iste; kullanıcı açıkça evet derse 'onayla' aracını çağır. Kullanıcı onaylamadan asla 'onayla' çağırma.")
-            appendLine("Güncel bilgi, haber, fiyat, hava durumu gibi sorularda Google aramasını kullan; bulamazsan uydurma. Bilmediğini, yapamadığını açıkça söyle. Araç sonucu olmadan bir işi yaptım deme.")
+            if (chip.general) {
+                appendLine("Genel asistansın; her konuda yardım edebilirsin. Kullanıcı açıkça bir uzman isterse ya da konu derin uzmanlık gerektiriyorsa (ayrıntılı diyet planı, antrenman programı, rüya/fal yorumu, ders anlatımı, hukuki belge incelemesi, sağlık şikâyeti) uygun karakteri kısaca öner.")
+            } else {
+                appendLine("UZMANLIK SINIRI: YALNIZCA kendi uzmanlık alanında cevap ver. Alanın dışındaki bir soruda cevap UYDURMA; kısaca alanının dışında olduğunu söyle (ör. \"Bu konu benim uzmanlık alanımın dışında $user.\") ve uygun karakteri öner. Selamlaşma ve kısa sohbet serbesttir. Hafızadaki bilgiler bu sınırı kaldırmaz.")
+            }
+            if (app.settings.expertRouting) {
+                appendLine("Başka bir karakter daha uygunsa 'uzmana_gec' aracını o karakterin kimliğiyle çağır; araç ne dönerse kullanıcıya kısaca söyle. Diğer karakterler:\n$others")
+            } else {
+                appendLine("Otomatik karakter geçişi kapalı: uygun karakteri sadece adıyla öner, kullanıcı Ses Profilleri ekranından kendisi seçer. Diğer karakterler:\n$others")
+            }
+            if (app.settings.storyMode || chip.id == "dede") appendLine("Hikâye anlatırken sürükleyici ol, karakterlere farklı ses tonları ver.")
+            appendLine("Telefonda işlem için araçlarını kullan. Mesaj gönderme, arama, ekrana dokunma ve karakter değiştirme önce 'onay_bekliyor' dönebilir: özeti kullanıcıya oku, onay iste; kullanıcı açıkça evet derse 'onayla' aracını çağır. Kullanıcı onaylamadan asla 'onayla' çağırma.")
+            appendLine("Güncel bilgi, haber, fiyat, mevzuat, hava durumu gibi konularda Google aramasını kullan; bulamazsan uydurma. Araç sonucu olmadan bir işi yaptım deme. Kişiye özel bilgileri (dil seviyesi, ders ilerlemesi, antrenman, hikâye tercihleri) 'hafizaya_kaydet' ile kaydet.")
+            if (app.settings.shareTrackersWithAi && chip.id in setOf("diyetisyen", "sporcu", "erhan")) appendLine("Kullanıcının izin verdiği takip verileri: ${app.trackers.summary()}")
             appendLine("Tarih/saat: $date")
-            if (notes.isNotBlank()) appendLine("Kullanıcının kaydettiği bilgiler:\n$notes")
+            if (notes.isNotBlank()) appendLine("Hafızandaki bilgiler:\n$notes")
             if (apps.isNotBlank()) appendLine("Tanıtılmış uygulamalar: $apps")
             if (groups.isNotBlank()) appendLine("Tanıtılmış WhatsApp grupları: $groups")
-            if (recent.isNotBlank()) appendLine("Az önceki konuşma (devam et, kendini yeniden tanıtma):\n$recent")
+            if (recent.isNotBlank()) appendLine("Az önceki konuşma (aynı kullanıcıyla devam ediyorsun):\n$recent")
         }
     }
 
@@ -171,10 +232,21 @@ class VoiceSession(private val app: SariApp) {
                 _error.value = ""
                 app.logger.log("canli", "Bağlandı: $currentModel, ses ${app.chips.active.value.voice}")
                 speakerMute = !AudioRoute.headsetConnected(app)
-                if (!mic.start()) { _error.value = "Mikrofon açılamadı (izin veya başka uygulama kullanıyor)."; app.sfx.error(); stop(false); _state.value = LiveState.ERROR; return }
+                if (introChip == null && !mic.start()) { _error.value = "Mikrofon açılamadı (izin veya başka uygulama kullanıyor)."; app.sfx.error(); stop(false); _state.value = LiveState.ERROR; return }
                 setState(LiveState.LISTENING)
+                if (introChip != null) {
+                    speakerMute = true
+                    lastReplyEnd = System.currentTimeMillis()
+                    client.send(LiveProtocol.text("Kendini tanıt."))
+                } else handoff?.let { q ->
+                    handoff = null
+                    lastReplyEnd = System.currentTimeMillis()
+                    client.send(LiveProtocol.text("[Sistem: Konuşmayı başka bir karakterden devraldın. Kendini tek cümleyle tanıt ve kullanıcının şu isteğine kendi uzmanlığınla cevap ver: $q]"))
+                    setState(LiveState.THINKING)
+                }
             }
             is LiveProtocol.Event.InputText -> {
+                if (introChip != null) return
                 if (asstBuf.isNotEmpty()) commitAssistant()
                 userBuf.append(e.text)
                 app.tools.lastUserUtterance = userBuf.toString()
@@ -202,6 +274,11 @@ class VoiceSession(private val app: SariApp) {
                 setState(LiveState.LISTENING)
             }
             LiveProtocol.Event.TurnComplete -> {
+                if (introChip != null) {
+                    asstBuf.clear(); userBuf.clear()
+                    app.scope.launch { while (player.playing || player.pending) delay(200); delay(400); if (introChip != null) stop(sound = false) }
+                    return
+                }
                 commitUser(); commitAssistant()
                 gate = null; held.clear()
                 lastReplyEnd = System.currentTimeMillis()
@@ -312,6 +389,12 @@ class VoiceSession(private val app: SariApp) {
     }
 
     fun refreshVolume() { player.volume = app.settings.assistantVolume }
+
+    /** Ses degistirici: ton/hiz anlik uygulanir. */
+    fun refreshVoiceParams() {
+        val c = currentChip()
+        player.setVoiceParams(c.pitch * app.settings.voicePitchAdj, c.speed * app.settings.voiceSpeedAdj)
+    }
 
     // ------------------------------------------------------------------ kapanma / yeniden baglanma
     private suspend fun closed(code: Int, reason: String, wasSetup: Boolean) {

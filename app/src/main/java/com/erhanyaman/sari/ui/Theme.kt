@@ -6,11 +6,17 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-val Gold = Color(0xFFF8B447)
+/** Tema vurgu rengi (varsayilan neon kirmizi); Tema & Profil ekranindan degisir. */
+object AccentState { var color by androidx.compose.runtime.mutableStateOf(Color(0xFFFF2D55)) }
+val Gold: Color get() = AccentState.color
+val RealGold = Color(0xFFF5B942)
+val NeonPurple = Color(0xFF9B3DFF)
 val GoldDeep = Color(0xFFFF9F0A)
 val GoldSoft = Color(0xFFFFE27A)
 val Black = Color(0xFF080706)
@@ -41,8 +47,8 @@ fun SariTheme(mode: String, content: @Composable () -> Unit) {
     )
 }
 
-val CardFill = Color(0xFF15120E)
-val CardBorder = Color(0x553D2F12)
+val CardFill = Color(0xFF160A0E)
+val CardBorder: Color get() = AccentState.color.copy(alpha = 0.55f)
 val GoldLine = Color(0xFF6B5225)
 val Pink = Color(0xFFE0577F)
 val TextDim = Color(0xFF8E887C)

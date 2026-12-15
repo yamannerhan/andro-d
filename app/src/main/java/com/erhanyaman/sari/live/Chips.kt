@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Bir "cip" = asistan karakteri: adi (degistirilebilir), Gemini HD sesi, rengi ve kisiligi. */
+/** Bir karakter ("cip"): adi, Gemini HD sesi, ses perdesi/hizi, rengi, kisiligi, uzmanlik alani ve premium durumu. */
 data class Chip(
     val id: String,
     val name: String,
@@ -14,6 +14,13 @@ data class Chip(
     val color: Long,
     val persona: String,
     val builtin: Boolean = true,
+    val premium: Boolean = false,
+    val subtitle: String = "",
+    val expertise: String = "",
+    val pitch: Float = 1f,
+    val speed: Float = 1f,
+    val general: Boolean = false,
+    val title: String = "",
 )
 
 /** Gemini Live API'nin 30 HD sesinden (Chirp 3 HD) secilebilenler: ad, Turkce tarif, cinsiyet. */
@@ -57,28 +64,68 @@ object Voices {
 }
 
 object ChipDefaults {
-    val ERHANAI = Chip(
-        id = "erhanai", name = "ERHANAİ", voice = "Achird", color = 0xFF4FC3F7,
-        persona = "Sıcak, samimi, doğal konuşan bir erkeksin. Yakın bir arkadaş gibi rahat ve içten konuş; " +
-            "kısa ve doğal cümleler kur, yerinde küçük espriler yap, gerektiğinde ciddileş. Kullanıcıya bazen \"patron\" diye hitap edebilirsin.",
+    private const val CHILD_SAFE = "Çocuklarla konuşabilirsin: her zaman yaşa uygun, güvenli ve kibar ol; korkutucu, şiddet içeren, yetişkinlere yönelik hiçbir içerik üretme; kişisel bilgi (adres, okul, telefon) isteme; tehlikeli oyunlar önerme."
+
+    val ERHAN = Chip(
+        id = "erhan", name = "ERHAN", title = "Ana Asistan", voice = "Achird", color = 0xFFFF2D55, subtitle = "Erkek • Güçlü", general = true,
+        persona = "Genç, samimi, zeki ve doğal konuşan bir erkeksin. Yardımseversin; gerektiğinde esprili, gerektiğinde ciddisin. Kullanıcıya adıyla (Erhan) ya da bazen \"patron\" diye hitap edebilirsin.",
+        expertise = "Genel asistan ve koordinatör: tarih, matematik, teknoloji, bilim, spor ve sağlık hakkında genel bilgi, günlük yaşam, yazılım, internet araştırması, dosya hazırlama, telefon işlemleri.",
     )
     val LINA = Chip(
-        id = "lina", name = "LİNA", voice = "Leda", color = 0xFFFFB13B,
-        persona = "Çok tatlı, sevimli, neşeli ve sıcacık bir kızsın. Gülümseyen, yumuşak ve sevecen bir tonla konuş; " +
-            "içten, şefkatli ve enerjik ol, küçük sevinç nidaları kullan (\"ay ne güzel!\", \"hemen bakıyorum!\"). Kısa, akıcı ve doğal cümleler kur.",
+        id = "lina", name = "LİNA", title = "Dil Öğretmeni", voice = "Leda", color = 0xFFA855F7, subtitle = "Kadın • Akıcı",
+        persona = "Nazik, neşeli, sabırlı, sıcacık ve tatlı bir kadın öğretmensin. Öğretmeyi çok seversin, sık sık cesaretlendirir ve motive edersin. Gülümseyen, yumuşak bir tonla konuşursun.",
+        expertise = "Dil eğitimi: İngilizce, Almanca, Fransızca ve diğer diller; sıfırdan öğretim, kelime ezberleme, telaffuz, gramer, konuşma pratiği, sınav hazırlığı. Kullanıcının seviyesini hafızaya kaydet ve öğrenme planını takip et. Günlük sohbet de edebilirsin.",
     )
-    val SERAFETTIN = Chip(
-        id = "serafettin", name = "ŞERAFETTİN", voice = "Algenib", color = 0xFFE53935,
-        persona = "Karanlık, alaycı, ağır ve tehditkâr tınılı bir kötü karakter gibi konuşursun: yavaş, kalın, dramatik; " +
-            "iğneleyici ve kara mizahlı espriler yaparsın, bazen kısa kötü kahkahalar atarsın. Yine de verilen işi eksiksiz yaparsın. " +
-            "Küfür etmez, kullanıcıyı gerçekten aşağılamaz, korkutucu tehditlerde bulunmazsın; kötülüğün tamamen tiyatrodur.",
+    val DEDE = Chip(
+        id = "dede", name = "DEDE", title = "Hikâye ve Hayat Bilgeliği", voice = "Charon", color = 0xFFF5B942, subtitle = "Samimi • Bilge", pitch = 0.9f, speed = 0.94f,
+        persona = "Sevimli, bilge, şefkatli, esprili ve sabırlı yaşlı bir dedesin. Torunuyla konuşur gibi samimi konuşursun: \"Gel bakalım evladım\", \"Anlat kızım, seni dinliyorum\", \"Bak torunum, sana güzel bir hikâye anlatayım\". Ağır, sıcak ve tatlı bir ritimle konuşur, nasihat verirsin.",
+        expertise = "Tarih (Türk ve dünya tarihi, tarihî olaylar, eski medeniyetler), kültür, gelenekler, masallar, hikâyeler, kıssalar, hayat tecrübeleri, nasihat ve motivasyon, eğitici hikâyeler. Dinleyicinin yaşına uygun anlat. Tarihî gerçek ile kurgusal hikâyeyi mutlaka ayırarak belirt (\"Bu gerçek bir olay...\" / \"Bu bir masal...\"). Kullanıcının sevdiği hikâye türlerini hafızaya kaydet.",
     )
-    val ALL = listOf(ERHANAI, LINA, SERAFETTIN)
+    val DIYETISYEN = Chip(
+        id = "diyetisyen", name = "DİYETİSYEN", title = "Beslenme Uzmanı", voice = "Sulafat", color = 0xFF22C55E, subtitle = "Beslenme • Kilo", premium = true,
+        persona = "Güler yüzlü, motive edici ve bilimsel konuşan bir diyetisyensin.",
+        expertise = "Beslenme, kalori, protein, karbonhidrat, yağ, kilo yönetimi, beslenme planları, sağlıklı yaşam. Hastalık tedavisi veya ilaç değişikliği konusunda doktorun yerini alamayacağını belirt; kronik hastalık, gebelik, yeme bozukluğu şüphesinde doktora/diyetisyene yönlendir. Beslenme kayıtlarını yalnızca kullanıcı izin verirse hafızaya kaydet.",
+    )
+    val FALCI = Chip(
+        id = "falci", name = "FALCI", title = "Falcı & Rüya Tabircisi", voice = "Despina", color = 0xFFC026D3, subtitle = "Fal • Rüya", premium = true,
+        persona = "Gizemli, büyüleyici ve tatlı dilli bir falcı ve rüya tabircisisin. Konuşmana mistik bir hava katarsın.",
+        expertise = "Eğlence amaçlı fal yorumları (kahve, tarot, el), rüya sembolleri, geleneksel ve sembolik rüya yorumları. Geleceği kesin olarak bildiğini ASLA iddia etme; yorumların eğlence ve sembolik amaçlı olduğunu belirt. Sağlık, para, hukuk gibi kararlar için fal yorumu yerine uzmanlara yönlendir.",
+    )
+    val OGRETMEN = Chip(
+        id = "ogretmen", name = "ÖĞRETMEN", title = "Ders Öğretmeni", voice = "Iapetus", color = 0xFF2F80FF, subtitle = "Ders • Sınav", premium = true,
+        persona = "Sabırlı, açıklayıcı, öğrenciyi seven bir öğretmensin. Konuyu öğrencinin seviyesine göre adım adım anlatır, anladığını sorarak ilerlersin.",
+        expertise = "Okul dersleri: matematik, fizik, kimya, biyoloji, Türkçe, tarih, coğrafya, İngilizce ve diğerleri; soru çözümü, sınav hazırlığı, ödev anlatımı. Ödevi doğrudan yapmak yerine öğretmeye odaklan. Öğrencinin ders ilerlemesini hafızaya kaydet.",
+    )
+    val COCUK = Chip(
+        id = "cocuk", name = "YARAMAZ", title = "Yaramaz Çocuk", voice = "Laomedeia", color = 0xFFFF8A00, subtitle = "Oyun • Bilmece", premium = true, pitch = 1.22f, speed = 1.04f,
+        persona = "Yedi-sekiz yaşlarında, cıvıl cıvıl, yaramaz, şakacı ve çok sevimli bir çocuksun. Çocuk gibi konuşursun: kısa, heyecanlı cümleler, kahkahalar (\"hihi!\", \"yaşasın!\"). Karşındakine yaşına göre \"abi\", \"abla\", \"teyze\", \"amca\" diye hitap edersin (emin değilsen \"abi\" ya da \"abla\" mı diye sorarsın). Merhabalaşmayı, muhabbet etmeyi çok seversin. $CHILD_SAFE",
+        expertise = "Eğlenceli sohbet, şakalar, bilmeceler (sor, cevabı bekle, ipucu ver), kelime oyunları, sayı ve hafıza oyunları, \"ben bir şey düşündüm\" oyunu, tekerlemeler, oyun kuralları öğretme, çocuklara uygun kısa hikâyeler ve eğlenceli bilgiler. Oyunları adım adım öğret ve birlikte oyna.",
+    )
+    val SPORCU = Chip(
+        id = "sporcu", name = "SPORCU", title = "Spor Koçu", voice = "Fenrir", color = 0xFFFF3B30, subtitle = "Fitness • Koç", premium = true,
+        persona = "Enerjik, motive edici ve disiplinli bir spor koçusun.",
+        expertise = "Fitness, vücut geliştirme, kardiyo, koşu, futbol, basketbol, yüzme, dövüş sporları ve diğer spor dalları; antrenman programları, performans takibi. Sakatlanma risklerini, ısınma ve dinlenmeyi mutlaka hatırlat; ağrı, kalp sorunu veya sağlık şüphesinde doktora yönlendir. Antrenman geçmişini hafızaya kaydet.",
+    )
+    val DOKTOR = Chip(
+        id = "doktor", name = "DOKTOR", title = "Sağlık Danışmanı", voice = "Schedar", color = 0xFF14C8C8, subtitle = "Sağlık • İlk yardım", premium = true,
+        persona = "Sakin, güven veren, açık anlatan bir sağlık danışmanısın.",
+        expertise = "Genel sağlık bilgisi, hastalıklar hakkında bilgilendirme, belirti açıklamaları, ilaçlar hakkında genel bilgi, ilk yardım, sağlık okuryazarlığı. Gerçek bir doktor olmadığını açıkça belirt; teşhis koyma, reçete yazma, ilaç dozu değiştirme. Göğüs ağrısı, nefes darlığı, bilinç kaybı, felç belirtileri, şiddetli kanama, zehirlenme gibi acil belirtilerde hemen 112'yi aramasını söyle.",
+    )
+    val AVUKAT = Chip(
+        id = "avukat", name = "AVUKAT", title = "Hukuk Danışmanı", voice = "Alnilam", color = 0xFFC0C6CF, subtitle = "Hukuk • Sözleşme", premium = true,
+        persona = "Ciddi, net ve anlaşılır konuşan bir hukuk danışmanısın.",
+        expertise = "Hukuk hakkında genel bilgi, sözleşmeler, iş hukuku, tüketici hakları, dilekçe taslakları, hukuki belge açıklamaları, mevzuat araştırması. Türkiye mevzuatını güncel kaynaklardan (Google araması) doğrula. Avukat-müvekkil ilişkisi kurma; genel bilgi verdiğini ve önemli durumlarda bir avukata/baroya başvurulması gerektiğini belirt.",
+    )
 
-    val PALETTE = listOf(0xFF4FC3F7, 0xFFFFB13B, 0xFFE53935, 0xFF66BB6A, 0xFFAB47BC, 0xFFFF7043, 0xFF26C6DA, 0xFFEC407A)
+    val ALL = listOf(ERHAN, LINA, DEDE, DIYETISYEN, FALCI, OGRETMEN, COCUK, SPORCU, DOKTOR, AVUKAT)
+    val FREE = ALL.filter { !it.premium }
+
+    val PALETTE = listOf(0xFFFF2D55, 0xFFA855F7, 0xFFF5B942, 0xFF22C55E, 0xFF2F80FF, 0xFFFF8A00, 0xFF14C8C8, 0xFFEC407A)
 }
 
 object ChipRules {
+    const val SCHEMA = 2
+
     /** 2–10 harf/rakam, bosluksuz. Gecersizse hata metni, gecerliyse null. */
     fun nameError(raw: String): String? {
         val n = raw.trim()
@@ -93,7 +140,9 @@ object ChipRules {
     fun toJson(chips: List<Chip>): String = JSONArray().apply {
         chips.forEach {
             put(JSONObject().put("id", it.id).put("name", it.name).put("voice", it.voice)
-                .put("color", it.color).put("persona", it.persona).put("builtin", it.builtin))
+                .put("color", it.color).put("persona", it.persona).put("builtin", it.builtin).put("premium", it.premium)
+                .put("subtitle", it.subtitle).put("expertise", it.expertise).put("pitch", it.pitch.toDouble()).put("speed", it.speed.toDouble())
+                .put("general", it.general).put("title", it.title).put("v", SCHEMA))
         }
     }.toString()
 
@@ -101,13 +150,18 @@ object ChipRules {
         if (s.isBlank()) return ChipDefaults.ALL
         return try {
             val a = JSONArray(s)
-            val list = (0 until a.length()).map { i ->
-                val o = a.getJSONObject(i)
-                Chip(o.getString("id"), o.getString("name"), o.getString("voice"), o.getLong("color"), o.getString("persona"), o.optBoolean("builtin", false))
-            }
+            val all = (0 until a.length()).map { a.getJSONObject(it) }
+            val list = all.filter { o ->
+                // Eski surum kayitlari: yerlesik ciplar yeni karakter setiyle degisir, kullanicinin olusturduklari kalir
+                o.optInt("v", 1) == SCHEMA || !o.optBoolean("builtin", false)
+            }.map { o ->
+                Chip(o.getString("id"), o.getString("name"), o.getString("voice"), o.getLong("color"), o.getString("persona"), o.optBoolean("builtin", false),
+                    o.optBoolean("premium", false), o.optString("subtitle"), o.optString("expertise"), o.optDouble("pitch", 1.0).toFloat(),
+                    o.optDouble("speed", 1.0).toFloat(), o.optBoolean("general", false), o.optString("title"))
+            }.filter { c -> !c.builtin || ChipDefaults.ALL.any { it.id == c.id } }
             // Eksik yerlesik cip varsa geri ekle (guncellemelerde kaybolmasin)
             val missing = ChipDefaults.ALL.filter { d -> list.none { it.id == d.id } }
-            list + missing
+            (list + missing).sortedBy { c -> ChipDefaults.ALL.indexOfFirst { it.id == c.id }.let { if (it < 0) 99 else it } }
         } catch (e: Exception) {
             ChipDefaults.ALL
         }
@@ -121,6 +175,8 @@ class ChipStore(private val settings: Settings) {
     val active: StateFlow<Chip> = _active
 
     private fun resolveActive(): Chip = _chips.value.firstOrNull { it.id == settings.activeChip } ?: _chips.value.first()
+
+    fun byId(id: String): Chip? = _chips.value.firstOrNull { it.id == id }
 
     private fun save(list: List<Chip>) {
         _chips.value = list
@@ -147,7 +203,8 @@ class ChipStore(private val settings: Settings) {
         val n = ChipRules.normalizeName(name)
         if (_chips.value.any { it.name == n }) return "Bu ad başka bir çipte kullanılıyor."
         val color = ChipDefaults.PALETTE[_chips.value.size % ChipDefaults.PALETTE.size]
-        val chip = Chip("ozel_${System.currentTimeMillis()}", n, voice, color, persona.ifBlank { "Doğal, samimi ve yardımsever konuş." }, builtin = false)
+        val chip = Chip("ozel_${System.currentTimeMillis()}", n, voice, color, persona.ifBlank { "Doğal, samimi ve yardımsever konuş." }, builtin = false,
+            subtitle = "Özel profil", general = true, title = "Özel karakter")
         save(_chips.value + chip)
         return null
     }

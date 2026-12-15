@@ -50,6 +50,7 @@ interface SariDao {
     // Otomasyon
     @Query("SELECT * FROM automations ORDER BY id DESC") fun automationsFlow(): Flow<List<Automation>>
     @Query("SELECT * FROM automations WHERE id = :id") suspend fun automation(id: Long): Automation?
+    @Query("SELECT * FROM automations") suspend fun automations(): List<Automation>
     @Insert suspend fun insertAutomation(a: Automation): Long
     @Update suspend fun updateAutomation(a: Automation)
     @Delete suspend fun deleteAutomation(a: Automation)

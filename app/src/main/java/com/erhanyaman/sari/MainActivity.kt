@@ -10,7 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
-import com.erhanyaman.sari.ui.ErhanaiRoot
+import com.erhanyaman.sari.ui.ErhanAiApp
 
 class MainActivity : ComponentActivity() {
     private val app get() = application as SariApp
@@ -35,7 +35,7 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-        setContent { ErhanaiRoot(activity = this) }
+        setContent { ErhanAiApp(activity = this) }
         handleIntent(intent)
     }
 

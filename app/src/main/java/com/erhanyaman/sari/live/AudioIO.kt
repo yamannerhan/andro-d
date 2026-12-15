@@ -85,6 +85,18 @@ class Player(private val onLevel: (Float) -> Unit, private val onIdle: () -> Uni
     @Volatile private var generation = 0
     var volume: Float = 1f
         set(v) { field = v; track?.setVolume(v) }
+    private var pitch = 1f
+    private var speed = 1f
+
+    /** Karakterin ses perdesi ve hizi (or. DEDE daha kalin/yavas, YARAMAZ cocuk daha ince). */
+    fun setVoiceParams(pitch: Float, speed: Float) {
+        this.pitch = pitch.coerceIn(0.6f, 1.8f); this.speed = speed.coerceIn(0.7f, 1.4f)
+        track?.let { applyParams(it) }
+    }
+
+    private fun applyParams(t: AudioTrack) {
+        runCatching { t.playbackParams = android.media.PlaybackParams().setPitch(pitch).setSpeed(speed) }
+    }
 
     fun start() {
         if (running) return
@@ -96,6 +108,7 @@ class Player(private val onLevel: (Float) -> Unit, private val onIdle: () -> Uni
             .setTransferMode(AudioTrack.MODE_STREAM)
             .build()
         t.setVolume(volume)
+        applyParams(t)
         t.play()
         track = t
         running = true

@@ -49,7 +49,7 @@ class Settings(context: Context) {
         get() = p.getBoolean("onboard", false)
         set(v) { p.edit().putBoolean("onboard", v).apply(); bump() }
 
-    // ---- Canli ses (ERHANAİ) ----
+    // ---- Canli ses (ERHAN AI) ----
     private fun b(k: String, d: Boolean) = p.getBoolean(k, d)
     private fun setB(k: String, v: Boolean) { p.edit().putBoolean(k, v).apply(); bump() }
     private fun f(k: String, d: Float) = p.getFloat(k, d)
@@ -71,9 +71,20 @@ class Settings(context: Context) {
     var highQuality: Boolean get() = b("hq", true); set(v) = setB("hq", v)
     var replyLanguage: String get() = s("lang", "tr"); set(v) = setS("lang", v)
     var storyMode: Boolean get() = b("story", false); set(v) = setB("story", v)
-    var activeChip: String get() = s("chip", "erhanai"); set(v) = setS("chip", v)
+    var activeChip: String get() = s("chip", "erhan"); set(v) = setS("chip", v)
     var chipsJson: String get() = s("chips_json", ""); set(v) = setS("chips_json", v)
     var googleSearchInLive: Boolean get() = b("live_search", true); set(v) = setB("live_search", v)
+
+    var textProvider: String get() = s("text_provider", "auto"); set(v) = setS("text_provider", v)
+    var openAiModel: String get() = s("openai_model", ""); set(v) = setS("openai_model", v)
+    var claudeModel: String get() = s("claude_model", ""); set(v) = setS("claude_model", v)
+    var expertRouting: Boolean get() = b("routing", true); set(v) = setB("routing", v)
+    var switchWithoutAsking: Boolean get() = b("switch_noask", false); set(v) = setB("switch_noask", v)
+    var accent: Long get() = p.getLong("accent", 0xFFFF2D55); set(v) { p.edit().putLong("accent", v).apply(); bump() }
+    var voicePitchAdj: Float get() = f("pitch_adj", 1f); set(v) = setF("pitch_adj", v)
+    var voiceSpeedAdj: Float get() = f("speed_adj", 1f); set(v) = setF("speed_adj", v)
+    var shareTrackersWithAi: Boolean get() = b("share_trackers", false); set(v) = setB("share_trackers", v)
+    var userName: String get() = s("user_name", "Erhan"); set(v) = setS("user_name", v)
 
     companion object {
         const val DEFAULT_LIVE_MODEL = "gemini-2.5-flash-native-audio-latest"

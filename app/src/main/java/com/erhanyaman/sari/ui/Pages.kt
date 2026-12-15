@@ -95,9 +95,8 @@ import java.util.Locale
 fun Panel(content: @Composable () -> Unit) {
     Column(
         Modifier.fillMaxWidth()
-            .background(CardFill, RoundedCornerShape(26.dp))
-            .border(1.dp, CardBorder, RoundedCornerShape(26.dp))
-            .padding(20.dp),
+            .neon(Gold, 20.dp, glow = false)
+            .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) { content() }
 }
@@ -220,7 +219,7 @@ fun GroupsPage(vm: MainViewModel) {
                 gName = ""; gReal = ""; gAlias = ""; editingGroup = null
             }
         }) { Text(if (editingGroup != null) "Güncelle" else "Kaydet") }
-        Note("Grup adı WhatsApp'taki adla birebir aynı olmalı. ERHANAİ aramada birebir eşleşmeyi doğrular; aynı adda birden fazla sohbet varsa otomatik seçim yapmaz.")
+        Note("Grup adı WhatsApp'taki adla birebir aynı olmalı. ERHAN AI aramada birebir eşleşmeyi doğrular; aynı adda birden fazla sohbet varsa otomatik seçim yapmaz.")
     }
     groups.forEach { g ->
         Panel {
@@ -347,7 +346,7 @@ fun AutomationPage(vm: MainViewModel) {
                 label = ""; param = ""
             }
         }) { Text("Ekle") }
-        Note("Otomasyonlar Android WorkManager ile çalışır; Android pil optimizasyonu nedeniyle birkaç dakika gecikebilir. Android 10+ arka plandan uygulama açmaya izin vermez, bu yüzden 'uygulama aç' otomasyonu dokununca açan bir bildirim gösterir. Xiaomi'de ERHANAİ için Pil tasarrufu > Kısıtlama yok ve Otomatik başlatma'yı açın.")
+        Note("Otomasyonlar Android WorkManager ile çalışır; Android pil optimizasyonu nedeniyle birkaç dakika gecikebilir. Android 10+ arka plandan uygulama açmaya izin vermez, bu yüzden 'uygulama aç' otomasyonu dokununca açan bir bildirim gösterir. Xiaomi'de ERHAN AI için Pil tasarrufu > Kısıtlama yok ve Otomatik başlatma'yı açın.")
     }
     list.forEach { a ->
         Panel {
@@ -381,7 +380,7 @@ fun PermissionsPage(vm: MainViewModel, activity: MainActivity) {
             PermRow("Rehber", "Kişileri adıyla bulmak için (okuma)", granted(Manifest.permission.READ_CONTACTS)) { launcher.launch(Manifest.permission.READ_CONTACTS) }
             PermRow("Telefon araması", "Onayınızdan sonra aramayı doğrudan başlatmak için", granted(Manifest.permission.CALL_PHONE)) { launcher.launch(Manifest.permission.CALL_PHONE) }
             if (Build.VERSION.SDK_INT >= 33) PermRow("Bildirimler", "Hatırlatma ve güncelleme bildirimleri", granted(Manifest.permission.POST_NOTIFICATIONS)) { launcher.launch(Manifest.permission.POST_NOTIFICATIONS) }
-            PermRow("Erişilebilirlik (ERHANAİ Ekran Asistanı)", "Ekran okuma, onaylı dokunma, WhatsApp gönderimi", SariAccessibilityService.isEnabled(ctx)) {
+            PermRow("Erişilebilirlik (ERHAN AI Ekran Asistanı)", "Ekran okuma, onaylı dokunma, WhatsApp gönderimi", SariAccessibilityService.isEnabled(ctx)) {
                 ctx.startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
             PermRow("Kullanım erişimi", "En çok kullanılan uygulamaları göstermek için", vm.app.phone.hasUsageAccess()) { vm.app.phone.openSettings("kullanim") }
@@ -391,8 +390,8 @@ fun PermissionsPage(vm: MainViewModel, activity: MainActivity) {
     }
     Panel {
         Text("Xiaomi / HyperOS notları", fontWeight = FontWeight.SemiBold)
-        Note("1) Erişilebilirlik izni gri görünüyorsa: Ayarlar > Uygulamalar > ERHANAİ > ⋮ > \"Kısıtlanmış ayarlara izin ver\".\n2) Pil tasarrufu: ERHANAİ için \"Kısıtlama yok\".\n3) Otomatik başlatma: açık (otomasyonlar ve güncelleme kontrolü için).\n4) Ekranı okutmak için: okutmak istediğiniz uygulamadayken erişilebilirlik düğmesine/hareketine dokunun, ERHANAİ açılır ve ekranı hatırlar.")
-        OutlinedButton(onClick = { vm.app.phone.openSettings("uygulama") }) { Text("ERHANAİ uygulama bilgisi") }
+        Note("1) Erişilebilirlik izni gri görünüyorsa: Ayarlar > Uygulamalar > ERHAN AI > ⋮ > \"Kısıtlanmış ayarlara izin ver\".\n2) Pil tasarrufu: ERHAN AI için \"Kısıtlama yok\".\n3) Otomatik başlatma: açık (otomasyonlar ve güncelleme kontrolü için).\n4) Ekranı okutmak için: okutmak istediğiniz uygulamadayken erişilebilirlik düğmesine/hareketine dokunun, ERHAN AI açılır ve ekranı hatırlar.")
+        OutlinedButton(onClick = { vm.app.phone.openSettings("uygulama") }) { Text("ERHAN AI uygulama bilgisi") }
     }
     Panel {
         Text("Yetki seviyeleri", fontWeight = FontWeight.SemiBold)
@@ -441,7 +440,7 @@ fun UpdatePage(vm: MainViewModel) {
         when (val x = st) {
             Updater.State.Idle -> Unit
             Updater.State.Checking -> LinearProgressIndicator(Modifier.fillMaxWidth())
-            Updater.State.UpToDate -> Text("ERHANAİ güncel.")
+            Updater.State.UpToDate -> Text("ERHAN AI güncel.")
             is Updater.State.Available -> {
                 Text("Yeni sürüm: ${x.r.tag}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 if (x.r.notes.isNotBlank()) Text(x.r.notes.take(1500), style = MaterialTheme.typography.bodySmall)
@@ -454,7 +453,7 @@ fun UpdatePage(vm: MainViewModel) {
             is Updater.State.Ready -> {
                 Text("İndirildi: ${x.r.tag}")
                 if (!u.canInstall()) {
-                    Note("Kurulum için ERHANAİ'ye \"bilinmeyen uygulamaları yükleme\" izni verin, sonra Kur'a basın.")
+                    Note("Kurulum için ERHAN AI'ye \"bilinmeyen uygulamaları yükleme\" izni verin, sonra Kur'a basın.")
                     OutlinedButton(onClick = { u.openInstallPermission() }) { Text("İzni aç") }
                 }
                 Button(onClick = { u.install(x.file) }) { Text("Kur (üstüne güncelle)") }

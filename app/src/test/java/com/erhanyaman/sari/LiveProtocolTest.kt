@@ -77,7 +77,13 @@ class LiveProtocolTest {
     }
 
     @Test fun chipDefaultsAndNameRules() {
-        assertEquals(listOf("ERHANAİ", "LİNA", "ŞERAFETTİN"), ChipDefaults.ALL.map { it.name })
+        assertEquals(listOf("ERHAN", "LİNA", "DEDE"), ChipDefaults.FREE.map { it.name })
+        assertEquals(10, ChipDefaults.ALL.size)
+        assertTrue(ChipDefaults.ALL.filter { it.premium }.map { it.id }.containsAll(listOf("diyetisyen", "falci", "ogretmen", "cocuk", "sporcu", "doktor", "avukat")))
+        assertTrue(ChipDefaults.ALL.single { it.general }.id == "erhan")
+        assertTrue(ChipDefaults.COCUK.pitch > 1.1f && ChipDefaults.DEDE.pitch < 1f)
+        assertTrue(ChipDefaults.COCUK.persona.contains("abi") && ChipDefaults.COCUK.persona.contains("teyze"))
+        ChipDefaults.ALL.forEach { assertNull("ad kurali: ${it.name}", ChipRules.nameError(it.name)) }
         ChipDefaults.ALL.forEach { assertNotNull("ses bulunamadı: ${it.voice}", Voices.find(it.voice)) }
         assertNull(ChipRules.nameError("Lina"))
         assertNull(ChipRules.nameError("ŞERAFETTİN"))
@@ -89,5 +95,13 @@ class LiveProtocolTest {
         assertEquals(ChipDefaults.ALL, round)
         // eski/bozuk kayit: varsayilanlara don
         assertEquals(ChipDefaults.ALL, ChipRules.fromJson("bozuk"))
+        // v1 kaydi: eski yerlesik ciplar (ERHANAİ/ŞERAFETTİN) atilir, kullanicinin ozel cipi korunur
+        val v1 = JSONArray()
+            .put(JSONObject().put("id", "erhanai").put("name", "ERHANAİ").put("voice", "Achird").put("color", 1L).put("persona", "x").put("builtin", true))
+            .put(JSONObject().put("id", "ozel_1").put("name", "KAPTAN").put("voice", "Puck").put("color", 2L).put("persona", "y").put("builtin", false))
+        val migrated = ChipRules.fromJson(v1.toString())
+        assertTrue(migrated.none { it.id == "erhanai" })
+        assertTrue(migrated.any { it.id == "ozel_1" && it.name == "KAPTAN" })
+        assertEquals("erhan", migrated.first().id)
     }
 }

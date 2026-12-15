@@ -96,6 +96,7 @@ class GeminiClient(
         useSearch: Boolean = false,
         imagePng: ByteArray? = null,
         temperature: Double = 0.6,
+        inlineMime: String = "image/png",
     ): Reply = withContext(Dispatchers.IO) {
         val key = apiKey ?: throw GeminiException("anahtar", "Gemini API anahtarı girilmemiş. Ayarlar > Gemini API bölümünden ekleyin.")
         val model = ensureModel()
@@ -104,7 +105,7 @@ class GeminiClient(
             val parts = JSONArray().put(JSONObject().put("text", t.text))
             if (imagePng != null && i == history.lastIndex) {
                 parts.put(JSONObject().put("inline_data", JSONObject()
-                    .put("mime_type", "image/png")
+                    .put("mime_type", inlineMime)
                     .put("data", Base64.encodeToString(imagePng, Base64.NO_WRAP))))
             }
             contents.put(JSONObject().put("role", t.role).put("parts", parts))
@@ -135,6 +136,32 @@ class GeminiClient(
         } catch (e: java.io.IOException) {
             logger.log("gemini", "BAĞLANTI ${e.message}")
             throw GeminiException("baglanti", "İnternet bağlantısı kurulamadı: ${e.message ?: "bilinmeyen"}")
+        }
+    }
+
+    /** Gorsel uretimi: API'deki "image" ciktili Gemini modeliyle (ucretsiz katmanda kapali olabilir). */
+    suspend fun generateImage(prompt: String): Pair<ByteArray?, String> = withContext(Dispatchers.IO) {
+        val key = apiKey ?: throw GeminiException("anahtar", "Gemini API anahtarı girilmemiş.")
+        val model = listModels().filter { "image" in it && "imagen" !in it }.sortedWith(compareBy<String> { "preview" in it }.thenByDescending { it }).firstOrNull()
+            ?: throw GeminiException("model", "Bu anahtarla görsel üretebilen bir Gemini modeli bulunamadı.")
+        val body = JSONObject()
+            .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
+            .put("generationConfig", JSONObject().put("responseModalities", JSONArray().put("TEXT").put("IMAGE")))
+        val req = Request.Builder().url("$base/models/$model:generateContent").header("x-goog-api-key", key)
+            .post(body.toString().toRequestBody(json)).build()
+        http.newCall(req).execute().use { r ->
+            val txt = r.body?.string() ?: ""
+            if (!r.isSuccessful) throw error(r.code, txt)
+            val parts = JSONObject(txt).optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts") ?: JSONArray()
+            var img: ByteArray? = null
+            val sb = StringBuilder()
+            for (i in 0 until parts.length()) {
+                val p = parts.getJSONObject(i)
+                (p.optJSONObject("inlineData") ?: p.optJSONObject("inline_data"))?.let { d -> img = Base64.decode(d.optString("data"), Base64.DEFAULT) }
+                sb.append(p.optString("text"))
+            }
+            logger.log("gemini", "Görsel: $model ${if (img != null) "üretildi" else "üretilmedi"}")
+            img to sb.toString().trim()
         }
     }
 

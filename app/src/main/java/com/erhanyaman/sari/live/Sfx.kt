@@ -60,7 +60,7 @@ class Sfx(private val ctx: Context, private val settings: Settings) {
     fun error() { if (settings.sfxOn) playStatic(tones(392.0 to 140, 261.6 to 220, decay = 3.0), vol) }
     fun close() { if (settings.sfxOn) playStatic(tones(880.0 to 80, 587.3 to 140), vol * 0.8f) }
 
-    private fun base(chip: Chip) = when (chip.id) { "lina" -> 659.3; "serafettin" -> 196.0; else -> 440.0 }
+    private fun base(chip: Chip) = when (chip.id) { "lina", "falci", "diyetisyen" -> 659.3; "dede", "avukat" -> 261.6; "cocuk" -> 880.0; else -> 440.0 }
 
     fun thinking(on: Boolean, chip: Chip) {
         if (!on || !settings.sfxOn || !settings.thinkingSound) { thinkTrack?.let { runCatching { it.stop(); it.release() } }; thinkTrack = null; return }
@@ -90,7 +90,7 @@ class Sfx(private val ctx: Context, private val settings: Settings) {
         humTrack = playStatic(d, vol * 0.35f, loop = true)
     }
 
-    fun stopAll() { thinking(false, ChipDefaults.ERHANAI); hum(false, ChipDefaults.ERHANAI) }
+    fun stopAll() { thinking(false, ChipDefaults.ERHAN); hum(false, ChipDefaults.ERHAN) }
 
     fun tick() {
         if (!settings.haptics) return
