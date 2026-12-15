@@ -46,6 +46,16 @@ class PersonalUpdateTest {
         assertEquals("Yeni karakterler", Updater.cleanNotes("Yeni karakterler\nSHA256: $h"))
     }
 
+    @Test fun updateManifest() {
+        val h = "b".repeat(64)
+        val base = "https://raw.githubusercontent.com/x/y/updates/"
+        val r = Updater.parseManifest("""{"versionCode":13,"version":"1.0.13","notes":"n","apk":"ERHAN-AI-1.0.13.apk","size":5,"sha256":"$h"}""", base)!!
+        assertEquals(13, r.versionCode); assertEquals("v1.0.13", r.tag); assertEquals(base + "ERHAN-AI-1.0.13.apk", r.apkUrl); assertEquals(h, r.sha256)
+        assertNull(Updater.parseManifest("""{"versionCode":13,"apk":"a.apk"}""", base)) // ozet yoksa reddet
+        assertNull(Updater.parseManifest("""{"versionCode":13,"apk":"../x.apk","sha256":"$h"}""", base))
+        assertNull(Updater.parseManifest("bozuk", base))
+    }
+
     @Test fun fastVadIsOptional() {
         val on = LiveProtocol.setup("m", "Achird", "s", org.json.JSONArray(), null, false, vad = true).getJSONObject("setup")
         val aad = on.getJSONObject("realtimeInputConfig").getJSONObject("automaticActivityDetection")

@@ -96,15 +96,37 @@ class Updater(private val context: Context, private val http: OkHttpClient) {
         return hex(md.digest())
     }
 
+    /** En yeni surum: depodaki guncelleme kanali (updates dali) ve GitHub Releases'ten hangisi daha yeniyse. */
     suspend fun fetchLatest(): Release? = withContext(Dispatchers.IO) {
+        var err: Exception? = null
+        val a = try { fetchManifest() } catch (e: Exception) { err = e; null }
+        val b = try { fetchRelease() } catch (e: Exception) { if (err == null) err = e; null }
+        val best = listOfNotNull(a, b).maxByOrNull { it.versionCode }
+        if (best == null && err != null && a == null && b == null) throw err!!
+        best
+    }
+
+    /** updates dalindaki update.json: {versionCode, version, notes, apk, size, sha256} */
+    private fun fetchManifest(): Release? {
+        val base = "https://raw.githubusercontent.com/${BuildConfig.UPDATE_REPO}/updates/"
+        val req = Request.Builder().url(base + "update.json?t=" + System.currentTimeMillis() / 60_000).header("User-Agent", "ERHAN-AI-Android")
+            .header("Cache-Control", "no-cache").build()
+        http.newCall(req).execute().use { r ->
+            if (r.code == 404) return null
+            if (!r.isSuccessful) throw Exception("güncelleme sunucusu yanıt vermedi (${r.code})")
+            return parseManifest(r.body?.string() ?: "", base)
+        }
+    }
+
+    private fun fetchRelease(): Release? {
         val req = Request.Builder().url("https://api.github.com/repos/${BuildConfig.UPDATE_REPO}/releases/latest")
             .header("Accept", "application/vnd.github+json").header("User-Agent", "SARI-Android").build()
         http.newCall(req).execute().use { r ->
-            if (r.code == 404) return@withContext null
+            if (r.code == 404) return null
             if (!r.isSuccessful) throw Exception("güncelleme sunucusu yanıt vermedi (${r.code})")
             val o = JSONObject(r.body?.string() ?: "{}")
             val tag = o.optString("tag_name")
-            val code = tag.substringAfterLast('.').toIntOrNull() ?: return@withContext null
+            val code = tag.substringAfterLast('.').toIntOrNull() ?: return null
             val assets = o.optJSONArray("assets")
             var url = ""; var size = 0L; var digest = ""
             if (assets != null) for (i in 0 until assets.length()) {
@@ -112,9 +134,9 @@ class Updater(private val context: Context, private val http: OkHttpClient) {
                 val n = a.optString("name")
                 if (n.endsWith(".apk") && !n.contains("debug")) { url = a.optString("browser_download_url"); size = a.optLong("size"); digest = a.optString("digest") }
             }
-            if (url.isBlank()) return@withContext null
+            if (url.isBlank()) return null
             val body = o.optString("body")
-            Release(code, tag, cleanNotes(body), url, size, shaOf(body, digest))
+            return Release(code, tag, cleanNotes(body), url, size, shaOf(body, digest))
         }
     }
 
@@ -192,6 +214,18 @@ class Updater(private val context: Context, private val http: OkHttpClient) {
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
             wm.enqueueUniquePeriodicWork("erhan_update_check_v2", ExistingPeriodicWorkPolicy.UPDATE, req)
         }
+
+        /** Guncelleme kanali bildirimini okur; eksik/bozuksa null. */
+        fun parseManifest(json: String, base: String): Release? = runCatching {
+            val o = JSONObject(json)
+            val code = o.getInt("versionCode")
+            val apk = o.getString("apk")
+            if (!apk.endsWith(".apk") || apk.contains("..")) return null
+            val url = if (apk.startsWith("https://")) apk else base + apk
+            val sha = o.optString("sha256").lowercase()
+            if (!Regex("[0-9a-f]{64}").matches(sha)) return null // ozetsiz dosya kurulmaz
+            Release(code, "v" + o.optString("version", "1.0.$code"), o.optString("notes"), url, o.optLong("size"), sha)
+        }.getOrNull()
 
         fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
 
