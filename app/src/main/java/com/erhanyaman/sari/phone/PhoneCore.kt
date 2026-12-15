@@ -149,9 +149,31 @@ class PhoneCore(private val context: Context) {
         )
     }
 
+    /** Gercek marka (Build.BRAND/MANUFACTURER); Redmi/POCO gibi alt markalar dahil. */
+    fun brand(): String {
+        val b = Build.BRAND.ifBlank { Build.MANUFACTURER }
+        fun cap(x: String) = when (x.lowercase()) { "samsung" -> "Samsung"; "xiaomi" -> "Xiaomi"; "redmi" -> "Redmi"; "poco" -> "POCO"; "oppo" -> "OPPO"; "oneplus" -> "OnePlus"; "huawei" -> "Huawei"; "honor" -> "Honor"; "google" -> "Google"; "realme" -> "realme"; "vivo" -> "vivo"; "tecno" -> "TECNO"; "infinix" -> "Infinix"; "motorola" -> "Motorola"; "nokia" -> "Nokia"; else -> x.replaceFirstChar { it.uppercase() } }
+        val m = Build.MANUFACTURER
+        return if (m.isNotBlank() && !m.equals(b, true)) "${cap(b)} (${cap(m)})" else cap(b)
+    }
+
+    /** Telefonun ayarlardaki adi (orn. "Galaxy S23"); yoksa marka + model. */
+    fun marketName(): String {
+        val cr = context.contentResolver
+        val n = listOf("device_name", "bluetooth_name").firstNotNullOfOrNull { k ->
+            runCatching { android.provider.Settings.Global.getString(cr, k) }.getOrNull()?.takeIf { it.isNotBlank() }
+                ?: runCatching { android.provider.Settings.Secure.getString(cr, k) }.getOrNull()?.takeIf { it.isNotBlank() }
+        }
+        return n ?: "${brand()} ${Build.MODEL}"
+    }
+
+    /** Sistem istemine eklenen gercek cihaz kimligi. */
+    fun identity(): String = "${marketName()} — marka ${brand()}, model ${Build.MODEL}, Android ${Build.VERSION.RELEASE}"
+
     fun general(): List<Item> {
         val out = mutableListOf(
-            Item("Marka", Build.MANUFACTURER.replaceFirstChar { it.uppercase() }),
+            Item("Cihaz adı", marketName()),
+            Item("Marka", brand()),
             Item("Model", Build.MODEL),
             Item("Cihaz kodu", Build.DEVICE),
             Item("Android sürümü", "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"),

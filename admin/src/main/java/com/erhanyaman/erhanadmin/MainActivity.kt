@@ -116,8 +116,15 @@ private fun UpdateBanner() {
     var rel by remember { mutableStateOf<SelfUpdate.Release?>(null) }
     var state by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+    val prefs = remember { ctx.getSharedPreferences("admin_update", android.content.Context.MODE_PRIVATE) }
+    var skipped by remember { mutableIntStateOf(prefs.getInt("skip", 0)) }
     LaunchedEffect(Unit) { rel = runCatching { up.latest() }.getOrNull() }
     val r = rel ?: return
+    if (r.versionCode <= skipped && state.isBlank()) {
+        Text("Yeni sürüm ${r.version} hazır · Güncellemek için dokun", color = Dim, fontSize = 12.sp,
+            modifier = Modifier.padding(horizontal = 16.dp).clickable { skipped = 0 })
+        return
+    }
     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp).background(Color(0xFF1E1606), RoundedCornerShape(14.dp)).border(1.dp, Gold, RoundedCornerShape(14.dp)).padding(12.dp)) {
         Text("Yeni sürüm: ${r.version}", color = Gold, fontWeight = FontWeight.Bold)
         if (r.notes.isNotBlank()) Text(r.notes, color = Dim, fontSize = 12.sp)
@@ -127,6 +134,8 @@ private fun UpdateBanner() {
                 state = "indiriliyor"
                 scope.launch { up.download(r).onSuccess { state = ""; up.install(it) }.onFailure { state = it.message ?: "Hata" } }
             }) { Text(if (state == "indiriliyor") "İndiriliyor…" else "Güncelle") }
+            Spacer(Modifier.width(8.dp))
+            if (state != "indiriliyor") OutlinedButton(onClick = { prefs.edit().putInt("skip", r.versionCode).apply(); skipped = r.versionCode }) { Text("Sonra") }
             if (state.isNotBlank() && state != "indiriliyor") Text("  $state", color = Red, fontSize = 12.sp)
         }
     }
@@ -134,8 +143,8 @@ private fun UpdateBanner() {
 
 @Composable
 private fun Home(admin: Admin) {
-    var tab by remember { mutableIntStateOf(if (admin.hasKey) 0 else 4) }
-    val tabs = listOf("🔑 Kod", "🔔 Bildirim", "🎭 Karakter", "📋 Kayıt", "⚙ Ayarlar")
+    var tab by remember { mutableIntStateOf(if (admin.hasKey) 0 else 5) }
+    val tabs = listOf("🔑 Kod", "🔔 Bildirim", "🎭 Karakter", "🛒 Mağaza", "📋 Kayıt", "⚙ Ayarlar")
     Column(Modifier.fillMaxSize().systemBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("EROAİ", color = Red, fontWeight = FontWeight.Black, fontSize = 22.sp)
@@ -145,15 +154,16 @@ private fun Home(admin: Admin) {
         }
         UpdateBanner()
         TabRow(tab, containerColor = Color.Black, contentColor = Gold) {
-            tabs.forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t, fontSize = 12.sp, maxLines = 1) }) }
+            tabs.forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t, fontSize = 11.sp, maxLines = 1) }) }
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (tab != 4 && !admin.hasKey) Text("Önce ⚙ Ayarlar sekmesinden anahtar dosyasını seç.", color = Red)
+            if (tab != 5 && !admin.hasKey) Text("Önce ⚙ Ayarlar sekmesinden anahtar dosyasını seç.", color = Red)
             when (tab) {
                 0 -> CodeTab(admin)
                 1 -> MessageTab(admin)
                 2 -> CharacterTab(admin)
-                3 -> RecordsTab(admin)
+                3 -> StoreTab(admin)
+                4 -> RecordsTab(admin)
                 else -> SettingsTab(admin)
             }
         }
@@ -463,6 +473,56 @@ private fun RecordsTab(admin: Admin) {
             }
         }
     }
+}
+
+@Composable
+private fun StoreTab(admin: Admin) {
+    var loaded by remember { mutableStateOf(false) }
+    var wa by remember { mutableStateOf("") }
+    var waText by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf("") }
+    val plans = remember { mutableStateListOf<Store.Plan>() }
+    var busy by remember { mutableStateOf(false) }
+    var msg by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    fun fill(c: Store.Config) { wa = c.whatsapp; waText = c.waText; note = c.note; plans.clear(); plans.addAll(c.plans); loaded = true }
+    LaunchedEffect(Unit) { runCatching { admin.store() }.onSuccess { fill(it) }.onFailure { fill(Store.DEFAULT); msg = "Okunamadı, varsayılanlar gösteriliyor: ${it.message}" } }
+    if (!loaded) { Text("Yükleniyor…", color = Dim); return }
+    Box2 {
+        Text("WhatsApp destek hattı", color = Gold, fontWeight = FontWeight.Bold)
+        Text("EROAİ ana ekranında bildirim simgesinin yanında yeşil sohbet düğmesi çıkar; kullanıcılar dokununca bu numaraya WhatsApp'tan yazar. Premium \"Satın al\" talepleri de buraya gelir. Boş bırakırsan düğme gizlenir.", color = Dim, fontSize = 13.sp)
+        Field(wa, "Numara (örn. 0532 123 45 67)", { wa = it.take(20) }, number = true)
+        if (wa.isNotBlank()) Text("Kaydedilecek: +${Store.cleanNumber(wa)}", color = Dim, fontSize = 12.sp)
+        Field(waText, "Hazır mesaj", { waText = it.take(200) })
+        if (wa.isNotBlank()) OutlinedButton(onClick = { wa = "" }) { Text("Numarayı sil") }
+    }
+    Box2 {
+        Text("Premium paketleri", color = Gold, fontWeight = FontWeight.Bold)
+        Text("Paket adı, fiyatı ve açıklaması EROAİ'deki \"Premium Satın Al\" sayfasında görünür. Ödeme gelince anahtarı 🔑 Kod sekmesinden üret (Haftalık/Yıllık: seri anahtar; Aylık: tüm karakterler, 1 ay kart).", color = Dim, fontSize = 13.sp)
+        plans.forEachIndexed { i, p ->
+            Column(Modifier.fillMaxWidth().border(1.dp, Gold.copy(alpha = 0.25f), RoundedCornerShape(12.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Field(p.name, "Paket adı", { plans[i] = p.copy(name = it.take(40)) })
+                Field(p.price, "Fiyat (örn. 250 TL)", { plans[i] = p.copy(price = it.take(20)) })
+                Field(p.desc, "Açıklama", { plans[i] = p.copy(desc = it.take(160)) })
+                Row {
+                    if (i > 0) TextButton(onClick = { plans.removeAt(i); plans.add(i - 1, p) }) { Text("▲ Yukarı") }
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = { plans.removeAt(i) }) { Text("Sil", color = Red) }
+                }
+            }
+        }
+        OutlinedButton(onClick = { plans.add(Store.Plan("p" + System.currentTimeMillis() % 100000, "", "", "")) }) { Text("+ Paket ekle") }
+        Field(note, "Sayfa altı notu (isteğe bağlı)", { note = it.take(300) }, lines = 2)
+    }
+    Button(enabled = !busy, onClick = {
+        busy = true; msg = ""
+        scope.launch {
+            runCatching { admin.saveStore(Store.Config(wa, waText, plans.toList(), note)) }
+                .onSuccess { msg = "Kaydedildi ✓ Kullanıcılara birkaç dakika içinde gider." }.onFailure { msg = it.message ?: "Hata" }
+            busy = false
+        }
+    }, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "Kaydediliyor…" else "Kaydet ve yayınla") }
+    if (msg.isNotBlank()) Text(msg, color = if (msg.startsWith("Kaydedildi")) Color(0xFF6BE38A) else Red)
 }
 
 @Composable

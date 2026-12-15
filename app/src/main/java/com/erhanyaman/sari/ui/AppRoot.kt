@@ -101,6 +101,8 @@ fun ErhanAiApp(activity: MainActivity) {
         val stack = remember { mutableStateListOf("splash") }
         val nav = remember { Nav(stack) }
         BackHandler(enabled = nav.canBack) { nav.back() }
+        val navReq by app.tools.navRequest.collectAsState()
+        LaunchedEffect(navReq) { navReq?.let { r -> if (r == "home") nav.home() else nav.go(r); app.tools.navRequest.value = null } }
         Box(Modifier.fillMaxSize().background(Color(0xFF050304))) {
             AnimatedContent(nav.current, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "nav") { route ->
                 Route(route, vm, nav, activity)
@@ -128,7 +130,7 @@ private fun Route(r: String, vm: MainViewModel, nav: Nav, activity: MainActivity
         r == "health" -> HealthScreen(vm, nav)
         r == "edu" -> EducationScreen(vm, nav)
         r == "fun" -> FunScreen(vm, nav)
-        r == "tools" -> if (com.erhanyaman.sari.util.FeatureFlags.TOOLS_MENU) ToolsScreen(vm, nav) else Screen("Araçlar", nav) { Hint("Araçlar bölümü çok yakında burada olacak.") }
+        r == "tools" -> ToolsHub(vm, nav)
         r == "theme" -> ThemeStudio(vm, nav)
         r.startsWith("tool:") -> ToolPage(r.removePrefix("tool:"), vm, nav)
         r.startsWith("page:") -> GenericPage(r.removePrefix("page:"), vm, nav, activity)

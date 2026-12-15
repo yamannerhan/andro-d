@@ -67,6 +67,7 @@ import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Handyman
+import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
@@ -165,6 +166,7 @@ fun chipGreeting(c: Chip, user: String): String = when (c.id) {
 fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
     val app = vm.app
     val ctx = LocalContext.current
+    val cfgTick by vm.app.settings.changes.collectAsState()
     val chip by app.chips.active.collectAsState()
     val state by app.voice.state.collectAsState()
     val level by app.voice.level.collectAsState()
@@ -263,6 +265,8 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
                         }
                         Text("Kişisel Yapay Zeka Asistanın", color = Color.White, fontSize = 13.sp)
                     }
+                    val store = remember(cfgTick) { com.erhanyaman.sari.data.StoreConfig.parse(app.settings.storeConfig) }
+                    if (store.whatsapp.isNotBlank()) { SupportChatButton(neon) { openWhatsApp(ctx, store.whatsapp, store.waText) }; Spacer(Modifier.width(6.dp)) }
                     GlassCircle(Icons.Outlined.NotificationsNone, "Bildirimler", inbox.count { it.box == "bildirim" && !it.read }, neon) { panel = "bildirim"; app.inbox.markRead("bildirim") }
                     Spacer(Modifier.width(6.dp))
                     GlassCircle(Icons.Outlined.MailOutline, "Mesajlar", inbox.count { it.box == "mesaj" && !it.read }, neon) { panel = "mesaj"; app.inbox.markRead("mesaj") }
@@ -513,6 +517,7 @@ private fun AppDrawer(vm: MainViewModel, nav: Nav, close: () -> Unit) {
                 Triple(Icons.Outlined.FitnessCenter, "Spor & Diyet", "sport"), Triple(Icons.Outlined.MonitorHeart, "Sağlık", "health"),
                 Triple(Icons.Outlined.School, "Eğitim", "edu"), Triple(Icons.Outlined.SportsEsports, "Eğlence", "fun"),
                 Triple(Icons.Outlined.Search, "Mesajlar ve Aramalar", "page:phonelog"), Triple(Icons.Outlined.Insights, "İlerleme Takibi", "page:progress"),
+                Triple(Icons.Outlined.Handyman, "Araçlar", "tools"), Triple(Icons.Outlined.WorkspacePremium, "Premium Satın Al", "page:store"),
                 Triple(Icons.Outlined.CardGiftcard, "Promosyon Kodu", "page:promo"), Triple(Icons.Outlined.BookmarkBorder, "Hatırlatıcı", "page:auto"),
                 Triple(Icons.Outlined.PhoneAndroid, "Telefon Kontrolü ve Otomasyon", "page:phone"), Triple(Icons.Outlined.Memory, "Yapay Zeka Bağlantıları", "connections"),
                 Triple(Icons.Outlined.Palette, "Tema & Profil", "theme"), Triple(Icons.Outlined.Settings, "Ayarlar", "settings"),

@@ -44,9 +44,23 @@ class MainActivity : ComponentActivity() {
         handleIntent(intent)
     }
 
+    /** Ekrani uyandirir ve sistemin kendi kilit acma ekranini (parmak izi/yuz/sifre) getirir. Sifreyi uygulama girmez. */
+    private fun unlockRequest() {
+        setShowWhenLocked(true)
+        setTurnScreenOn(true)
+        val km = getSystemService(android.app.KeyguardManager::class.java)
+        if (!km.isKeyguardLocked) { setShowWhenLocked(false); return }
+        km.requestDismissKeyguard(this, object : android.app.KeyguardManager.KeyguardDismissCallback() {
+            override fun onDismissSucceeded() { setShowWhenLocked(false) }
+            override fun onDismissCancelled() { setShowWhenLocked(false) }
+            override fun onDismissError() { setShowWhenLocked(false) }
+        })
+    }
+
     private fun handleIntent(i: Intent?) {
         when (i?.action) {
             "com.erhanyaman.sari.LISTEN", "com.erhanyaman.sari.CAPTURE" -> if (!app.voice.active) startVoice()
+            "com.erhanyaman.sari.UNLOCK" -> unlockRequest()
         }
     }
 

@@ -29,6 +29,77 @@ data class PendingAction(val title: String, val details: List<Pair<String, Strin
  * mesaj/arama/dokunma gibi islemler kullanicinin acik "evet"i olmadan CALISMAZ.
  */
 class ToolBox(private val app: SariApp) {
+    companion object {
+        val PAGES = linkedMapOf(
+            "ana_sayfa" to "home", "sohbet" to "chat", "ayarlar" to "settings", "tema" to "theme", "araclar" to "tools", "hava_durumu" to "page:weather",
+            "premium" to "page:store", "lisans" to "page:license", "promosyon" to "page:promo", "tam_yetki" to "page:wizard", "cihaz_bilgisi" to "page:device",
+            "gecmis" to "page:history", "profil" to "page:profile", "guncelleme" to "page:update", "ses_ayarlari" to "page:sound", "mesajlar_aramalar" to "page:phonelog",
+            "hakkinda" to "page:about", "karakterler" to "profiles",
+        )
+        val SETTING_KEYS = listOf("ortam_muzigi", "ortam_ses_seviyesi", "asistan_ses_seviyesi", "ses_efektleri", "efekt_ses_seviyesi", "deli_efektleri", "deli_ekran_efekti",
+            "hizli_cevap", "otomatik_dinleme", "arka_planda_dinleme", "mesajlari_seslendir", "aramalari_otomatik_cevapla", "acilis_karsilama", "karakter_degisince_selam",
+            "gurultu_filtresi", "mikrofon_hassasiyeti", "konusma_hizi", "ses_tonu", "titresim", "hava_uyarilari", "sesli_hava_uyarisi", "hikaye_modu", "anlik_bildirim", "hud_halkasi")
+    }
+
+    /** Sesle istenen uygulama ici sayfa; AppRoot dinler. */
+    val navRequest = MutableStateFlow<String?>(null)
+
+    private fun applySetting(key: String, raw: String): String {
+        val s = app.settings
+        val n = TurkishText.normalize(raw)
+        val on = when {
+            listOf("kapat", "kapali", "hayir", "devre disi", "sustur", "false").any { n.contains(it) } -> false
+            listOf("ac", "acik", "evet", "etkin", "true", "calistir").any { n.split(' ').contains(it) || n == it } -> true
+            else -> null
+        }
+        val num = Regex("-?\\d+").find(raw)?.value?.toIntOrNull()?.coerceIn(0, 100)
+        fun lvl(set: (Float) -> Unit, name: String): String = when {
+            num != null -> { set(num / 100f); "$name %$num yapıldı." }
+            on == false -> { set(0f); "$name kapatıldı." }
+            else -> "Kaç olsun? 0 ile 100 arası söyle."
+        }
+        fun bool(set: (Boolean) -> Unit, name: String): String = when (on) {
+            null -> if (num != null) { set(num > 0); "$name ${if (num > 0) "açıldı" else "kapatıldı"}." } else "Açayım mı kapatayım mı?"
+            else -> { set(on); "$name ${if (on) "açıldı" else "kapatıldı"}." }
+        }
+        return when (key) {
+            "ortam_muzigi" -> bool({ s.ambienceOn = it; app.ambience.refresh(); if (it) app.ambience.playForChip(app.chips.active.value.id) }, "Ortam müziği")
+            "ortam_ses_seviyesi" -> lvl({ s.ambienceVolume = it * 0.5f; app.ambience.refresh() }, "Ortam müziği sesi")
+            "asistan_ses_seviyesi" -> lvl({ s.assistantVolume = it.coerceAtLeast(0.1f) }, "Konuşma sesi")
+            "ses_efektleri" -> bool({ s.sfxOn = it }, "Ses efektleri")
+            "efekt_ses_seviyesi" -> lvl({ s.sfxVolume = it }, "Efekt sesi")
+            "deli_efektleri" -> bool({ s.deliSfx = it }, "DELİ efektleri")
+            "deli_ekran_efekti" -> bool({ s.deliScreenFx = it }, "DELİ ekran efektleri")
+            "hizli_cevap" -> bool({ s.fastVoice = it }, "Hızlı cevap modu")
+            "otomatik_dinleme" -> bool({ s.autoListen = it }, "Otomatik dinleme")
+            "arka_planda_dinleme" -> bool({ s.backgroundListen = it }, "Arka planda dinleme")
+            "mesajlari_seslendir" -> bool({ s.announceMessages = it }, "Gelen mesajları seslendirme")
+            "aramalari_otomatik_cevapla" -> bool({ s.autoAnswer = it }, "Aramaları otomatik cevaplama")
+            "acilis_karsilama" -> bool({ s.startupGreeting = it }, "Açılış karşılaması")
+            "karakter_degisince_selam" -> bool({ s.greetOnSwitch = it }, "Karakter değişince selam")
+            "gurultu_filtresi" -> bool({ s.noiseGate = it }, "Gürültü filtresi")
+            "mikrofon_hassasiyeti" -> if (num != null) { s.micGain = 0.5f + num / 100f * 2.5f; "Mikrofon hassasiyeti %$num yapıldı." } else "Kaç olsun? 0 ile 100 arası söyle."
+            "konusma_hizi" -> if (num != null) { s.voiceSpeedAdj = 0.7f + num / 100f * 0.6f; "Konuşma hızı %$num yapıldı; bir sonraki cümlede geçerli." } else "Kaç olsun? 0 ile 100 arası söyle."
+            "ses_tonu" -> if (num != null) { s.voicePitchAdj = 0.8f + num / 100f * 0.4f; "Ses tonu %$num yapıldı." } else "Kaç olsun? 0 ile 100 arası söyle."
+            "titresim" -> bool({ s.haptics = it }, "Titreşim")
+            "hava_uyarilari" -> bool({ s.weatherAlerts = it }, "Hava durumu uyarıları")
+            "sesli_hava_uyarisi" -> bool({ s.weatherVoice = it }, "Sesli hava uyarısı")
+            "hikaye_modu" -> bool({ s.storyMode = it }, "Hikâye modu")
+            "anlik_bildirim" -> bool({ s.instantPush = it }, "Anlık bildirimler")
+            "hud_halkasi" -> bool({ s.hudRing = it }, "Karakter halkası")
+            else -> "Bu ayarı bulamadım."
+        }
+    }
+
+    /** Uygulama ici sayfayi acar; uygulama arka plandaysa one getirir. */
+    fun openPage(route: String) {
+        navRequest.value = route
+        if (!app.inForeground) runCatching {
+            app.startActivity(android.content.Intent(app, com.erhanyaman.sari.MainActivity::class.java)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+        }
+    }
+
     private val dao = app.db.dao()
     private val _pending = MutableStateFlow<PendingAction?>(null)
     val pending: StateFlow<PendingAction?> = _pending
@@ -78,7 +149,7 @@ class ToolBox(private val app: SariApp) {
                 mapOf("uygulama" to ("STRING" to "Uygulama adı"), "sorgu" to ("STRING" to "Aranacak metin")), listOf("uygulama", "sorgu")))
             .put(fn("oynat", "Müzik, şarkı, video vb. açıp OYNATIR (YouTube Music/Spotify/YouTube'da arar ve ilk sonuca dokunur). \"Tarkan'ın Kuzu Kuzu şarkısını aç\" gibi.",
                 mapOf("sorgu" to ("STRING" to "Ne çalınacak"), "uygulama" to ("STRING" to "İsteğe bağlı uygulama adı")), listOf("sorgu")))
-            .put(fn("ekrana_bak", "Şu an ekranda (ön plandaki uygulamada) ne yazdığını okur. Ekranda ne olduğu sorulursa veya bir yere dokunmadan önce kullan."))
+            .put(fn("ekrana_bak", "Şu an ekranda (ön plandaki uygulamada) ne yazdığını okur. \"Bu ekranda ne var\" sorulursa oku, ekranı kısaca anlat ve kullanıcıyı yönlendir (ne yapabileceğini söyle). Bir yere dokunmadan önce de kullan."))
             .put(fn("dokun", "Ekrandaki yazısı/açıklaması verilen öğeye dokunur (düğme, video, bağlantı, sekme). Ödeme, satın alma, silme, gönderme için KULLANMA.",
                 mapOf("metin" to ("STRING" to "Dokunulacak öğenin yazısı")), listOf("metin")))
             .put(fn("bul_ve_ac", "Ekranda yazısı geçen öğeyi (video, şarkı, kişi, menü) okuyup bulur; görünmüyorsa aşağı kaydırarak arar ve dokunur. \"Tam versiyonu aç\", \"aşağıdakini aç\" gibi isteklerde kullan.",
@@ -105,6 +176,13 @@ class ToolBox(private val app: SariApp) {
                 mapOf("tur" to listOf("ankara", "roman", "ciftetelli", "damar", "korku", "neseli", "sarki"))))
             .put(fn("fotograf_iste", "Kahve falı, el falı veya görsel isteyen her yorum için kullanıcıdan fotoğraf ister; ekranda kamera ve galeri seçenekleri açılır. Fotoğraf gelene kadar yorum YAPMA.",
                 mapOf("tur" to ("STRING" to "Fotoğraf türü")), listOf("tur"), mapOf("tur" to listOf("kahve", "el", "diger"))))
+            .put(fn("hava_durumu", "Kullanıcının BULUNDUĞU KONUMUN gerçek, anlık hava durumunu ve tehlikeli hava uyarılarını getirir.", mapOf("zaman" to ("STRING" to "Hangi zaman")), listOf("zaman"),
+                mapOf("zaman" to listOf("simdi", "yarin", "hafta"))))
+            .put(fn("ekrani_kilitle", "Telefonun ekranını kilitler (\"telefonu kilitle\", \"ekranı kapat\")."))
+            .put(fn("kilidi_ac", "Ekranı uyandırır ve telefonun KENDİ kilit açma ekranını (parmak izi/yüz/şifre) getirir. Şifreyi EROAİ giremez; kullanıcı kendisi açar."))
+            .put(fn("uygulama_ayari", "EROAİ'nin kendi ayarlarını açar/kapatır veya seviyesini değiştirir.", mapOf("ayar" to ("STRING" to "Ayar"), "deger" to ("STRING" to "ac, kapat veya 0-100 arası sayı")), listOf("ayar", "deger"),
+                mapOf("ayar" to SETTING_KEYS)))
+            .put(fn("sayfa_ac", "EROAİ içinde bir sayfayı açar.", mapOf("sayfa" to ("STRING" to "Sayfa")), listOf("sayfa"), mapOf("sayfa" to PAGES.keys.toList())))
             .put(fn("guncelleme_kontrol", "EROAİ için yeni sürüm olup olmadığını GitHub'dan kontrol eder."))
     }
 
@@ -166,6 +244,27 @@ class ToolBox(private val app: SariApp) {
             }
             "ilerleme_oku" -> ok(com.erhanyaman.sari.data.Progress.summary(com.erhanyaman.sari.data.Progress.list(app, app.chips.active.value.id)).ifBlank { "Henüz ilerleme kaydı yok." })
             "efekt" -> if (!app.settings.deliSfx) ok("Efektler kapalı.") else if (app.voice.playEffect(a.optString("tur"))) ok("çalındı") else ok("Bilinmeyen efekt.")
+            "hava_durumu" -> when (val r = com.erhanyaman.sari.data.Weather.fetch(app)) {
+                is com.erhanyaman.sari.data.Weather.Result.Ok -> ok(com.erhanyaman.sari.data.Weather.toolText(r.r, a.optString("zaman", "simdi")) + " Bunu doğal, kısa bir dille söyle; uyarı varsa önce onu söyle.")
+                is com.erhanyaman.sari.data.Weather.Result.Err -> ok(r.msg)
+            }
+            "ekrani_kilitle" -> {
+                val svc = com.erhanyaman.sari.vision.SariAccessibilityService.instance
+                if (svc == null) ok("Ekranı kilitlemek için Erişilebilirlik izni gerekli (Ayarlar › Tam Yetki).")
+                else { app.scope.launch { delay(1200); svc.lockScreen() }; ok("Kilitleniyor. Tek kelimeyle onayla.") }
+            }
+            "kilidi_ac" -> {
+                runCatching {
+                    app.startActivity(android.content.Intent(app, com.erhanyaman.sari.MainActivity::class.java).setAction("com.erhanyaman.sari.UNLOCK")
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+                }
+                ok("Ekran uyandırıldı ve telefonun kendi kilit açma ekranı istendi. Kullanıcıya parmak izi, yüz ya da şifresiyle açmasını söyle; şifreyi sen giremezsin (Android güvenliği).")
+            }
+            "uygulama_ayari" -> ok(applySetting(a.optString("ayar"), a.optString("deger")))
+            "sayfa_ac" -> {
+                val r = PAGES[a.optString("sayfa")]
+                if (r == null) ok("Böyle bir sayfa yok.") else { openPage(r); ok("Sayfa açıldı. Tek cümleyle söyle.") }
+            }
             "deli_radyo" -> {
                 val q = a.optString("sarki").ifBlank {
                     when (a.optString("tur")) {

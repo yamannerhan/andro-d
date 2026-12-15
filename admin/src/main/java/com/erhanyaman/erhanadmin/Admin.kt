@@ -161,6 +161,12 @@ class Admin(context: Context) {
         gh.update("characters.json", "Hazır karakteri kaldır: $id") { Registry.hideBuiltin(it, id) }
     }
 
+    suspend fun store(): Store.Config = withContext(Dispatchers.IO) { Store.parse(gh.read("config.json").text) }
+    suspend fun saveStore(c: Store.Config) = withContext(Dispatchers.IO) {
+        needGitHub("Mağaza ayarlarını yayınlamak")
+        gh.update("config.json", "Mağaza ve WhatsApp ayarları") { Store.toJson(c) }
+    }
+
     /** Kullanim kayitlari: ntfy'den yenileri alinir ve cihazda kalici tutulur (12 saatten eski kayitlar kaybolmasin). */
     suspend fun usage(): List<Push.Use> = withContext(Dispatchers.IO) {
         val old = runCatching {

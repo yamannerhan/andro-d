@@ -59,6 +59,7 @@ fun SetupWizard(vm: MainViewModel, activity: MainActivity, onDone: () -> Unit) {
     val runtime = buildList {
         add(Manifest.permission.RECORD_AUDIO); add(Manifest.permission.READ_CONTACTS); add(Manifest.permission.CALL_PHONE)
         add(Manifest.permission.READ_CALL_LOG); add(Manifest.permission.READ_PHONE_STATE); add(Manifest.permission.ANSWER_PHONE_CALLS)
+        add(Manifest.permission.ACCESS_COARSE_LOCATION); add(Manifest.permission.ACCESS_FINE_LOCATION)
         if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
     }
     fun granted(c: Context, p: String) = ContextCompat.checkSelfPermission(c, p) == PackageManager.PERMISSION_GRANTED
@@ -67,7 +68,7 @@ fun SetupWizard(vm: MainViewModel, activity: MainActivity, onDone: () -> Unit) {
     fun open(i: Intent) = runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 
     val steps = listOf(
-        Step("Temel izinler", "Kuruluma başlıyoruz. Şimdi ekrana gelen her izin sorusunda İzin ver ya da Uygulamayı kullanırken seçeneğine dokun: mikrofon, rehber, arama, arama kaydı ve bildirimler.",
+        Step("Temel izinler", "Kuruluma başlıyoruz. Şimdi ekrana gelen her izin sorusunda İzin ver ya da Uygulamayı kullanırken seçeneğine dokun: mikrofon, rehber, arama, arama kaydı, konum ve bildirimler.",
             { c -> runtime.all { granted(c, it) } }) { launcher.launch(runtime.toTypedArray()) },
         Step("Bildirim erişimi (mesajları okuma)", "Şimdi açılan listede EROAİ'yi bul, anahtarı aç ve İzin ver'e dokun. Sonra geri tuşuna bas.",
             { c -> Incoming.hasListenerAccess(c) }) { open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
@@ -113,7 +114,7 @@ fun SetupWizard(vm: MainViewModel, activity: MainActivity, onDone: () -> Unit) {
         }
     }
 
-    Hint("Android güvenliği gereği izinleri uygulama kendisi veremez; her adımda senin bir dokunuşun gerekir. Sihirbaz ne yapacağını sesle söyler, doğru ekranı açar ve izin verdiğinde kendiliğinden sonraki adıma geçer.")
+    Hint("Tam Yetki: Sihirbazı başlat, tüm izinler sırayla açılır. Android güvenliği gereği izinleri uygulama kendisi veremez; her adımda senin bir dokunuşun gerekir. Sihirbaz ne yapacağını sesle söyler, doğru ekranı açar ve izin verdiğinde kendiliğinden sonraki adıma geçer.")
     Panel {
         steps.forEachIndexed { i, st ->
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {

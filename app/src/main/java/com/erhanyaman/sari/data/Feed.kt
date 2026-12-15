@@ -40,7 +40,7 @@ class Feed(private val app: SariApp) {
         loop = app.scope.launch {
             while (isActive) {
                 runCatching { pollMessages(foreground = true) }
-                if (System.currentTimeMillis() - lastUpdateCheck > 5 * 60_000L) { lastUpdateCheck = System.currentTimeMillis(); runCatching { checkUpdate() }; runCatching { syncCharacters() } }
+                if (System.currentTimeMillis() - lastUpdateCheck > 5 * 60_000L) { lastUpdateCheck = System.currentTimeMillis(); runCatching { checkUpdate() }; runCatching { syncCharacters() }; runCatching { syncStore() } }
                 delay(45_000)
             }
         }
@@ -81,6 +81,17 @@ class Feed(private val app: SariApp) {
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
             WorkManager.getInstance(ctx).enqueueUniquePeriodicWork("erhan_feed", ExistingPeriodicWorkPolicy.UPDATE, req)
         }
+    }
+
+    /** Premium paketleri ve destek numarasi (config.json). */
+    suspend fun syncStore() = withContext(Dispatchers.IO) {
+        val repo = BuildConfig.LICENSE_REPO
+        val api = Request.Builder().url("https://api.github.com/repos/$repo/contents/config.json")
+            .header("Accept", "application/vnd.github.raw+json").header("User-Agent", "ERHAN-AI-Android").build()
+        val body = runCatching { app.http.newCall(api).execute().use { r -> if (r.isSuccessful) r.body?.string() else if (r.code == 404) "" else null } }.getOrNull()
+            ?: runCatching { app.http.newCall(Request.Builder().url("https://raw.githubusercontent.com/$repo/main/config.json?t=${System.currentTimeMillis() / 60_000}").build()).execute()
+                .use { r -> if (r.isSuccessful) r.body?.string() else if (r.code == 404) "" else null } }.getOrNull() ?: return@withContext
+        if (body != app.settings.storeConfig) app.settings.storeConfig = body
     }
 
     /** Yoneticinin yayinladigi karakterleri (characters.json) alir. */

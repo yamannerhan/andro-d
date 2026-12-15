@@ -93,6 +93,7 @@ class SariApp : Application() {
         Notifier.createChannels(this)
         Updater.schedule(this)
         com.erhanyaman.sari.data.Feed.schedule(this)
+        com.erhanyaman.sari.data.Weather.schedule(this)
         scope.launch {
             runCatching { license.refresh() }.onFailure { logger.log("lisans", "Kontrol hatası: ${it.message}") }
         }

@@ -94,12 +94,12 @@ private fun Item(icon: ImageVector, title: String, sub: String, color: Color = G
 @Composable
 fun SettingsMenu(vm: MainViewModel, nav: Nav) = Screen("Ayarlar", nav) {
     Item(Icons.Outlined.Extension, "Hesap ve Bağlantılar", "Yapay zekâ bağlantıları, lisans") { nav.go("connections") }
+    Item(Icons.Outlined.Security, "⚡ Tam Yetki", "Tek dokunuşla tüm izinleri sırayla verir") { nav.go("page:wizard") }
     Item(Icons.Outlined.Badge, "Profilim ve Hitap", "Adın, hitap şekli, karakter bilgilerin") { nav.go("page:profile") }
     Item(Icons.AutoMirrored.Outlined.VolumeUp, "Ses ve Konuşma", "Ses, hız, ton, dil") { nav.go("page:sound") }
     Item(Icons.Outlined.Person, "Asistan ve Kişilik", "Karakter, hafıza, davranış") { nav.go("page:persona") }
     Item(Icons.Outlined.Psychology, "Hafıza", "Seni tanır, tercihlerini hatırlar") { nav.go("page:memory") }
     Item(Icons.Outlined.PhoneAndroid, "Telefon Kontrolü", "Uygulamalar, sistem, otomasyon") { nav.go("page:phone") }
-    Item(Icons.Outlined.Security, "Sesli Kurulum Sihirbazı", "Tüm izinleri sırayla açar") { nav.go("page:wizard") }
     Item(Icons.Outlined.Security, "İzinler", "Mikrofon, depolama, erişilebilirlik") { nav.go("page:perms") }
     Item(Icons.Outlined.Palette, "Arayüz ve Tema", "Renk, arka plan, animasyon") { nav.go("theme") }
     Item(Icons.Outlined.Tune, "Gelişmiş Ayarlar", "Performans, deneysel özellikler") { nav.go("page:advanced") }
@@ -285,7 +285,7 @@ fun GenericPage(id: String, vm: MainViewModel, nav: Nav, activity: MainActivity)
         "license" to "Lisans ve Premium", "gemini" to "Yapay Zekâ Anahtarı", "groups" to "WhatsApp Grupları", "memory" to "Hafıza", "auto" to "Hatırlatıcı ve Otomasyon",
         "perms" to "İzinler", "device" to "Cihaz Bilgisi", "update" to "Güncelleme", "logs" to "Kayıtlar", "apps" to "Uygulamalar", "sound" to "Ses ve Konuşma",
         "background" to "Arka Planda Çalışma", "lang" to "Dil", "story" to "Hikâye Modu", "history" to "Sohbet Geçmişi", "inbox" to "Bildirimler", "about" to "Hakkında",
-        "create" to "Yeni Karakter", "persona" to "Asistan ve Kişilik", "phone" to "Telefon Kontrolü", "advanced" to "Gelişmiş Ayarlar", "expertsettings" to "Uzman Ayarları", "profile" to "Profilim ve Hitap", "progress" to "İlerleme Takibi", "phonelog" to "Mesajlar ve Aramalar", "wizard" to "Kurulum Sihirbazı", "promo" to "Promosyon Kodu",
+        "create" to "Yeni Karakter", "persona" to "Asistan ve Kişilik", "phone" to "Telefon Kontrolü", "advanced" to "Gelişmiş Ayarlar", "expertsettings" to "Uzman Ayarları", "profile" to "Profilim ve Hitap", "progress" to "İlerleme Takibi", "phonelog" to "Mesajlar ve Aramalar", "wizard" to "Tam Yetki", "weather" to "Hava Durumu", "store" to "Premium Satın Al", "promo" to "Promosyon Kodu",
         "weight" to "Kilo Takibi", "water" to "Su Takibi", "workouts" to "Spor Takibi", "meds" to "İlaç / Takviye", "notes:not" to "Sağlık Notları",
         "notes:hastalik" to "Hastalık Takibi", "firstaid" to "İlk Yardım Bilgileri", "chart" to "Gelişim Grafiği",
     )
@@ -311,6 +311,8 @@ fun GenericPage(id: String, vm: MainViewModel, nav: Nav, activity: MainActivity)
             "phonelog" -> PhoneLogPage(vm)
             "wizard" -> SetupWizard(vm, activity) { nav.back() }
             "promo" -> PromoPage(vm)
+            "weather" -> WeatherPage(vm)
+            "store" -> StorePage(vm, nav)
             "inbox" -> InboxPage(vm)
             "about" -> { AboutPage(); UpdatePage(vm) }
             "create" -> Hint("Yeni karakterleri yalnızca yönetici ekleyebilir.")

@@ -111,6 +111,9 @@ class Settings(context: Context) {
     var hudRing: Boolean get() = b("hud_ring", true); set(v) = setB("hud_ring", v)
     var deliSfx: Boolean get() = b("deli_sfx", true); set(v) = setB("deli_sfx", v)
     var deliScreenFx: Boolean get() = b("deli_fx", true); set(v) = setB("deli_fx", v)
+    var weatherAlerts: Boolean get() = b("wx_alerts", true); set(v) = setB("wx_alerts", v)
+    var weatherVoice: Boolean get() = b("wx_voice", true); set(v) = setB("wx_voice", v)
+    var storeConfig: String get() = s("store_cfg", ""); set(v) = setS("store_cfg", v)
     var fastVoice: Boolean get() = b("fast_voice", true); set(v) = setB("fast_voice", v)
     var autoListen: Boolean get() = b("auto_listen", true); set(v) = setB("auto_listen", v)
     var micGain: Float get() = p.getFloat("mic_gain2", 1.5f); set(v) { p.edit().putFloat("mic_gain2", v).apply(); bump() }

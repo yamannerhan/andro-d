@@ -338,6 +338,8 @@ class VoiceSession(private val app: SariApp) {
             if (personal.isNotBlank()) appendLine(personal)
             appendLine("Kişiliğin: ${chip.persona}")
             appendLine(Universe.NAME_RULE)
+            appendLine("BU TELEFON (gerçek, sistemden okundu): ${app.phone.identity()}. Telefonun markası/modeli sorulursa YALNIZCA bunu söyle, asla tahmin etme; ayrıntı için cihaz_bilgisi aracını kullan.")
+            appendLine("EKRAN VE AYAR: \"Bu ekranda ne var\" denirse ekrana_bak ile oku, kısaca ne olduğunu anlat ve kullanıcıya ne yapabileceğini söyleyerek yönlendir. \"Şuna tıkla\" denirse dokun (görünmüyorsa bul_ve_ac). EROAİ'nin kendi ayarları için uygulama_ayari, sayfaları için sayfa_ac; hava için hava_durumu; \"telefonu kilitle\" için ekrani_kilitle; \"kilidi aç\" için kilidi_ac kullan.")
             appendLine(Universe.deliAwareness(chip.id))
             if (chip.id == "deli") appendLine(Universe.sfxRule(if (!app.settings.deliSfx) "Hiç" else com.erhanyaman.sari.data.Personal.form(app, "deli")["sfx"] ?: "Arada bir"))
             appendLine("Uzmanlığın: ${chip.expertise}")

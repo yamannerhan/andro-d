@@ -183,6 +183,7 @@ class SariAccessibilityService : AccessibilityService() {
     // ----------------------------------------------------------------------------------------
 
     fun goHome(): Boolean = performGlobalAction(GLOBAL_ACTION_HOME)
+    fun lockScreen(): Boolean = performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
     fun goBack(): Boolean = performGlobalAction(GLOBAL_ACTION_BACK)
 
     /** Uygulamanin on plana gelmesini bekler. */

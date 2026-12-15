@@ -1,0 +1,43 @@
+package com.erhanyaman.erhanadmin
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** EROAİ'deki "Premium Satın Al" sayfasi ve destek WhatsApp numarasi (config.json). */
+object Store {
+    data class Plan(val id: String, val name: String, val price: String, val desc: String)
+    data class Config(val whatsapp: String, val waText: String, val plans: List<Plan>, val note: String)
+
+    val DEFAULT = Config("", "Merhaba, EROAİ hakkında yazıyorum.", listOf(
+        Plan("haftalik", "Haftalık Premium", "250 TL", "7 gün boyunca tüm Premium karakterler ve özellikler"),
+        Plan("aylik", "Aylık Premium", "800 TL", "30 gün boyunca tüm Premium karakterler ve özellikler"),
+        Plan("yillik", "Yıllık Premium", "8.000 TL", "365 gün boyunca tüm Premium karakterler ve özellikler"),
+    ), "")
+
+    fun parse(text: String): Config = runCatching {
+        if (text.isBlank()) return DEFAULT
+        val o = JSONObject(text)
+        val a = o.optJSONArray("plans") ?: JSONArray()
+        val plans = (0 until a.length()).map { i -> a.getJSONObject(i).let { Plan(it.optString("id", "p$i"), it.optString("name"), it.optString("price"), it.optString("desc")) } }
+        Config(o.optString("whatsapp"), o.optString("waText").ifBlank { DEFAULT.waText }, plans.ifEmpty { DEFAULT.plans }, o.optString("note"))
+    }.getOrDefault(DEFAULT)
+
+    /** Numara: yalnizca rakamlar, ulke koduyla (0532… -> 90532…). Bos = WhatsApp dugmesi gizlenir. */
+    fun cleanNumber(raw: String): String {
+        val d = raw.filter { it.isDigit() }
+        return when {
+            d.isBlank() -> ""
+            d.startsWith("00") -> d.drop(2)
+            d.startsWith("0") && d.length == 11 -> "90" + d.drop(1)
+            d.length == 10 && d.startsWith("5") -> "90$d"
+            else -> d
+        }
+    }
+
+    fun toJson(c: Config): String = JSONObject().put("whatsapp", cleanNumber(c.whatsapp)).put("waText", c.waText).put("note", c.note)
+        .put("plans", JSONArray().apply {
+            c.plans.filter { it.name.isNotBlank() }.forEachIndexed { i, p ->
+                put(JSONObject().put("id", p.id.ifBlank { "p$i" }).put("name", p.name.trim()).put("price", p.price.trim()).put("desc", p.desc.trim()))
+            }
+        }).toString(2) + "\n"
+}
