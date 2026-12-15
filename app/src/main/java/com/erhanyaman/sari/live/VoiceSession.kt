@@ -197,7 +197,8 @@ class VoiceSession(private val app: SariApp) {
     /** Acik oturumda kullaniciya duyuru okut (guncelleme, yonetici mesaji). */
     fun sayNotice(text: String) {
         if (!active || !client.setupDone) return
-        app.scope.launch { client.send(LiveProtocol.text("[Sistem: Kullanıcıya şu duyuruyu kendi tarzınla kısaca ilet: $text]")) }
+        val clean = com.erhanyaman.sari.phone.Emoji.strip(text)
+        app.scope.launch { client.send(LiveProtocol.text("[Sistem: Kullanıcıya şu duyuruyu kendi tarzınla kısaca ilet: $clean]")) }
     }
 
     /** ERHAN'in sesiyle kisa duyuru (or. guncelleme). */
@@ -328,6 +329,7 @@ class VoiceSession(private val app: SariApp) {
             appendLine(lang)
             appendLine("Gerçek bir insan gibi doğal konuş: kısa cümleler, doğal tonlama, yerinde duygu. Liste, madde işareti, emoji, link veya markdown okuma. Günlük sohbette cevapların 1-3 cümle olsun.")
             appendLine(Narration.RULE)
+            appendLine("Emojileri, sembolleri ve özel işaretleri ASLA sesli okuma; sanki yokmuş gibi atla.")
             appendLine("TELEFON KONTROLÜ: \"YouTube'da X aç/ara\" → uygulamada_ara; \"notlara şunu yaz\" → uygulamaya_yaz; \"YouTube'u/notları kapat\" → uygulama_kapat; \"müziği durdur/devam ettir/sonraki\" → medya; \"Instagram'ı aç\" → uygulama_ac; WhatsApp mesajı → whatsapp_mesaj (onaylı). İşlemi yaptıktan sonra sonucu tek cümleyle söyle.")
             if (chip.general) {
                 appendLine("Genel asistansın; her konuda yardım edebilirsin. Kullanıcı açıkça bir uzman isterse ya da konu derin uzmanlık gerektiriyorsa (ayrıntılı diyet planı, antrenman programı, rüya/fal yorumu, ders anlatımı, hukuki belge incelemesi, sağlık şikâyeti) uygun karakteri kısaca öner.")

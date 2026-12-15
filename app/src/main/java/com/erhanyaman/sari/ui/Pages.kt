@@ -368,6 +368,9 @@ fun PermissionsPage(vm: MainViewModel, activity: MainActivity) {
     LaunchedEffect(Unit) { refresh++ }
     key(refresh) {
         Panel {
+            Text("🎙 Sesli kurulum sihirbazı tüm izinleri sırayla açtırır: Menü > Ayarlar > İzinler'deki bu listeyi tek tek açmak yerine onu kullanabilirsin.", color = Gold, fontSize = 13.sp)
+        }
+        Panel {
             PermRow("Mikrofon", "Sesli komutlar için", granted(Manifest.permission.RECORD_AUDIO)) { launcher.launch(Manifest.permission.RECORD_AUDIO) }
             PermRow("Rehber", "Kişileri adıyla bulmak için (okuma)", granted(Manifest.permission.READ_CONTACTS)) { launcher.launch(Manifest.permission.READ_CONTACTS) }
             PermRow("Telefon araması", "Onayınızdan sonra aramayı doğrudan başlatmak için", granted(Manifest.permission.CALL_PHONE)) { launcher.launch(Manifest.permission.CALL_PHONE) }

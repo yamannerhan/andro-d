@@ -239,28 +239,67 @@ class SariAccessibilityService : AccessibilityService() {
      * Arama sonuclarindan ilkini (veya sorguya en cok benzeyeni) acar. Arama cubugu, filtre ve sekme gibi ust
      * ogeler atlanir; ekranin ust %18'i ve 120 px'ten kisa ogeler sonuc sayilmaz.
      */
-    suspend fun openFirstResult(query: String): String? {
+    /** Sorgudaki kelimelerin etikette gecme orani (0..1). Uzun video aciklamalarinda benzerlikten daha guvenilir. */
+    fun tokenScore(query: String, label: String): Double {
+        val q = TurkishText.normalize(query).split(' ').filter { it.length >= 2 }.distinct()
+        if (q.isEmpty()) return 0.0
+        val l = TurkishText.normalize(label)
+        val words = l.split(' ')
+        val hit = q.count { t -> words.any { w -> w == t || (t.length >= 4 && w.startsWith(t.take(t.length - 1))) } || l.contains(t) }
+        return hit.toDouble() / q.size
+    }
+
+    private fun resultCandidates(): List<Pair<AccessibilityNodeInfo, String>> {
         val dm = resources.displayMetrics
-        val skip = setOf("ara", "search", "filtreler", "filters", "tümü", "all", "shorts", "videolar", "videos", "kanallar", "channels", "çalma listeleri", "playlists", "geri", "back", "daha fazla", "more options", "diğer seçenekler")
-        repeat(16) {
-            delay(400)
-            val cands = allNodes().filter { n ->
-                if (!n.isVisibleToUser || n.isEditable) return@filter false
-                val r = Rect().also { n.getBoundsInScreen(it) }
-                r.top > dm.heightPixels * 0.18 && r.height() > 120 && r.width() > dm.widthPixels * 0.45 && (n.isClickable || clickableAncestor(n) != null)
-            }.mapNotNull { n ->
-                val label = ((n.contentDescription ?: n.text)?.toString() ?: "").trim()
-                val lower = label.lowercase(java.util.Locale("tr"))
-                if (label.isBlank() || lower in skip || lower.startsWith("reklam") || lower.startsWith("sponsor") || lower.contains("ad ·")) null
-                else Triple(if (n.isClickable) n else clickableAncestor(n)!!, label, TurkishText.similarity(query, label))
-            }
-            if (cands.isNotEmpty()) {
-                val top = cands.sortedWith(compareByDescending<Triple<AccessibilityNodeInfo, String, Double>> { it.third >= 0.6 }.thenBy {
-                    val r = Rect(); it.first.getBoundsInScreen(r); r.top }).first()
-                return if (click(top.first)) null else "Sonuca dokunulamadı."
-            }
+        val skip = setOf("ara", "search", "filtreler", "filters", "tümü", "all", "shorts", "videolar", "videos", "kanallar", "channels", "çalma listeleri", "playlists",
+            "geri", "back", "daha fazla", "more options", "diğer seçenekler", "ana sayfa", "home", "abonelikler", "subscriptions", "kitaplık", "library", "siz", "you")
+        return allNodes().filter { n ->
+            if (!n.isVisibleToUser || n.isEditable) return@filter false
+            val r = Rect().also { n.getBoundsInScreen(it) }
+            r.top > dm.heightPixels * 0.15 && r.bottom < dm.heightPixels * 0.93 && r.height() > 100 && r.width() > dm.widthPixels * 0.4 && (n.isClickable || clickableAncestor(n) != null)
+        }.mapNotNull { n ->
+            val label = ((n.contentDescription ?: n.text)?.toString() ?: "").trim()
+            val lower = label.lowercase(java.util.Locale("tr"))
+            if (label.length < 3 || lower in skip || lower.startsWith("reklam") || lower.startsWith("sponsor") || lower.contains("ad ·") || lower.contains("reklam ·")) null
+            else (if (n.isClickable) n else clickableAncestor(n)!!) to label
+        }.distinctBy { it.first.hashCode() }
+    }
+
+    /**
+     * Arama sonuclari arasinda sorguya EN UYGUN olani bulur: ekrani okur, yoksa asagi kaydirip tekrar arar (en fazla 4 ekran).
+     * Hicbiri iyi eslesmezse ilk ekrandaki en ustteki sonucu acar.
+     */
+    suspend fun openFirstResult(query: String): String? {
+        var firstTop: AccessibilityNodeInfo? = null
+        for (page in 0 until 4) {
+            var cands: List<Pair<AccessibilityNodeInfo, String>> = emptyList()
+            repeat(10) { if (cands.isEmpty()) { delay(400); cands = resultCandidates() } }
+            if (cands.isEmpty()) break
+            if (page == 0) firstTop = cands.minByOrNull { val r = Rect(); it.first.getBoundsInScreen(r); r.top }?.first
+            val best = cands.map { Triple(it.first, it.second, tokenScore(query, it.second)) }.maxByOrNull { it.third }!!
+            if (best.third >= 0.6) return if (click(best.first)) null else "Sonuca dokunulamadı."
+            if (page < 3) { scroll(true); delay(900) }
         }
-        return "Açılacak sonuç bulunamadı."
+        if (firstTop != null) { scroll(false); delay(500); scroll(false); delay(700) }
+        val top = resultCandidates().minByOrNull { val r = Rect(); it.first.getBoundsInScreen(r); r.top }?.first ?: return "Açılacak sonuç bulunamadı."
+        return if (click(top)) null else "Sonuca dokunulamadı."
+    }
+
+    /** Ekranda yazisi gecen ogeyi arar; yoksa asagi kaydirarak bulur ve dokunur. */
+    suspend fun findAndTap(text: String): String {
+        for (page in 0 until 6) {
+            val best = allNodes().filter { it.isVisibleToUser }.mapNotNull { n ->
+                val label = ((n.contentDescription ?: n.text)?.toString() ?: "").trim()
+                if (label.isBlank()) null else Triple(n, label, maxOf(tokenScore(text, label), TurkishText.similarity(text, label)))
+            }.filter { it.third >= 0.6 }.maxByOrNull { it.third }
+            if (best != null) {
+                val target = if (best.first.isClickable) best.first else clickableAncestor(best.first) ?: best.first
+                return if (click(target)) "\"${best.second.take(80)}\" açıldı." else "\"${best.second.take(80)}\" bulundu ama dokunulamadı."
+            }
+            if (!scroll(true)) break
+            delay(900)
+        }
+        return "\"$text\" ekranda bulunamadı (6 ekran aşağı bakıldı)."
     }
 
     /** Ekranda verilen yaziya/aciklamaya en cok benzeyen dokunulabilir ogeye dokunur. */

@@ -362,3 +362,56 @@ fun PromoPage(vm: MainViewModel) {
         }
     }
 }
+
+/** Telefona gelen mesajlar ve arama kaydi: ERHAN AI icinde rahatca okunur. */
+@Composable
+fun PhoneLogPage(vm: MainViewModel) {
+    val app = vm.app
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var tab by remember { mutableStateOf(0) }
+    var tick by remember { mutableStateOf(0) }
+    val msgs = remember(tick) { com.erhanyaman.sari.phone.Incoming.load(app).reversed() }
+    val calls = remember(tick) { com.erhanyaman.sari.phone.Incoming.calls(app, 150) }
+    val f = remember { SimpleDateFormat("d MMM HH:mm", Locale("tr")) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(5000); tick++ } }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("💬 Mesajlar (${msgs.size})", "📞 Aramalar").forEachIndexed { i, t ->
+            Text(t, color = if (tab == i) Color.Black else Color.White, fontWeight = FontWeight.Bold,
+                modifier = Modifier.background(if (tab == i) Gold else Color(0xFF241A1C), RoundedCornerShape(14.dp)).clickable { tab = i }.padding(horizontal = 14.dp, vertical = 9.dp))
+        }
+    }
+    if (tab == 0) {
+        if (!com.erhanyaman.sari.phone.Incoming.hasListenerAccess(app)) {
+            Hint("Mesajların buraya gelmesi için Bildirim erişimi gerekli.")
+            OutlineButton("Bildirim erişimini aç") { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
+        if (msgs.isEmpty()) Hint("Henüz mesaj yok. Yeni gelen WhatsApp, SMS, Telegram mesajları burada görünür.")
+        else OutlineButton("Hepsini okundu say") { com.erhanyaman.sari.phone.Incoming.markSaid(app) { true }; tick++ }
+        msgs.take(150).forEach { m ->
+            Column(Modifier.fillMaxWidth().background(if (m.said) CardFill else Color(0xFF2A1A10), RoundedCornerShape(16.dp)).padding(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(m.sender, color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text("${m.app} · ${f.format(Date(m.time))}", color = Gold, fontSize = 11.sp)
+                }
+                Text(m.text, color = Color(0xFFEDE9E1), fontSize = 15.sp)
+                if (!m.said) Text("yeni", color = Color(0xFFFF8A3D), fontSize = 11.sp)
+            }
+        }
+    } else {
+        if (!com.erhanyaman.sari.phone.Incoming.hasCallLog(app)) Hint("Arama kaydı için Ayarlar > İzinler > Arama kaydı iznini ver.")
+        calls.forEach { c ->
+            Row(Modifier.fillMaxWidth().background(CardFill, RoundedCornerShape(16.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(when (c.type) { android.provider.CallLog.Calls.MISSED_TYPE -> "↙️"; android.provider.CallLog.Calls.OUTGOING_TYPE -> "↗️"; android.provider.CallLog.Calls.INCOMING_TYPE -> "↘️"; else -> "⛔" }, fontSize = 20.sp)
+                Spacer(Modifier.size(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(c.label, color = if (c.type == android.provider.CallLog.Calls.MISSED_TYPE) Color(0xFFFF6B6B) else Color.White, fontWeight = FontWeight.Bold)
+                    Text((if (c.name.isNotBlank() && c.number.isNotBlank()) c.number + " · " else "") + c.typeText + " · " + f.format(Date(c.time)) + (if (c.duration > 0) " · ${c.duration / 60} dk ${c.duration % 60} sn" else ""),
+                        color = TextDim, fontSize = 12.sp)
+                }
+                if (c.number.isNotBlank()) Text("Ara", color = Gold, modifier = Modifier.clickable {
+                    runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + c.number)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                }.padding(8.dp))
+            }
+        }
+    }
+}

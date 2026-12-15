@@ -89,3 +89,15 @@ class ExclusiveTest {
         assertNull(com.erhanyaman.sari.live.MediaIntent.match("bana bugünkü hava durumunu söyle"))
     }
 }
+
+class AdminCharactersTest {
+    @Test fun builtinOverridesAndRemoval() {
+        val l = com.erhanyaman.sari.live.RemoteChars.apply("""{"characters":[{"id":"dede","name":"büyükbaba","voice":"Puck","persona":"","status":"active"},{"id":"falci","status":"removed"},{"id":"y_sef","name":"ŞEF","persona":"x","premium":false}]}""")
+        val dede = l.first { it.id == "dede" }
+        assertEquals("BÜYÜKBABA", dede.name); assertEquals("Puck", dede.voice)
+        assertEquals(com.erhanyaman.sari.live.ChipDefaults.DEDE.persona, dede.persona)
+        assertTrue(l.none { it.id == "falci" })
+        assertTrue(l.any { it.id == "y_sef" })
+        assertEquals(12, com.erhanyaman.sari.live.RemoteChars.apply("").size)
+    }
+}

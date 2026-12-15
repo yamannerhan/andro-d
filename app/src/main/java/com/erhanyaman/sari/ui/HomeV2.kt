@@ -60,6 +60,7 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.outlined.Redeem
 import androidx.compose.material.icons.outlined.MailOutline
 import androidx.compose.material.icons.outlined.NotificationsNone
@@ -474,6 +475,7 @@ private fun AppDrawer(vm: MainViewModel, nav: Nav, close: () -> Unit) {
                 Triple(Icons.Outlined.RecordVoiceOver, "Ses Profilleri", "profiles"), Triple(Icons.Outlined.SupportAgent, "Uzmanlar", "experts"),
                 Triple(Icons.Outlined.FitnessCenter, "Spor & Diyet", "sport"), Triple(Icons.Outlined.Favorite, "Sağlık", "health"),
                 Triple(Icons.Outlined.School, "Eğitim", "edu"), Triple(Icons.Outlined.Celebration, "Eğlence", "fun"),
+                Triple(Icons.Outlined.Sms, "Mesajlar ve Aramalar", "page:phonelog"),
                 Triple(Icons.Outlined.Insights, "İlerleme Takibi", "page:progress"),
                 Triple(Icons.Outlined.Redeem, "Promosyon Kodu", "page:promo"),
                 Triple(Icons.Outlined.Alarm, "Hatırlatıcı", "page:auto"), Triple(Icons.Outlined.PhoneAndroid, "Telefon Kontrolü ve Otomasyon", "page:phone"),

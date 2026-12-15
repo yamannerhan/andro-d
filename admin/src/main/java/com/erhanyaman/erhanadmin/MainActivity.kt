@@ -320,54 +320,99 @@ private val VOICES = listOf("Achird", "Puck", "Sadachbia", "Zubenelgenubi", "Umb
     "Despina", "Erinome", "Kore", "Gacrux", "Pulcherrima")
 private val COLORS = listOf(0xFFFF3B30, 0xFFB44DFF, 0xFFF5A623, 0xFF39E75F, 0xFF2F8CFF, 0xFFFF8A1F, 0xFF2EC7FF, 0xFF7B5CFF, 0xFFFF4FA3, 0xFF1ED3B5)
 
+/** Hazir 12 karakter (kullanici uygulamasiyla ayni varsayilanlar). Kisilik/uzmanlik bos birakilirsa varsayilan kalir. */
+private val BUILTINS = listOf(
+    Registry.CharRow("erhan", "ERHAN", "Ana Asistan", "Achird", 0xFFFF3B30, "", "", false, false, "Ana Asistan"),
+    Registry.CharRow("lina", "LİNA", "Dil Eğitmeni", "Leda", 0xFFB44DFF, "", "", false, false, "Dil Eğitmeni"),
+    Registry.CharRow("dede", "DEDE", "Bilge Rehber", "Charon", 0xFFF5A623, "", "", false, false, "Bilge Rehber"),
+    Registry.CharRow("doktor", "DOKTOR", "Sağlık Uzmanı", "Schedar", 0xFF2EC7FF, "", "", true, false, "Sağlık Uzmanı"),
+    Registry.CharRow("diyetisyen", "DİYETİSYEN", "Beslenme Uzmanı", "Sulafat", 0xFF39E75F, "", "", true, false, "Beslenme Uzmanı"),
+    Registry.CharRow("sporcu", "SPORCU", "Spor & Antrenman", "Fenrir", 0xFFFF8A1F, "", "", true, false, "Spor & Antrenman"),
+    Registry.CharRow("ogretmen", "ÖĞRETMEN", "Eğitim Uzmanı", "Iapetus", 0xFF2F8CFF, "", "", true, false, "Eğitim Uzmanı"),
+    Registry.CharRow("avukat", "AVUKAT", "Hukuk Danışmanı", "Alnilam", 0xFFF2B33D, "", "", true, false, "Hukuk Danışmanı"),
+    Registry.CharRow("falci", "FALCI", "Rüya & Fal Yorumcusu", "Despina", 0xFFC04BFF, "", "", true, false, "Rüya & Fal Yorumcusu"),
+    Registry.CharRow("cocuk", "YARAMAZ ÇOCUK", "Eğlence & Oyun", "Laomedeia", 0xFFFF4D3D, "", "", true, false, "Eğlence & Oyun"),
+    Registry.CharRow("teknoloji", "TEKNOLOJİ", "Yazılım & Sistem", "Puck", 0xFF2F9BFF, "", "", true, false, "Yazılım & Sistem"),
+    Registry.CharRow("uzman", "UZMAN", "Tüm Alanlar", "Rasalgethi", 0xFF7B5CFF, "", "", true, true, "Tüm Alanlar"),
+)
+
 @Composable
 private fun CharacterTab(admin: Admin) {
+    var editId by remember { mutableStateOf<String?>(null) } // null: yeni
     var name by remember { mutableStateOf("") }
     var title by remember { mutableStateOf("") }
     var voice by remember { mutableIntStateOf(0) }
     var color by remember { mutableIntStateOf(0) }
     var persona by remember { mutableStateOf("") }
     var expertise by remember { mutableStateOf("") }
-    var access by remember { mutableIntStateOf(1) } // 0 ucretsiz, 1 premium, 2 ozel kodla (kilitli)
+    var access by remember { mutableIntStateOf(1) } // 0 ucretsiz, 1 premium, 2 ozel kodla (yalniz hazirlar icin)
     var busy by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf("") }
-    var list by remember { mutableStateOf<List<Registry.CharRow>>(emptyList()) }
+    var remote by remember { mutableStateOf<List<Registry.CharRow>>(emptyList()) }
     val scope = rememberCoroutineScope()
-    fun reload() = scope.launch { runCatching { admin.characters() }.onSuccess { list = it }.onFailure { msg = it.message ?: "" } }
+    fun reload() = scope.launch { runCatching { admin.characters() }.onSuccess { remote = it }.onFailure { msg = it.message ?: "" } }
     LaunchedEffect(Unit) { reload() }
+    val isBuiltin = editId != null && BUILTINS.any { it.id == editId }
+    fun load(c: Registry.CharRow) {
+        editId = c.id; name = c.name; title = c.title; persona = c.persona; expertise = c.expertise
+        voice = VOICES.indexOf(c.voice).coerceAtLeast(0); color = COLORS.indexOf(c.color).let { if (it < 0) 0 else it }
+        access = if (c.exclusive) 2 else if (c.premium) 1 else 0; msg = ""
+    }
+    // Liste: hazirlar (yonetici duzenlemeleri uygulanmis) + eklenenler
+    val effective = BUILTINS.map { b -> remote.firstOrNull { it.id == b.id }?.let { o -> if (o.status == "removed") b.copy(status = "removed") else b.copy(
+        name = o.name.ifBlank { b.name }, title = o.title.ifBlank { b.title }, voice = o.voice.ifBlank { b.voice }, color = if (o.color != 0L) o.color else b.color,
+        persona = o.persona, expertise = o.expertise, premium = o.premium, exclusive = o.exclusive) } ?: b } +
+        remote.filter { r -> BUILTINS.none { it.id == r.id } && r.status == "active" }
     Box2 {
-        Text("Yeni karakter ekle", color = Gold, fontWeight = FontWeight.Bold)
-        Text("Hazır 12 karakter değiştirilemez; kullanıcılar karakter oluşturamaz. Buradan eklediğin karakter tüm kullanıcılara birkaç dakika içinde gelir.", color = Dim, fontSize = 13.sp)
-        Field(name, "Adı (ör. ŞEF)", { name = it.uppercase().take(14) })
-        Field(title, "Unvanı (ör. Yemek Uzmanı)", { title = it.take(40) })
+        Text(if (editId == null) "Yeni karakter ekle" else "Düzenle: $name", color = Gold, fontWeight = FontWeight.Bold)
+        Text("Değişiklikler tüm kullanıcılara birkaç dakika içinde gider. Kullanıcılar karakterleri değiştiremez.", color = Dim, fontSize = 13.sp)
+        Field(name, "Adı", { name = it.uppercase().take(14) })
+        Field(title, "Unvanı", { title = it.take(40) })
         Text("Ses", color = Color.White); Chips(VOICES, voice) { voice = it }
         Text("Renk", color = Color.White)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             COLORS.forEachIndexed { i, c -> Box(Modifier.size(30.dp).background(Color(c), RoundedCornerShape(15.dp)).border(if (i == color) 3.dp else 0.dp, Color.White, RoundedCornerShape(15.dp)).clickable { color = i }) }
         }
-        Field(persona, "Kişiliği (nasıl konuşur)", { persona = it.take(600) }, lines = 3)
-        Field(expertise, "Uzmanlık alanı", { expertise = it.take(800) }, lines = 3)
-        Text("Erişim", color = Color.White); Chips(listOf("Ücretsiz", "Premium"), access) { access = it }
-        Button(enabled = !busy && name.length >= 2 && persona.isNotBlank(), onClick = {
-            busy = true; msg = ""
-            scope.launch {
-                runCatching {
-                    admin.saveCharacter(Registry.CharRow(Registry.idOf(name), name.trim(), title.trim(), VOICES[voice], COLORS[color], persona.trim(), expertise.trim(),
-                        premium = access != 0, exclusive = access == 2, subtitle = title.trim()))
-                }.onSuccess { msg = "Yayınlandı ✓"; name = ""; title = ""; persona = ""; expertise = ""; reload() }.onFailure { msg = "Hata: " + (it.message ?: "") }
-                busy = false
-            }
-        }) { Text(if (busy) "Yayınlanıyor…" else "Yayınla") }
-        if (msg.isNotBlank()) Text(msg, color = if (msg.startsWith("Yayınlandı")) Color(0xFF6BE38A) else Red)
+        Field(persona, if (isBuiltin) "Kişiliği (boş = varsayılan kalsın)" else "Kişiliği (nasıl konuşur)", { persona = it.take(800) }, lines = 3)
+        Field(expertise, if (isBuiltin) "Uzmanlığı (boş = varsayılan kalsın)" else "Uzmanlık alanı", { expertise = it.take(1000) }, lines = 3)
+        Text("Erişim", color = Color.White)
+        Chips(if (isBuiltin) listOf("Ücretsiz", "Premium", "Kilitli (özel sınırsız kod)") else listOf("Ücretsiz", "Premium"), access) { access = it }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(enabled = !busy && name.length >= 2 && (isBuiltin || persona.isNotBlank()), onClick = {
+                busy = true; msg = ""
+                scope.launch {
+                    runCatching {
+                        admin.saveCharacter(Registry.CharRow(editId ?: Registry.idOf(name), name.trim(), title.trim(), VOICES[voice], COLORS[color], persona.trim(), expertise.trim(),
+                            premium = access != 0, exclusive = access == 2, subtitle = title.trim()))
+                    }.onSuccess { msg = "Kaydedildi ✓"; editId = null; name = ""; title = ""; persona = ""; expertise = ""; reload() }.onFailure { msg = "Hata: " + (it.message ?: "") }
+                    busy = false
+                }
+            }) { Text(if (busy) "Kaydediliyor…" else if (editId == null) "Ekle" else "Kaydet") }
+            if (editId != null) OutlinedButton(onClick = { editId = null; name = ""; title = ""; persona = ""; expertise = ""; msg = "" }) { Text("Vazgeç") }
+        }
+        if (msg.isNotBlank()) Text(msg, color = if (msg.startsWith("Kaydedildi") || msg.startsWith("Kaldırıldı") || msg.startsWith("Geri")) Color(0xFF6BE38A) else Red)
     }
-    list.forEach { c ->
+    Text("Karakterler", color = Gold, fontWeight = FontWeight.Bold)
+    effective.forEach { c ->
+        val builtin = BUILTINS.any { it.id == c.id }
+        val hidden = c.status == "removed"
         Box2 {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(16.dp).background(Color(c.color), RoundedCornerShape(8.dp)))
-                Text("  ${c.name} · ${c.title}", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                TextButton(onClick = { scope.launch { runCatching { admin.deleteCharacter(c.id) }.onFailure { msg = it.message ?: "" }; reload() } }) { Text("Kaldır", color = Red) }
+                Text("  ${c.name} · ${c.title}", color = if (hidden) Dim else Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             }
-            Text("Ses: ${c.voice} · " + when { c.exclusive -> "kilitli (özel kod)"; c.premium -> "premium"; else -> "ücretsiz" } + " · kimlik: ${c.id}", color = Dim, fontSize = 12.sp)
+            Text((if (builtin) "hazır" else "eklenen") + " · ses ${c.voice} · " + when { hidden -> "KALDIRILDI"; c.exclusive -> "kilitli"; c.premium -> "premium"; else -> "ücretsiz" }, color = Dim, fontSize = 12.sp)
+            Row {
+                if (!hidden) TextButton(onClick = { load(c) }) { Text("Düzenle") }
+                if (hidden) TextButton(onClick = { scope.launch { runCatching { admin.deleteCharacter(c.id) }.onSuccess { msg = "Geri getirildi ✓" }.onFailure { msg = it.message ?: "" }; reload() } }) { Text("Geri getir", color = Gold) }
+                else if (builtin && remote.any { it.id == c.id }) TextButton(onClick = { scope.launch { runCatching { admin.deleteCharacter(c.id) }.onSuccess { msg = "Geri getirildi ✓" }; reload() } }) { Text("Varsayılana dön", color = Gold) }
+                if (!hidden) TextButton(onClick = {
+                    scope.launch {
+                        runCatching { if (builtin) admin.hideBuiltin(c.id) else admin.deleteCharacter(c.id) }.onSuccess { msg = "Kaldırıldı ✓" }.onFailure { msg = it.message ?: "" }
+                        reload()
+                    }
+                }) { Text("Sil", color = Red) }
+            }
         }
     }
 }

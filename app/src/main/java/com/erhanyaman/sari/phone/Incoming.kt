@@ -69,7 +69,7 @@ object Incoming {
         }
         val f = SimpleDateFormat("HH:mm", Locale("tr"))
         markSaid(app) { !it.said }
-        return "Okunmamış ${l.size} mesaj:\n" + l.takeLast(15).joinToString("\n") { "${f.format(Date(it.time))} ${it.app} - ${it.sender}: ${it.text.take(300)}" }
+        return "Okunmamış ${l.size} mesaj (emojileri okuma):\n" + l.takeLast(15).joinToString("\n") { "${f.format(Date(it.time))} ${it.app} - ${Emoji.strip(it.sender)}: ${Emoji.strip(it.text).take(300).ifBlank { "(emoji)" }}" }
     }
 
     fun missedCalls(app: SariApp): String {
@@ -89,10 +89,53 @@ object Incoming {
             return "Yeni cevapsız arama yok." + (last?.let { " En son söylediğim: $it." } ?: "")
         }
         val f = SimpleDateFormat("d MMM HH:mm", Locale("tr"))
-        val text = rows.joinToString("\n") { (num, name, t) -> "${f.format(Date(t))} - ${name.ifBlank { nameOf(app, num) ?: num.ifBlank { "Gizli numara" } }}" }
+        val text = rows.joinToString("\n") { (num, name, t) ->
+            val nm = name.ifBlank { nameOf(app, num) ?: "" }
+            "${f.format(Date(t))} - " + (if (nm.isNotBlank()) nm else if (num.isNotBlank()) "rehberde kayıtlı olmayan numara $num" else "Gizli numara")
+        }
         p.edit().putLong("missed_since", rows.last().third).putString("missed_last", text.lines().last()).apply()
         return "${rows.size} cevapsız arama:\n$text"
     }
+
+    data class Call(val number: String, val name: String, val type: Int, val time: Long, val duration: Long) {
+        val label: String get() = name.ifBlank { number.ifBlank { "Gizli numara" } }
+        val typeText: String get() = when (type) {
+            CallLog.Calls.MISSED_TYPE -> "cevapsız"; CallLog.Calls.INCOMING_TYPE -> "gelen"; CallLog.Calls.OUTGOING_TYPE -> "giden"
+            CallLog.Calls.REJECTED_TYPE -> "reddedilen"; CallLog.Calls.BLOCKED_TYPE -> "engellenen"; else -> "arama"
+        }
+    }
+
+    fun hasCallLog(ctx: Context) = ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED
+
+    /** Telefonun arama kaydi (en yeni basta). Rehberde adi yoksa numara gosterilir. */
+    fun calls(ctx: Context, limit: Int = 100): List<Call> {
+        if (!hasCallLog(ctx)) return emptyList()
+        val out = ArrayList<Call>()
+        runCatching {
+            ctx.contentResolver.query(CallLog.Calls.CONTENT_URI, arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME, CallLog.Calls.TYPE, CallLog.Calls.DATE, CallLog.Calls.DURATION),
+                null, null, "${CallLog.Calls.DATE} DESC")?.use { c ->
+                while (c.moveToNext() && out.size < limit) {
+                    val num = c.getString(0).orEmpty()
+                    out += Call(num, c.getString(1).orEmpty().ifBlank { nameOf(ctx, num) ?: "" }, c.getInt(2), c.getLong(3), c.getLong(4))
+                }
+            }
+        }
+        return out
+    }
+
+    /** "Beni en son kim aradi?" sorusu icin. */
+    fun recentCalls(app: SariApp, n: Int = 8): String {
+        if (!hasCallLog(app)) return "Arama kaydını görebilmem için Ayarlar > İzinler > Arama kaydı izni verilmeli."
+        val l = calls(app, n)
+        if (l.isEmpty()) return "Arama kaydı boş."
+        val f = SimpleDateFormat("d MMM HH:mm", Locale("tr"))
+        val inc = l.firstOrNull { it.type != CallLog.Calls.OUTGOING_TYPE }
+        return (inc?.let { "Seni en son arayan: ${it.label}" + (if (it.name.isBlank() && it.number.isNotBlank()) " (rehberde kayıtlı değil, numara: ${it.number})" else "") + ", ${f.format(Date(it.time))}, ${it.typeText}.\n" } ?: "") +
+            "Son aramalar:\n" + l.joinToString("\n") { "${f.format(Date(it.time))} - ${it.label}${if (it.name.isBlank() && it.number.isNotBlank()) "" else ""} (${it.typeText})" }
+    }
+
+    /** Cevapsiz aramalari "goruldu" say (kullanici "tamam/anlasildi" dediginde). */
+    fun acknowledgeMissed(ctx: Context) = prefs(ctx).edit().putLong("missed_since", System.currentTimeMillis()).apply()
 
     fun nameOf(ctx: Context, number: String): String? {
         if (number.isBlank() || ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) return null
@@ -117,12 +160,13 @@ class MessageListener : NotificationListenerService() {
         val ex = n.extras
         val title = ex.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
         val text = (ex.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT) ?: ex.getCharSequence(android.app.Notification.EXTRA_TEXT))?.toString()?.trim().orEmpty()
+        val spoken = Emoji.strip(text)
         if (title.isBlank() || text.isBlank() || Regex("^\\d+ (yeni )?mesaj|new messages", RegexOption.IGNORE_CASE).containsMatchIn(text)) return
         val app = application as SariApp
         val m = Incoming.Msg(appName, title, text, sbn.postTime, false)
         if (Incoming.add(this, m) && app.settings.announceMessages && app.voice.active) {
             Incoming.markSaid(this) { it.app == m.app && it.sender == m.sender && it.text == m.text }
-            app.voice.sayNotice("$appName'dan ${m.sender} mesaj attı: ${m.text.take(200)}")
+            app.voice.sayNotice("$appName'dan ${Emoji.strip(m.sender)} mesaj attı: ${spoken.take(200).ifBlank { "(yalnızca emoji gönderdi)" }}")
         }
     }
 }
@@ -166,4 +210,11 @@ class CallStateReceiver : BroadcastReceiver() {
         }
         lastState = st
     }
+}
+
+
+/** Sesli okumada emojiler soylenmez. */
+object Emoji {
+    private val re = Regex("[\\x{1F000}-\\x{1FAFF}\\x{2600}-\\x{27BF}\\x{2B00}-\\x{2BFF}\\x{FE0F}\\x{200D}\\x{20E3}\\x{E0020}-\\x{E007F}\\x{1F1E6}-\\x{1F1FF}]")
+    fun strip(s: String): String = s.replace(re, "").replace(Regex("[ \\t]{2,}"), " ").trim()
 }

@@ -117,7 +117,7 @@ fun ErhanAiApp(activity: MainActivity) {
 private fun Route(r: String, vm: MainViewModel, nav: Nav, activity: MainActivity) {
     when {
         r == "splash" -> Splash(vm) { nav.replace(if (vm.app.settings.onboardingDone) "home" else "onboarding") }
-        r == "onboarding" -> OnboardingScreen(vm) { nav.replace("home"); if (vm.app.settings.onboardingDone) nav.go("page:perms") }
+        r == "onboarding" -> OnboardingScreen(vm) { nav.replace("home"); if (vm.app.settings.onboardingDone) nav.go("page:wizard") }
         r == "home" -> HomeScreenV2(vm, nav, activity)
         r == "chat" -> ChatScreen(vm, nav)
         r == "profiles" -> ProfilesScreen(vm, nav)

@@ -81,9 +81,13 @@ class ToolBox(private val app: SariApp) {
             .put(fn("ekrana_bak", "Şu an ekranda (ön plandaki uygulamada) ne yazdığını okur. Ekranda ne olduğu sorulursa veya bir yere dokunmadan önce kullan."))
             .put(fn("dokun", "Ekrandaki yazısı/açıklaması verilen öğeye dokunur (düğme, video, bağlantı, sekme). Ödeme, satın alma, silme, gönderme için KULLANMA.",
                 mapOf("metin" to ("STRING" to "Dokunulacak öğenin yazısı")), listOf("metin")))
+            .put(fn("bul_ve_ac", "Ekranda yazısı geçen öğeyi (video, şarkı, kişi, menü) okuyup bulur; görünmüyorsa aşağı kaydırarak arar ve dokunur. \"Tam versiyonu aç\", \"aşağıdakini aç\" gibi isteklerde kullan.",
+                mapOf("metin" to ("STRING" to "Aranacak yazı")), listOf("metin")))
             .put(fn("kaydir", "Ekranı kaydırır.", mapOf("yon" to ("STRING" to "asagi veya yukari")), listOf("yon"), mapOf("yon" to listOf("asagi", "yukari"))))
             .put(fn("geri", "Telefonda geri tuşuna basar."))
             .put(fn("mesajlari_oku", "Gelen ve henüz söylenmemiş son mesajları (WhatsApp, SMS vb.) getirir; okunanlar bir daha söylenmez."))
+            .put(fn("son_aramalar", "Telefonun arama kaydını getirir: beni en son kim aradı, kimleri aradım, gelen/giden/cevapsız. Rehberde adı yoksa numarayı söyle."))
+            .put(fn("aramalari_tamam", "Kullanıcı cevapsız arama bildirimine \"tamam\", \"anlaşıldı\", \"tamamdır\" gibi onay verdiyse çağır; o aramalar bir daha söylenmez."))
             .put(fn("cevapsiz_aramalar", "Henüz söylenmemiş cevapsız aramaları getirir; söylenenler bir daha söylenmez."))
             .put(fn("uygulamaya_yaz", "Bir uygulamaya metin yazar; varsayılan Notlar (yeni not açıp yazar). Mesaj GÖNDERMEK için değil, whatsapp_mesaj kullan.",
                 mapOf("uygulama" to ("STRING" to "Uygulama adı, örn. notlar"), "metin" to ("STRING" to "Yazılacak metin")), listOf("metin")))
@@ -264,10 +268,13 @@ class ToolBox(private val app: SariApp) {
             if (risky.containsMatchIn(com.erhanyaman.sari.command.TurkishText.normalize(t))) action("ekrana_dokun", a)
             else ok(app.control.tap(t))
         }
+        "bul_ve_ac" -> ok(app.control.findAndTap(a.optString("metin")))
         "kaydir" -> ok(SariAccessibilityService.instance?.let { if (it.scroll(a.optString("yon") != "yukari")) "Kaydırıldı." else "Kaydırılamadı." } ?: "Erişilebilirlik izni gerekli.")
         "geri" -> ok(SariAccessibilityService.instance?.let { it.goBack(); "Geri gidildi." } ?: "Erişilebilirlik izni gerekli.")
         "mesajlari_oku" -> ok(com.erhanyaman.sari.phone.Incoming.unreadMessages(app))
         "cevapsiz_aramalar" -> ok(com.erhanyaman.sari.phone.Incoming.missedCalls(app))
+        "son_aramalar" -> ok(com.erhanyaman.sari.phone.Incoming.recentCalls(app))
+        "aramalari_tamam" -> { com.erhanyaman.sari.phone.Incoming.acknowledgeMissed(app); ok("Tamam, not edildi. Kısa bir onayla cevap ver.") }
         "uygulamada_ara" -> ok(app.control.search(a.optString("uygulama"), a.optString("sorgu")))
         "uygulamaya_yaz" -> ok(app.control.write(a.optString("uygulama", "notlar"), a.optString("metin")))
         "uygulama_kapat" -> ok(app.control.close(a.optString("ad")))

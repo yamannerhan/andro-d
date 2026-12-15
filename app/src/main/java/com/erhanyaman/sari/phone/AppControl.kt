@@ -82,6 +82,8 @@ class AppControl(private val app: SariApp) {
         return svc.openFirstResult(q)?.let { "$label'da \"$q\" arandı ama: $it" } ?: "$label'da \"$q\" açılıyor."
     }
 
+    suspend fun findAndTap(text: String): String = SariAccessibilityService.instance?.findAndTap(text) ?: "Ekranda arama için Erişilebilirlik izni gerekli."
+
     /** Ekrandaki ogeye dokunur. */
     fun tap(text: String): String {
         val svc = SariAccessibilityService.instance ?: return "Ekrana dokunmak için Erişilebilirlik izni gerekli."

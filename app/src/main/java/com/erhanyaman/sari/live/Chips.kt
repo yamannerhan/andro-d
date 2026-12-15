@@ -183,7 +183,7 @@ object ChipRules {
 
 class ChipStore(private val settings: Settings) {
     // Hazir karakterler degistirilemez; ek karakterleri yalnizca yonetici yayinlar (characters.json)
-    private val _chips = MutableStateFlow(ChipDefaults.ALL + RemoteChars.decode(settings.remoteChars))
+    private val _chips = MutableStateFlow(RemoteChars.apply(settings.remoteChars))
     val chips: StateFlow<List<Chip>> = _chips
     private val _active = MutableStateFlow(resolveActive())
     val active: StateFlow<Chip> = _active
@@ -200,9 +200,8 @@ class ChipStore(private val settings: Settings) {
 
     /** Yoneticinin yayinladigi karakterler (hazir karakterlerin yerine gecemez). */
     fun setRemote(json: String) {
-        val remote = RemoteChars.decode(json)
         settings.remoteChars = json
-        _chips.value = ChipDefaults.ALL + remote
+        _chips.value = RemoteChars.apply(json)
         _active.value = resolveActive()
     }
 
@@ -245,8 +244,29 @@ class ChipStore(private val settings: Settings) {
 }
 
 
-/** Yoneticinin GitHub'daki characters.json ile yayinladigi karakterler. */
+/** Yoneticinin GitHub'daki characters.json ile yayinladigi karakterler; hazir karakterleri duzenleyebilir/kaldirabilir. */
 object RemoteChars {
+    /** Hazir karakterlere yonetici duzenlemelerini uygular, kaldirilanlari cikarir, yeni karakterleri ekler. */
+    fun apply(json: String): List<Chip> {
+        val entries = runCatching { JSONObject(json.ifBlank { "{}" }).optJSONArray("characters") }.getOrNull()
+        val byId = HashMap<String, JSONObject>()
+        if (entries != null) for (i in 0 until entries.length()) entries.optJSONObject(i)?.let { o -> byId[o.optString("id")] = o }
+        val builtins = ChipDefaults.ALL.mapNotNull { b ->
+            val o = byId[b.id] ?: return@mapNotNull b
+            if (o.optString("status", "active") == "removed") return@mapNotNull null
+            fun str(k: String, d: String) = o.optString(k).ifBlank { d }
+            b.copy(
+                name = ChipRules.normalizeName(str("name", b.name)), title = str("title", b.title), subtitle = str("subtitle", b.subtitle),
+                voice = o.optString("voice").takeIf { v -> Voices.find(v) != null } ?: b.voice,
+                color = if (o.has("color")) o.optLong("color", b.color) else b.color,
+                persona = str("persona", b.persona), expertise = str("expertise", b.expertise),
+                premium = if (o.has("premium")) o.optBoolean("premium") else b.premium,
+                exclusive = if (o.has("exclusive")) o.optBoolean("exclusive") else b.exclusive,
+            )
+        }
+        return (builtins + decode(json)).ifEmpty { listOf(ChipDefaults.ERHAN) }
+    }
+
     fun decode(json: String): List<Chip> = runCatching {
         val a = JSONObject(json.ifBlank { "{}" }).optJSONArray("characters") ?: return emptyList()
         (0 until a.length()).mapNotNull { a.optJSONObject(it) }.mapNotNull { o ->

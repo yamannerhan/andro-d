@@ -155,4 +155,9 @@ class Admin(context: Context) {
         needGitHub("Karakter silmek")
         gh.update("characters.json", "Karakter sil: $id") { Registry.removeCharacter(it, id) }
     }
+
+    suspend fun hideBuiltin(id: String) = withContext(Dispatchers.IO) {
+        needGitHub("Karakter kaldırmak")
+        gh.update("characters.json", "Hazır karakteri kaldır: $id") { Registry.hideBuiltin(it, id) }
+    }
 }
