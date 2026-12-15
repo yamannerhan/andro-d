@@ -178,6 +178,7 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
     ModalNavigationDrawer(drawerState = drawer, drawerContent = { AppDrawer(vm, nav) { scope.launch { drawer.close() } } }) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
             val heroH = maxHeight * 0.64f
+            val screenW = maxWidth
             // --- HD karakter + canli hareket ---
             val hero = heroImage(chip.id)
             val t = rememberInfiniteTransition(label = "alive")
@@ -198,8 +199,8 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
             } else {
                 Box(Modifier.fillMaxWidth().height(heroH), contentAlignment = Alignment.Center) {
                     Backdrop()
-                    Orb(state, level, ring, app.settings.highQuality, Modifier.size(maxWidth * 0.92f))
-                    Portrait(chip, Modifier.size(maxWidth * 0.62f).then(anim).border(3.dp, ring, CircleShape))
+                    Orb(state, level, ring, app.settings.highQuality, Modifier.size(screenW * 0.92f))
+                    Portrait(chip, Modifier.size(screenW * 0.62f).then(anim).border(3.dp, ring, CircleShape))
                 }
             }
             // Isik ve karartma
