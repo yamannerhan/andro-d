@@ -85,3 +85,20 @@ class Release39Test {
         assertEquals("fm", com.erhanyaman.sari.license.PassCodec.CHIPS.last())
     }
 }
+
+class Release42Test {
+    @Test fun introsNarrationAsync() {
+        listOf("dede", "falci", "doktor", "sporcu", "ogretmen", "avukat", "diyetisyen", "cocuk", "teknoloji", "lina", "furkan", "uzman", "erhan").forEach {
+            assertTrue("giris sesi yok: $it", (com.erhanyaman.sari.ui.IntroFx.pcm(it)?.size ?: 0) > 4800)
+        }
+        assertEquals(null, com.erhanyaman.sari.ui.IntroFx.pcm("deli"))
+        assertTrue(com.erhanyaman.sari.live.Narration.unfinished("x".repeat(300) + " ve kral kapıyı açtı"))
+        assertFalse(com.erhanyaman.sari.live.Narration.unfinished("x".repeat(300) + " Hikâyemiz burada bitti."))
+        assertTrue(com.erhanyaman.sari.live.Narration.isRequest("bana uzun bir hikaye anlat"))
+        val d = org.json.JSONArray().put(org.json.JSONObject().put("name", "ses_degistir")).put(org.json.JSONObject().put("name", "radyo"))
+        com.erhanyaman.sari.live.LiveProtocol.markAsync(d)
+        assertEquals("NON_BLOCKING", d.getJSONObject(0).optString("behavior")); assertEquals("", d.getJSONObject(1).optString("behavior"))
+        val r = org.json.JSONObject(com.erhanyaman.sari.live.LiveProtocol.toolResponse(listOf(Triple("1", "ses_degistir", org.json.JSONObject().put("sonuc", "tamam"))), true))
+        assertEquals("SILENT", r.getJSONObject("toolResponse").getJSONArray("functionResponses").getJSONObject(0).getJSONObject("response").getString("scheduling"))
+    }
+}

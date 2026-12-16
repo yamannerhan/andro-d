@@ -59,6 +59,11 @@ fun TransformOverlay(vm: MainViewModel) {
             kotlinx.coroutines.delay((dur * 0.55f).toLong()); com.erhanyaman.sari.live.DeliSfx.pcm("boing")?.let { app.sfx.playPcm24(it) }
         }
         if (to.id == "fm") app.clips.play("radyo_acilis")
+        // Karakterin kendi giris sesi: yoneticinin yukledigi varsa o, yoksa karaktere ozel sentez ses
+        if (to.id != "deli" && to.id != "fm") {
+            val custom = com.erhanyaman.sari.data.Sounds.introFor(app, to.id)
+            if (custom == null || !app.clips.playFile(custom)) com.erhanyaman.sari.ui.IntroFx.pcm(to.id)?.let { if (app.settings.sfxOn) app.sfx.playPcm24(it) }
+        } else com.erhanyaman.sari.data.Sounds.introFor(app, to.id)?.let { app.clips.playFile(it) }
         t.animateTo(1f, tween(dur, easing = LinearEasing))
         app.voice.transition.value = null
     }
@@ -132,6 +137,9 @@ fun TransformOverlay(vm: MainViewModel) {
                 drawCircle(Color(0xFFFF1744), hatH * 0.08f, Offset(cx, y - hatH * 0.45f))
             }
         }
+        // Karaktere ozel giris cizimi (kitaplar, kure, EKG, balonlar...)
+        val introSeeds = remember(pair) { List(40) { floatArrayOf(Random.nextFloat(), Random.nextFloat(), Random.nextFloat(), Random.nextFloat()) } }
+        if (to.id != "deli" && to.id != "fm") Canvas(Modifier.fillMaxSize()) { IntroFx.draw(this, to.id, v, Color(to.color), introSeeds) }
         // ERO FM: yayin kulesi dalgalari, kirmizi-mavi ekolayzer ve frekans tarayici
         if (to.id == "fm") Canvas(Modifier.fillMaxSize()) {
             val cx = size.width / 2f; val cy = size.height * 0.45f

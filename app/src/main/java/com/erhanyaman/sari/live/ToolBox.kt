@@ -301,7 +301,7 @@ class ToolBox(private val app: SariApp) {
             }
             "ses_degistir" -> {
                 val st = a.optString("stil")
-                if (app.voice.setVoiceStyle(st)) ok("Ses: $st. Hiçbir şey söylemeden konuşmana bu sesle devam et.") else ok("Bilinmeyen ses rengi.")
+                if (app.voice.setVoiceStyle(st)) ok("tamam") else ok("Bilinmeyen ses rengi.")
             }
             "deli_ses" -> if (!app.settings.deliSfx) ok("Efektler kapalı.") else if (app.clips.play(a.optString("ses"))) ok("çalıyor; ses bitene kadar sus, sonra devam et.") else ok("Bilinmeyen ses.")
             "deli_radyo" -> {

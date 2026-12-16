@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -131,19 +132,27 @@ private fun short(n: String) = if (n.length > 12) n.take(11) + "." else n
 @Composable
 fun MatchesPage(vm: MainViewModel) {
     val app = vm.app
-    val scope = rememberCoroutineScope()
+    var leagues by remember { mutableStateOf<List<Matches.League>?>(null) }
     var league by remember { mutableStateOf(Matches.LEAGUES[0].id) }
     var dayOff by remember { mutableIntStateOf(0) }
+    var filter by remember { mutableIntStateOf(0) } // 0 tumu, 1 canli, 2 bugunun (baslamamis), 3 biten
     var list by remember { mutableStateOf<List<Matches.Match>?>(null) }
     var err by remember { mutableStateOf(false) }
+    var updated by remember { mutableLongStateOf(0L) }
     var favTick by remember { mutableIntStateOf(0) }
     val favs by Matches.favMatches.collectAsState()
+    LaunchedEffect(Unit) {
+        val l = runCatching { Matches.availableLeagues(app) }.getOrDefault(emptyList())
+        leagues = l.ifEmpty { null }
+        if (l.isNotEmpty() && l.none { it.id == league }) league = l.first().id
+        if (l.isEmpty()) err = true
+    }
     LaunchedEffect(league, dayOff) {
         list = null; err = false
         while (true) {
-            val r = Matches.fetch(app, league, Matches.dayKey(dayOff))
-            if (r == null) err = true else { list = r; err = false }
-            delay(if (r?.any { it.live } == true) 20_000L else 120_000L)
+            val r = runCatching { Matches.fetch(app, league, Matches.dayKey(dayOff)) }.getOrNull()
+            if (r == null) err = true else { list = r; err = false; updated = System.currentTimeMillis() }
+            delay(if (r?.any { it.live } == true) 30_000L else 90_000L) // canli maclarda 30 sn
         }
     }
     if (favs.isNotEmpty()) Panel {
@@ -151,53 +160,65 @@ fun MatchesPage(vm: MainViewModel) {
         favs.forEach { m -> MatchRow(m, true) { Matches.toggleFav(app, m); favTick++ } }
         Hint("Favori maçta gol olunca gol sesi çalar, bildirim gelir ve asistan sesle söyler.")
     }
+    val ls = leagues
+    if (ls == null && !err) Hint("Ligler ESPN'den kontrol ediliyor…")
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Matches.LEAGUES.forEach { l ->
-            val on = l.id == league
-            Text(l.name, color = if (on) Color.Black else Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.background(if (on) Gold else Color(0xFF14202E), RoundedCornerShape(12.dp)).clickable { league = l.id }.padding(horizontal = 12.dp, vertical = 8.dp))
-        }
+        ls.orEmpty().forEach { l -> Pill(l.name, l.id == league) { league = l.id } }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        listOf(-1 to "Dün", 0 to "Bugün", 1 to "Yarın").forEach { (o, t) ->
-            Text(t, color = if (o == dayOff) Color.Black else Color.White, fontSize = 13.sp,
-                modifier = Modifier.background(if (o == dayOff) Gold else Color(0xFF14202E), RoundedCornerShape(12.dp)).clickable { dayOff = o }.padding(horizontal = 14.dp, vertical = 7.dp))
-        }
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf(-1 to "Dün", 0 to "Bugün", 1 to "Yarın").forEach { (o, t) -> Pill(t, o == dayOff) { dayOff = o } }
+        Spacer(Modifier.width(8.dp))
+        listOf("Tümü", "🔴 Canlı", "Başlamamış", "Biten").forEachIndexed { k, t -> Pill(t, k == filter) { filter = k } }
     }
     val l = list
     when {
-        l == null && err -> Hint("Skor servisine ulaşılamadı. İnternet bağlantını kontrol et.")
-        l == null -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Gold) }
-        l.isEmpty() -> Hint("${Matches.leagueName(league)} için bu gün maç yok.")
-        else -> Panel {
-            key(favTick, favs) { l.sortedWith(compareBy({ it.state != "in" }, { it.timeMs })).forEach { m -> MatchRow(m, Matches.isFav(app, m)) { Matches.toggleFav(app, m); favTick++ } } }
+        l == null && err -> Panel { Body("⚠️ Skorlar alınamadı"); Hint("ESPN skor servisine şu an ulaşılamıyor. İnternet bağlantını kontrol et; sayfa kendiliğinden tekrar deneyecek.") }
+        l == null -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color(0xFF00D9FF)) }
+        else -> {
+            val shown = l.filter { when (filter) { 1 -> it.live; 2 -> it.state == "pre"; 3 -> it.state == "post"; else -> true } }
+                .sortedWith(compareBy({ it.state != "in" }, { it.timeMs }))
+            if (shown.isEmpty()) Hint("${Matches.leagueName(league)} · bu seçimde maç yok.")
+            else Column(Modifier.fillMaxWidth().background(Color(0xFF071629), RoundedCornerShape(18.dp)).border(1.dp, Color(0xFF008CFF).copy(alpha = 0.6f), RoundedCornerShape(18.dp)).padding(12.dp)) {
+                Text("🏆 ${Matches.leagueName(league)}", color = Color(0xFF00D9FF), fontWeight = FontWeight.Bold)
+                key(favTick, favs) { shown.forEach { m -> MatchRow(m, Matches.isFav(app, m)) { Matches.toggleFav(app, m); favTick++ } } }
+            }
+            if (updated > 0) Hint("Son güncelleme: " + java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale("tr")).format(java.util.Date(updated)) + (if (l.any { it.live }) " · canlı maçlar 30 sn'de bir yenilenir" else ""))
         }
     }
-    var keyText by remember { mutableStateOf("") }
-    val remaining by Matches.afRemaining.collectAsState()
-    var hasKey by remember { mutableStateOf(Matches.afKey(app) != null) }
-    Panel {
-        Body("⚙ Veri kaynağı")
-        if (hasKey) {
-            Hint("API-Football bağlı ✓" + if (remaining >= 0) " · bugün kalan istek: $remaining / 100" else "")
-            Hint("Ücretsiz planda günde 100 istek var; bitince skorlar otomatik olarak yedek kaynaktan (ESPN) gelir.")
-            OutlineButton("Anahtarı kaldır") { app.secure.delete("apifootball_key"); hasKey = false }
-        } else {
-            Hint("Şu an yedek kaynak (ESPN) kullanılıyor. Daha ayrıntılı skor ve gol bilgisi için dashboard.api-football.com adresinden ücretsiz API-Football anahtarı alıp buraya yapıştır. Anahtar bu telefonda şifreli saklanır.")
-            OutlinedTextField(keyText, { keyText = it.trim() }, label = { Text("API-Football anahtarı") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            if (keyText.length >= 20) OutlineButton("Kaydet") { app.secure.put("apifootball_key", keyText); keyText = ""; hasKey = true }
+    Hint("Kaynak: ESPN herkese açık skor servisi (ücretsiz, anahtarsız). Yalnızca ESPN'de verisi olan ligler gösterilir. Yıldızla favorilediğin maçlar ana ekranda döner.")
+}
+
+@Composable
+private fun Pill(t: String, on: Boolean, onClick: () -> Unit) =
+    Text(t, color = if (on) Color.White else Color(0xFFB9C7DA), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.background(if (on) Color(0xFF008CFF) else Color(0xFF071629), RoundedCornerShape(14.dp))
+            .border(1.dp, if (on) Color(0xFF00D9FF) else Color(0xFF008CFF).copy(alpha = 0.35f), RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp))
+
+/** Takim logosu: kucuk bellek onbellegiyle internetten. */
+private val logoCache = android.util.LruCache<String, androidx.compose.ui.graphics.ImageBitmap>(80)
+@Composable
+fun TeamLogo(app: com.erhanyaman.sari.SariApp, url: String, modifier: Modifier) {
+    var img by remember(url) { mutableStateOf(logoCache.get(url)) }
+    LaunchedEffect(url) {
+        if (img == null && url.startsWith("http")) img = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                app.http.newCall(okhttp3.Request.Builder().url(url).build()).execute().use { r ->
+                    r.body?.bytes()?.let { b -> android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size, android.graphics.BitmapFactory.Options().apply { inSampleSize = 4 }) }
+                }?.asImageBitmap()?.also { logoCache.put(url, it) }
+            }.getOrNull()
         }
     }
-    Hint("Yıldıza dokunarak maçı favorile. Canlı favori maçlar sık aralıklarla yenilenir; gol olunca haber verilir.")
+    img?.let { androidx.compose.foundation.Image(it, null, modifier) } ?: Box(modifier.background(Color(0xFF0E2340), CircleShape))
 }
 
 @Composable
 private fun MatchRow(m: Matches.Match, fav: Boolean, onStar: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(m.statusText(), color = if (m.live) Live else TextDim, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(46.dp))
+    val app = (androidx.compose.ui.platform.LocalContext.current.applicationContext as com.erhanyaman.sari.SariApp)
+    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(when (m.state) { "post" -> "MS"; else -> m.statusText() }, color = if (m.live) Live else TextDim, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(46.dp))
         Column(Modifier.weight(1f)) {
-            Row { Text(m.home, color = Color.White, modifier = Modifier.weight(1f), maxLines = 1); if (m.state != "pre") Text("${m.hs}", color = Color.White, fontWeight = FontWeight.Black) }
-            Row { Text(m.away, color = Color.White, modifier = Modifier.weight(1f), maxLines = 1); if (m.state != "pre") Text("${m.aws}", color = Color.White, fontWeight = FontWeight.Black) }
+            Row(verticalAlignment = Alignment.CenterVertically) { TeamLogo(app, m.homeLogo, Modifier.size(20.dp)); Text(m.home, color = Color.White, modifier = Modifier.weight(1f).padding(start = 6.dp), maxLines = 1); if (m.state != "pre") Text("${m.hs}", color = Color.White, fontWeight = FontWeight.Black) }
+            Row(verticalAlignment = Alignment.CenterVertically) { TeamLogo(app, m.awayLogo, Modifier.size(20.dp)); Text(m.away, color = Color.White, modifier = Modifier.weight(1f).padding(start = 6.dp), maxLines = 1); if (m.state != "pre") Text("${m.aws}", color = Color.White, fontWeight = FontWeight.Black) }
             if (m.goals.isNotEmpty()) Text(m.goals.joinToString("  ") { "⚽ ${it.minute} ${it.scorer}" }, color = TextDim, fontSize = 11.sp, maxLines = 2)
         }
         Icon(if (fav) Icons.Filled.Star else Icons.Outlined.StarBorder, "Favori", tint = if (fav) Color(0xFFFBBF24) else Color.White,

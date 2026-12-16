@@ -76,9 +76,20 @@ object LiveProtocol {
         .put("data", Base64.getEncoder().encodeToString(jpeg))
         .put("mimeType", "image/jpeg"))).toString()
 
-    fun toolResponse(items: List<Triple<String, String, JSONObject>>): String {
+    /** Konusmayi kesmeden calisan araclar: ses rengi ve ses efektleri. */
+    val SILENT_TOOLS = setOf("ses_degistir", "efekt", "deli_ses", "ozel_ses")
+
+    fun markAsync(decl: JSONArray): JSONArray {
+        for (i in 0 until decl.length()) decl.optJSONObject(i)?.let { if (it.optString("name") in SILENT_TOOLS) it.put("behavior", "NON_BLOCKING") }
+        return decl
+    }
+
+    fun toolResponse(items: List<Triple<String, String, JSONObject>>, async: Boolean = false): String {
         val arr = JSONArray()
-        items.forEach { (id, name, resp) -> arr.put(JSONObject().put("id", id).put("name", name).put("response", resp)) }
+        items.forEach { (id, name, resp) ->
+            if (async && name in SILENT_TOOLS) resp.put("scheduling", "SILENT")
+            arr.put(JSONObject().put("id", id).put("name", name).put("response", resp))
+        }
         return JSONObject().put("toolResponse", JSONObject().put("functionResponses", arr)).toString()
     }
 

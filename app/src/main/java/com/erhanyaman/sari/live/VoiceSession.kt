@@ -135,7 +135,7 @@ class VoiceSession(private val app: SariApp) {
     private val mic = Mic { buf, n, rms ->
         if (!client.setupDone) return@Mic
         // Yari-cift yonlu: asistan hoparlorden konusurken (ve hemen ardindaki yanki kuyrugunda) mikrofon gonderilmez
-        val muted = ((speakerMute || narrating) && player.audible) || app.clips.busy
+        val muted = ((speakerMute || narrating) && player.audible) || (narrating && speakerMute) || app.clips.busy
         _level.value = if (muted) _level.value else maxOf(rms, _level.value * 0.6f)
         if (!muted) client.send(LiveProtocol.audio(buf, n))
     }
@@ -319,7 +319,7 @@ class VoiceSession(private val app: SariApp) {
             val system = withContext(Dispatchers.IO) {
                 when { introChip != null -> oneShotPrompt ?: introPrompt(chip); r != null -> relayPrompt(chip, r.title); else -> systemPrompt(chip) }
             }
-            val tools = if (r != null) relayTools() else app.tools.declarations()
+            val tools = if (r != null) relayTools() else app.tools.declarations().let { if (asyncTools) LiveProtocol.markAsync(it) else it }
             val setup = LiveProtocol.setup(currentModel, chip.voice, system, if (introChip != null) null else tools, resumeHandle,
                 searchEnabled && r == null && introChip == null, vad = vadEnabled)
             player.volume = if (_soundOn.value) app.settings.assistantVolume else 0f
@@ -468,7 +468,7 @@ class VoiceSession(private val app: SariApp) {
                 scheduleThinking()
             }
             is LiveProtocol.Event.Audio -> {
-                thinkJob?.cancel()
+                thinkJob?.cancel(); endJob?.cancel(); lastModelAt = System.currentTimeMillis()
                 if (userBuf.isNotEmpty()) commitUser()
                 if (discardTurn) return
                 if (gate == false) return
@@ -477,6 +477,7 @@ class VoiceSession(private val app: SariApp) {
                 player.enqueue(e.pcm)
             }
             is LiveProtocol.Event.OutputText -> {
+                endJob?.cancel(); lastModelAt = System.currentTimeMillis()
                 if (userBuf.isNotEmpty()) commitUser()
                 asstBuf.append(e.text)
                 if (narrating && asstBuf.length in 40..400) app.ambience.storyHint(asstBuf.toString())
@@ -511,7 +512,7 @@ class VoiceSession(private val app: SariApp) {
                 commitUser(); commitAssistant()
                 gate = null; held.clear()
                 if (narrating) {
-                    if (Narration.wantsContinue(said) && continuations < 15) {
+                    if ((Narration.wantsContinue(said) || Narration.unfinished(said)) && continuations < 15) {
                         continuations++
                         app.scope.launch {
                             // Bu parcanin sesi bitmeden yeni parca istenir; bosluk olmasin diye hemen gonder
@@ -526,13 +527,15 @@ class VoiceSession(private val app: SariApp) {
             }
             LiveProtocol.Event.GenerationComplete -> Unit
             is LiveProtocol.Event.ToolCall -> {
-                setState(LiveState.THINKING)
+                endJob?.cancel(); lastModelAt = System.currentTimeMillis()
+                val silent = asyncTools && e.calls.all { it.name in LiveProtocol.SILENT_TOOLS }
+                if (!silent) setState(LiveState.THINKING)
                 discardTurn = false
                 val results = e.calls.map { c ->
                     if (c.name == "beyin") Triple(c.id, c.name, JSONObject().put("cevap", app.brain.answer(c.args.optString("metin").ifBlank { app.tools.lastUserUtterance })))
                     else Triple(c.id, c.name, app.tools.execute(c.name, c.args))
                 }
-                client.send(LiveProtocol.toolResponse(results))
+                client.send(LiveProtocol.toolResponse(results, asyncTools))
             }
             is LiveProtocol.Event.ToolCancel -> Unit
             is LiveProtocol.Event.GoAway -> app.logger.log("canli", "Sunucu bağlantıyı yenileyecek (${e.timeLeft}).")
@@ -564,7 +567,23 @@ class VoiceSession(private val app: SariApp) {
         return false
     }
 
+    /** Konusma bitti ama sunucu sira vermiyorsa (ortam gurultusu): ses akisini kapatip cevabi hemen baslat. */
+    @Volatile private var lastModelAt = 0L
+    private var endJob: kotlinx.coroutines.Job? = null
+    private fun scheduleTurnEnd() {
+        endJob?.cancel()
+        val at = System.currentTimeMillis()
+        endJob = app.scope.launch {
+            delay(1300)
+            if (lastModelAt < at && client.setupDone && (_state.value == LiveState.LISTENING || _state.value == LiveState.THINKING)) {
+                app.logger.log("canli", "Sıra verilmedi, ses akışı sonlandırıldı (hızlı cevap).")
+                client.send(LiveProtocol.audioStreamEnd())
+            }
+        }
+    }
+
     private fun scheduleThinking() {
+        scheduleTurnEnd()
         thinkJob?.cancel()
         thinkJob = app.scope.launch {
             delay(900)
@@ -662,6 +681,11 @@ class VoiceSession(private val app: SariApp) {
         if (!wanted) return
         when {
             !wasSetup && LiveProtocol.isAuthProblem(reason) -> fail("API anahtarı geçersiz veya yetkisiz. Ayarlar > Yapay Zekâ Bağlantıları'ndan kontrol edin.")
+            !wasSetup && asyncTools && code == 1007 && ("behavior" in reason.lowercase() || "non_blocking" in reason.lowercase() || "scheduling" in reason.lowercase()) -> {
+                app.logger.log("canli", "Eşzamansız araç desteklenmiyor, normal araçlarla bağlanılıyor.")
+                asyncTools = false
+                connect()
+            }
             !wasSetup && vadEnabled && code == 1007 && !LiveProtocol.isToolProblem(reason) -> {
                 app.logger.log("canli", "Hızlı konuşma algılama ayarı reddedildi, varsayılanla bağlanılıyor.")
                 vadEnabled = false
@@ -726,6 +750,8 @@ class VoiceSession(private val app: SariApp) {
         app.stopService(Intent(app, LiveService::class.java))
     }
 
+    /** Ses rengi/efekt araclari konusmayi durdurmadan (NON_BLOCKING, SILENT) calisir. */
+    @Volatile var asyncTools = true
     private val quotaTried = HashSet<String>()
     @Volatile private var modelOverride: String? = null
     private var liveModelsCache: List<String> = emptyList()

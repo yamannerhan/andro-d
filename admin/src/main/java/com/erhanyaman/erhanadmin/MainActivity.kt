@@ -46,8 +46,7 @@ private val Dim = Color(0xFF8FA3BF)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Gizli anahtarlar ekranda: ekran goruntusu/son uygulamalar onizlemesi engellenir
-        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+        // Ekran goruntusu alinabilir (yonetici istegi). Gizli anahtar alanlari yine maskeli gosterilir.
         val admin = Admin(this)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Blue, secondary = Gold, background = Bg, surface = Card, onPrimary = Color.White)) {
@@ -161,6 +160,7 @@ private fun Home(admin: Admin) {
         }
         Box(Modifier.fillMaxWidth().padding(horizontal = 40.dp).height(2.dp).background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color.Transparent, Blue, Gold, Blue, Color.Transparent))))
         UpdateBanner()
+        Dashboard(admin)
         ScrollableTabRow(tab, containerColor = Color.Transparent, contentColor = Gold, edgePadding = 8.dp, divider = {}) {
             tabs.forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t, fontSize = 13.sp, maxLines = 1, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal) }) }
         }
@@ -448,6 +448,7 @@ private fun CharacterTab(admin: Admin) {
             }
         }
     }
+    editId?.let { SoundManager(admin, it) }
 }
 
 @Composable
@@ -494,6 +495,30 @@ private fun RecordsTab(admin: Admin) {
                 Text(if (k.status == "active") "İptal et" else "Yeniden etkinleştir", color = if (k.status == "active") Red else Gold)
             }
         }
+    }
+}
+
+@Composable
+private fun Dashboard(admin: Admin) {
+    var devs by remember { mutableStateOf<List<Admin.Device>?>(null) }
+    LaunchedEffect(Unit) { devs = runCatching { admin.devices(admin.usage()) }.getOrNull() }
+    val issued = remember { admin.issued() }
+    val week = System.currentTimeMillis() - 7 * 86_400_000L
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        StatTile("📱", devs?.size?.toString() ?: "…", "Cihaz", Blue, Modifier.weight(1f))
+        StatTile("🟢", devs?.count { it.lastSeen > week }?.toString() ?: "…", "Aktif (7 gün)", Color(0xFF22E36B), Modifier.weight(1f))
+        StatTile("👑", devs?.count { it.premium }?.toString() ?: "…", "Premium", RealGold, Modifier.weight(1f))
+        StatTile("🔑", issued.size.toString(), "Kod", Gold, Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun StatTile(icon: String, value: String, label: String, color: Color, modifier: Modifier) {
+    Column(modifier.background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(color.copy(alpha = 0.18f), Card)), RoundedCornerShape(16.dp))
+        .border(1.dp, color.copy(alpha = 0.7f), RoundedCornerShape(16.dp)).padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(icon, fontSize = 16.sp)
+        Text(value, color = Color.White, fontWeight = FontWeight.Black, fontSize = 20.sp)
+        Text(label, color = Dim, fontSize = 10.sp, maxLines = 1)
     }
 }
 
@@ -564,14 +589,21 @@ private fun DevicesTab(admin: Admin) {
 }
 
 @Composable
-private fun SoundsTab(admin: Admin) {
+private fun SoundsTab(admin: Admin) = SoundManager(admin, null)
+
+/** Karakter seslerini ekle / sil / degistir; giris sesi her karakter icin tek. fixedChip verilirse yalnizca o karakter. */
+@Composable
+private fun SoundManager(admin: Admin, fixedChip: String?) {
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
     var list by remember { mutableStateOf<List<Registry.SoundRow>>(emptyList()) }
     var msg by remember { mutableStateOf("") }
     var chip by remember { mutableIntStateOf(0) }
+    var kind by remember { mutableIntStateOf(0) } // 0 efekt, 1 giris sesi
     var label by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var replace by remember { mutableStateOf<Registry.SoundRow?>(null) }
+    val chipId = fixedChip ?: Crypto.CHIPS[chip]
     fun reload() = scope.launch { runCatching { admin.sounds() }.onSuccess { list = it }.onFailure { msg = it.message ?: "" } }
     LaunchedEffect(Unit) { reload() }
     val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
@@ -580,27 +612,35 @@ private fun SoundsTab(admin: Admin) {
         val nameGuess = runCatching { ctx.contentResolver.query(uri, null, null, null, null)?.use { c -> c.moveToFirst(); c.getString(c.getColumnIndexOrThrow(android.provider.OpenableColumns.DISPLAY_NAME)) } }.getOrNull().orEmpty()
         if (bytes == null) { msg = "Dosya okunamadı."; return@rememberLauncherForActivityResult }
         busy = true
+        val r = replace
         scope.launch {
-            runCatching { admin.uploadSound(Crypto.CHIPS[chip], label.ifBlank { nameGuess.substringBeforeLast('.') }, bytes, nameGuess.substringAfterLast('.', "mp3")) }
-                .onSuccess { msg = "✓ Ses yüklendi; kullanıcılara birkaç dakika içinde iner."; label = ""; reload() }.onFailure { msg = it.message ?: "Hata" }
+            runCatching {
+                admin.uploadSound(r?.chip ?: chipId, label.ifBlank { r?.label ?: nameGuess.substringBeforeLast('.') }, bytes, nameGuess.substringAfterLast('.', "mp3"),
+                    r?.kind ?: if (kind == 1) "giris" else "efekt", r?.id)
+            }.onSuccess { msg = if (r != null) "✓ Ses değiştirildi." else "✓ Ses yüklendi; kullanıcılara birkaç dakika içinde iner."; label = ""; replace = null; reload() }
+                .onFailure { msg = it.message ?: "Hata" }
             busy = false
         }
     }
     Box2 {
-        Text("🔊 Karakter sesleri", color = Gold, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-        Text("MP3/OGG/WAV ses efekti yükle (en fazla 1,5 MB). Seçtiğin karakter konuşurken bu sesi yerinde çalar. \"Tüm karakterler\" seçersen hepsi kullanabilir.", color = Dim, fontSize = 13.sp)
-        Text("Karakter", color = Color.White)
-        Chips(Crypto.CHIP_NAMES, chip) { chip = it }
-        Field(label, "Sesin adı (örn. Davul, Alkış, Korna)", { label = it.take(40) })
-        Button(enabled = !busy, onClick = { pick.launch(arrayOf("audio/*")) }) { Text(if (busy) "Yükleniyor…" else "Ses dosyası seç ve yükle") }
+        Text(if (fixedChip == null) "🔊 Karakter sesleri" else "🔊 Bu karakterin sesleri", color = Gold, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+        Text("MP3/OGG/WAV (en fazla 1,5 MB). Efekt: karakter konuşurken yerinde çalar. Giriş sesi: karaktere geçilince çalar (her karakterde bir tane; yenisi eskisinin yerine geçer).", color = Dim, fontSize = 13.sp)
+        if (fixedChip == null) { Text("Karakter", color = Color.White); Chips(Crypto.CHIP_NAMES, chip) { chip = it } }
+        Chips(listOf("🎵 Efekt", "🚪 Giriş sesi"), kind) { kind = it }
+        Field(label, "Sesin adı (örn. Davul, Kitap sayfası)", { label = it.take(40) })
+        Button(enabled = !busy, onClick = { replace = null; pick.launch(arrayOf("audio/*")) }) { Text(if (busy) "Yükleniyor…" else "Ses dosyası seç ve yükle") }
         if (msg.isNotBlank()) Text(msg, color = if (msg.startsWith("✓")) Color(0xFF6BE38A) else Red)
     }
-    if (list.isEmpty()) Text("Henüz yüklenmiş ses yok.", color = Dim)
-    list.forEach { snd ->
+    val shown = list.filter { fixedChip == null || it.chip == fixedChip }
+    if (shown.isEmpty()) Text("Henüz yüklenmiş ses yok.", color = Dim)
+    shown.forEach { snd ->
         Box2 {
-            Text("🔊 ${snd.label}", color = Color.White, fontWeight = FontWeight.SemiBold)
-            Text("${Crypto.CHIP_NAMES.getOrElse(Crypto.CHIPS.indexOf(snd.chip)) { "Tüm karakterler" }} · ${snd.size / 1024} KB · ${snd.id}", color = Dim, fontSize = 12.sp)
-            TextButton(onClick = { scope.launch { runCatching { admin.deleteSound(snd.id) }.onSuccess { reload() }.onFailure { msg = it.message ?: "" } } }) { Text("Sil", color = Red) }
+            Text((if (snd.kind == "giris") "🚪 " else "🔊 ") + snd.label, color = Color.White, fontWeight = FontWeight.SemiBold)
+            Text("${Crypto.CHIP_NAMES.getOrElse(Crypto.CHIPS.indexOf(snd.chip)) { "Tüm karakterler" }} · ${if (snd.kind == "giris") "Giriş sesi" else "Efekt"} · ${snd.size / 1024} KB", color = Dim, fontSize = 12.sp)
+            Row {
+                TextButton(enabled = !busy, onClick = { replace = snd; pick.launch(arrayOf("audio/*")) }) { Text("Değiştir", color = Gold) }
+                TextButton(onClick = { scope.launch { runCatching { admin.deleteSound(snd.id) }.onSuccess { msg = "✓ Silindi."; reload() }.onFailure { msg = it.message ?: "" } } }) { Text("Sil", color = Red) }
+            }
         }
     }
 }

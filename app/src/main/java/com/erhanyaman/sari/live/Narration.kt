@@ -16,7 +16,16 @@ object Narration {
         val n = TurkishText.normalize(text)
         if (Regex("\\bkisa(ca)?\\b").containsMatchIn(n)) return false
         val tell = Regex("\\b(anlat\\w*|oku|okur musun|okuyabilir misin)\\b").containsMatchIn(n)
-        return (tell && STORY.any { n.contains(it) }) || n.contains("uzun anlat") || n.contains("uzun uzun") || n.contains("detayli anlat") || n.contains("bastan sona")
+        return (tell && STORY.any { n.contains(it) }) || n.contains("uzun anlat") || n.contains("uzun uzun") || n.contains("detayli anlat") || n.contains("bastan sona") ||
+            n.contains("uzun bir") || n.contains("hikaye anlat") || n.contains("masal anlat") || (tell && n.contains("uzun"))
+    }
+
+    /** Uzun anlatimda cevap kapanis cumlesi olmadan bittiyse yarida kalmistir: devam ettirilir. */
+    fun unfinished(said: String): Boolean {
+        if (said.length < 250) return false
+        val tail = TurkishText.normalize(said.takeLast(120))
+        val closed = listOf("bitti", "sona erdi", "son buldu", "masalimiz", "hikayemiz", "gokten uc elma", "yediler ictiler", "iyi geceler", "baska bir hikaye", "ister misin", "nasil buldun").any { tail.contains(it) }
+        return !closed
     }
 
     fun wantsContinue(said: String): Boolean {

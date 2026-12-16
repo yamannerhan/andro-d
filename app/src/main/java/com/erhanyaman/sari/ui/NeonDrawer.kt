@@ -96,6 +96,7 @@ fun NeonDrawer(vm: MainViewModel, nav: Nav, activity: com.erhanyaman.sari.MainAc
                         Text(" · ${chip.title}", color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
+                TurkishFlag(Modifier.align(Alignment.Top).padding(top = 4.dp).size(30.dp, 20.dp))
             }
             NeonDivider(Modifier.padding(vertical = 10.dp))
             // --- Kaydirilabilir icerik (alt sabit alanin arkasinda kalmaz)
@@ -181,5 +182,26 @@ private fun BottomKey(icon: ImageVector, label: String, tint: Color, modifier: M
             Icon(icon, label, tint = tint, modifier = Modifier.size(19.dp))
         }
         Text(label, color = Color.White, fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp))
+    }
+}
+
+/** Kucuk Turk bayragi (olculer resmi orana yakin: hilal ve yildiz). */
+@Composable
+fun TurkishFlag(modifier: Modifier) {
+    androidx.compose.foundation.Canvas(modifier.shadow(6.dp, RoundedCornerShape(3.dp), spotColor = Color(0xFFE30A17)).clip(RoundedCornerShape(3.dp))) {
+        val w = size.width; val h = size.height
+        drawRect(Color(0xFFE30A17))
+        val cx = w * 0.36f; val cy = h / 2
+        drawCircle(Color.White, h * 0.25f, androidx.compose.ui.geometry.Offset(cx, cy))
+        drawCircle(Color(0xFFE30A17), h * 0.20f, androidx.compose.ui.geometry.Offset(cx + h * 0.0625f, cy))
+        val sx = cx + h * 0.333f; val r1 = h * 0.125f; val r2 = r1 * 0.38f
+        val p = androidx.compose.ui.graphics.Path()
+        for (i in 0 until 10) { // bir ucu hilale (sola) bakan bes koseli yildiz
+            val ang = Math.toRadians(180.0 + i * 36.0)
+            val rr = if (i % 2 == 0) r1 else r2
+            val x = sx + (rr * kotlin.math.cos(ang)).toFloat(); val y = cy + (rr * kotlin.math.sin(ang)).toFloat()
+            if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
+        }
+        p.close(); drawPath(p, Color.White)
     }
 }

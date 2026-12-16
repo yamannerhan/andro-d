@@ -45,16 +45,18 @@ object Registry {
         return pretty(o)
     }
 
-    data class SoundRow(val id: String, val chip: String, val label: String, val file: String, val size: Long)
+    data class SoundRow(val id: String, val chip: String, val label: String, val file: String, val size: Long, val kind: String = "efekt")
     fun sounds(text: String): List<SoundRow> {
         val a = obj(text).optJSONArray("sounds") ?: return emptyList()
         return (0 until a.length()).mapNotNull { a.optJSONObject(it) }.filter { it.optString("status", "active") == "active" }
-            .map { SoundRow(it.optString("id"), it.optString("chip", "*"), it.optString("label"), it.optString("file"), it.optLong("size")) }
+            .map { SoundRow(it.optString("id"), it.optString("chip", "*"), it.optString("label"), it.optString("file"), it.optLong("size"), it.optString("kind", "efekt")) }
     }
-    fun addSound(text: String, id: String, chip: String, label: String, file: String, size: Long): String {
+    fun addSound(text: String, id: String, chip: String, label: String, file: String, size: Long, kind: String = "efekt"): String {
         val o = obj(text)
         val a = o.optJSONArray("sounds") ?: JSONArray().also { o.put("sounds", it) }
-        a.put(JSONObject().put("id", id).put("chip", chip).put("label", label).put("file", file).put("size", size).put("status", "active").put("created", today()))
+        // Karakterin tek giris sesi olur: yenisi eskisinin yerine gecer
+        if (kind == "giris") for (i in a.length() - 1 downTo 0) a.optJSONObject(i)?.let { if (it.optString("chip") == chip && it.optString("kind") == "giris") a.remove(i) }
+        a.put(JSONObject().put("id", id).put("chip", chip).put("label", label).put("file", file).put("size", size).put("kind", kind).put("status", "active").put("created", today()))
         return pretty(o)
     }
     fun removeSound(text: String, id: String): String {

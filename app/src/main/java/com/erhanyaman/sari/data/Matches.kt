@@ -157,8 +157,7 @@ object Matches {
     }
 
     suspend fun fetch(app: SariApp, league: String, day: String = dayKey()): List<Match>? = withContext(Dispatchers.IO) {
-        val key = afKey(app)
-        if (key != null && afRemaining.value != 0) afDay(app, key, day)?.let { all -> return@withContext all.filter { it.league == league } }
+        // Kaynak: ESPN herkese acik skor servisi (anahtarsiz). Hata olursa null doner, uygulama cokmez.
         espn(app, league, day)
     }
 
@@ -168,6 +167,23 @@ object Matches {
                 .use { if (it.isSuccessful) parse(league, it.body!!.string()).map { m -> m.copy(day = day) } else null }
         }.getOrNull()
     }
+
+    /** ESPN'de gercekten verisi olan ligler (kapsam disindakiler gosterilmez). 6 saat onbellek. */
+    private var avail: List<League> = emptyList(); private var availAt = 0L
+    suspend fun availableLeagues(app: SariApp): List<League> = withContext(Dispatchers.IO) { kotlinx.coroutines.coroutineScope {
+        if (avail.isNotEmpty() && System.currentTimeMillis() - availAt < 6 * 3600_000L) return@coroutineScope avail
+        val ok = LEAGUES.map { lg ->
+            kotlinx.coroutines.async {
+                runCatching {
+                    app.http.newCall(Request.Builder().url("https://site.api.espn.com/apis/site/v2/sports/soccer/${lg.id}/scoreboard").build()).execute()
+                        .use { r -> r.isSuccessful && (JSONObject(r.body!!.string()).optJSONArray("leagues")?.length() ?: 0) > 0 }
+                }.getOrDefault(false)
+            }
+        }.map { it.await() }
+        val l = LEAGUES.filterIndexed { i, _ -> ok[i] }
+        if (l.isNotEmpty()) { avail = l; availAt = System.currentTimeMillis() }
+        l
+    } }
 
     // ---- Favoriler
     fun favorites(app: SariApp): Set<String> = app.settings.raw.getStringSet("match_favs", emptySet())!!.toSet()
@@ -198,7 +214,7 @@ object Matches {
         if (favs.isEmpty()) { favMatches.value = emptyList(); return false }
         val afFavs = favs.filter { it.substringAfter('|').startsWith("af") }
         val espnFavs = favs - afFavs.toSet()
-        val key = afKey(app)
+        val key: String? = null // API-Football devre disi: ucretsiz plan guncel sezonu vermiyor
         if (afFavs.isNotEmpty() && key != null && System.currentTimeMillis() - afLastIds > 75_000L) {
             afLastIds = System.currentTimeMillis()
             withContext(Dispatchers.IO) { afGet(app, key, "/fixtures?ids=" + afFavs.take(20).joinToString("-") { it.substringAfter("|af") }) }?.let { afFavResult = parseAf(it) }
