@@ -464,6 +464,7 @@ private fun InboxPanel(vm: MainViewModel, box: String, nav: Nav, onDismiss: () -
                 if (list.isNotEmpty()) TextButton(onClick = { app.inbox.clear(box) }) { Text("Temizle", color = GoldWarm) }
             }
             HorizontalDivider(color = Color(0x44F7B548))
+            if (box == "mesaj") Box(Modifier.padding(vertical = 8.dp)) { PinnedCampaign(app) }
             if (list.isEmpty()) Text(if (box == "mesaj") "Yeni mesaj yok." else "Yeni bildirim yok.", color = Color(0xFFB9AE9F), modifier = Modifier.padding(vertical = 18.dp))
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 list.forEach { it -> InboxRow(it, fmt) { action ->

@@ -4,6 +4,7 @@ import com.erhanyaman.sari.BuildConfig
 import com.erhanyaman.sari.SariApp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import okhttp3.Request
 import org.json.JSONObject
 import java.io.File
@@ -13,7 +14,7 @@ import java.io.File
  * Dosyalar bir kez indirilip cihazda saklanir; karakter 'ozel_ses' araciyla calar.
  */
 object Sounds {
-    data class Item(val id: String, val chip: String, val label: String, val file: String, val size: Long, val kind: String = "efekt")
+    data class Item(val id: String, val chip: String, val label: String, val file: String, val size: Long, val kind: String = "efekt", val mood: String = "")
 
     fun parse(json: String?): List<Item> = runCatching {
         val a = JSONObject(json ?: "").optJSONArray("sounds") ?: return emptyList()
@@ -21,19 +22,29 @@ object Sounds {
             val o = a.getJSONObject(i)
             val f = o.optString("file")
             if (f.isBlank() || f.contains("..") || o.optString("status", "active") != "active") null
-            else Item(o.optString("id"), o.optString("chip", "*"), o.optString("label"), f, o.optLong("size"), o.optString("kind", "efekt"))
+            else Item(o.optString("id"), o.optString("chip", "*"), o.optString("label"), f, o.optLong("size"), o.optString("kind", "efekt"), o.optString("mood"))
         }
     }.getOrDefault(emptyList())
 
     fun list(app: SariApp): List<Item> = parse(app.settings.raw.getString("sounds_json", ""))
     fun forChip(app: SariApp, chip: String) = list(app).filter { it.kind != "giris" && (it.chip == chip || it.chip == "*") && local(app, it).exists() }
     /** Yoneticinin bu karakter icin yukledigi giris sesi (en yenisi). */
-    fun introFor(app: SariApp, chip: String): File? = list(app).lastOrNull { it.kind == "giris" && it.chip == chip }?.let { local(app, it) }?.takeIf { it.exists() }
+    fun introFor(app: SariApp, chip: String): File? {
+        val l = list(app).filter { it.kind == "giris" }
+        val item = l.lastOrNull { it.chip == chip } ?: l.lastOrNull { it.chip == "*" } ?: return null
+        val f = local(app, item)
+        if (!f.exists()) app.scope.launch { sync(app) } // henuz inmediyse bir sonraki geciste hazir olsun
+        return f.takeIf { it.exists() }
+    }
     fun local(app: SariApp, it: Item) = File(File(app.filesDir, "sounds"), it.file.substringAfterLast('/'))
 
     suspend fun sync(app: SariApp) = withContext(Dispatchers.IO) {
         val repo = BuildConfig.LICENSE_REPO
+        // Once raw (GitHub API'nin saatlik 60 istek siniri yok), olmazsa API
         val body = runCatching {
+            app.http.newCall(Request.Builder().url("https://raw.githubusercontent.com/$repo/main/sounds.json?t=${System.currentTimeMillis() / 60_000}").build()).execute()
+                .use { r -> if (r.isSuccessful) r.body?.string() else if (r.code == 404) "" else null }
+        }.getOrNull() ?: runCatching {
             app.http.newCall(Request.Builder().url("https://api.github.com/repos/$repo/contents/sounds.json")
                 .header("Accept", "application/vnd.github.raw+json").header("User-Agent", "ERHAN-AI-Android").build()).execute()
                 .use { r -> if (r.isSuccessful) r.body?.string() else if (r.code == 404) "" else null }

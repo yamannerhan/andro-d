@@ -154,7 +154,8 @@ class GeminiClient(
                     // Kota dolunca ayri kotasi olan yedek modele gecilir (kullaniciya kota yazisi gosterilmez)
                     "kota" -> { quotaHit[model] = System.currentTimeMillis(); nextModel(model)?.let { model = it; logger.log("gemini", "Kota: $it modeline geçildi") } }
                     "bos" -> if (e.message?.contains("güvenlik") == true) throw e
-                    "bilinmeyen" -> if (useSearch && attempt == 0) { body.remove("tools") } else throw e
+                    // Arama araci bu modelde desteklenmiyorsa aramasiz dene; yine olmazsa baska modele gec
+                    "bilinmeyen", "sunucu" -> if (body.has("tools")) body.remove("tools") else nextModel(model)?.let { model = it } ?: if (e.kind == "bilinmeyen") throw e else Unit
                 }
             } catch (e: java.io.IOException) {
                 logger.log("gemini", "BAĞLANTI ${e.message} (deneme ${attempt + 1})")
@@ -162,7 +163,8 @@ class GeminiClient(
             }
             delay(listOf(700L, 1500L, 3000L, 0L)[attempt])
         }
-        throw last ?: GeminiException("bilinmeyen", "Yapay zekâ şu an cevap veremedi, tekrar dene.")
+        throw last?.let { if (it.message.orEmpty().any { c -> c in "abcdefghijklmnopqrstuvwxyz" } && it.message.orEmpty().contains(" the ", true)) GeminiException(it.kind, "Yapay zekâ şu an cevap veremedi, birazdan tekrar dene.") else it }
+            ?: GeminiException("bilinmeyen", "Yapay zekâ şu an cevap veremedi, tekrar dene.")
     }
 
     /** Gorsel uretimi: API'deki "image" ciktili Gemini modeliyle (ucretsiz katmanda kapali olabilir). */
@@ -196,10 +198,10 @@ class GeminiClient(
         return when {
             code == 400 && msg.contains("API key", true) -> GeminiException("anahtar", "API anahtarı geçersiz.")
             code == 401 || code == 403 -> GeminiException("anahtar", "Yetkilendirme hatası (anahtar veya izin): $msg")
-            code == 404 || msg.contains("no longer available", true) || (msg.contains("not found", true) && msg.contains("model", true)) -> GeminiException("model", "Yapay zekâ modeli yenileniyor, lütfen tekrar dene.")
+            code == 404 || msg.contains("no longer available", true) -> GeminiException("model", "Yapay zekâ modeli yenileniyor, lütfen tekrar dene.")
             code == 429 -> GeminiException("kota", "Yapay zekâ şu an çok yoğun, birkaç saniye içinde tekrar dene.")
             code >= 500 -> GeminiException("sunucu", "Yapay zekâ sunucusu geçici hata verdi ($code).")
-            else -> GeminiException("bilinmeyen", "Yapay zekâ hatası $code: $msg")
+            else -> GeminiException("bilinmeyen", "Yapay zekâ isteği tamamlanamadı ($code).").also { logger.log("gemini", "Ham hata $code: ${msg.take(300)}") }
         }
     }
 

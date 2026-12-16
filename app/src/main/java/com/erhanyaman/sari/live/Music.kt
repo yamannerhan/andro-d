@@ -81,8 +81,8 @@ class Music(private val app: SariApp) {
 
     // ---- Hikaye fonu (ayri calar, varsayilan %10)
     private var bg: ExoPlayer? = null
-    fun playBackground(t: Audius.Track) {
-        if (!app.settings.storyMusic) return
+    fun playBackground(t: Audius.Track, force: Boolean = false) {
+        if (!app.settings.storyMusic && !force) return
         stopBackground()
         bg = ExoPlayer.Builder(app).build().apply {
             setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), false)

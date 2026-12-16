@@ -176,6 +176,7 @@ fun StorePage(vm: MainViewModel, nav: Nav) {
     LaunchedEffect(Unit) { runCatching { app.feed.syncStore() } }
     val cfg = remember(tick) { StoreConfig.parse(app.settings.storeConfig) }
     val premium = remember(tick) { Themes.premium(app) }
+    PinnedCampaign(app)
     // --- Kahraman alani
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
         .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF3B2A06), Color(0xFF0A1A33), Color(0xFF041127))))
@@ -265,6 +266,28 @@ fun StorePage(vm: MainViewModel, nav: Nav) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Lisans gir", color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).background(SBlue, RoundedCornerShape(12.dp)).clickable { nav.go("page:license") }.padding(10.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             Text("Promosyon kodu", color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).border(1.dp, SCyan, RoundedCornerShape(12.dp)).clickable { nav.go("page:promo") }.padding(10.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+    }
+}
+
+
+/** Sabit kampanya mesaji (Magaza ve mesaj kutusunun en ustunde). Yonetici metni Magaza ayarlarindan degistirir. */
+@Composable
+fun PinnedCampaign(app: com.erhanyaman.sari.SariApp) {
+    val ctx = LocalContext.current
+    val tick by app.settings.changes.collectAsState()
+    val cfg = remember(tick) { StoreConfig.parse(app.settings.storeConfig) }
+    if (cfg.pinTitle.isBlank()) return
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF3B2A06), Color(0xFF0B2140))))
+        .border(1.5.dp, SGold, RoundedCornerShape(18.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("📌", fontSize = 16.sp); Text(" " + cfg.pinTitle, color = SGold, fontWeight = FontWeight.Black, fontSize = 16.sp)
+        }
+        Text(cfg.pinBody, color = Color.White, fontSize = 14.sp, lineHeight = 19.sp)
+        if (cfg.whatsapp.isNotBlank()) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(WaGreen)
+            .clickable { openWhatsApp(ctx, cfg.whatsapp, "Merhaba, EROAİ hakkındaki görüşüm: \n\n(Ekran görüntülerini ekliyorum.) Cihaz kimliğim: ${app.settings.installId}") }.padding(10.dp),
+            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            Text("WhatsApp'tan gönder", color = Color.White, fontWeight = FontWeight.Bold)
         }
     }
 }

@@ -11,6 +11,13 @@ object Universe {
         Host("selim", "GECE KUŞU SELİM", "Charon", 0.95f, 0.96f, "Gece kuşağının derin, kadife sesli, sakin erkek sunucusu SELİM'sin."),
         Host("zeynep", "ZEYNEP", "Kore", 1f, 1.02f, "Spor ve gündem bültenlerini sunan kararlı, net sesli kadın spiker ZEYNEP'sin."),
     )
+    /** Karakterlere uyumlu fon muzigi aramasi (Audius). */
+    fun fonFor(chip: String): String = when (chip) {
+        "dede" -> "turkish ney instrumental"; "falci" -> "mystical ambient instrumental"; "fm" -> "upbeat instrumental"; "deli" -> "funny circus music"
+        "sporcu" -> "workout motivation instrumental"; "doktor", "furkan" -> "calm piano"; "cocuk" -> "kids playful instrumental"; "lina" -> "french cafe accordion"
+        "ogretmen", "teknoloji" -> "lofi study beats"; else -> "calm ambient instrumental"
+    }
+
     fun host(id: String) = FM_HOSTS.firstOrNull { it.id == id } ?: FM_HOSTS[0]
     fun nextHost(cur: String) = FM_HOSTS[(FM_HOSTS.indexOfFirst { it.id == cur } + 1).mod(FM_HOSTS.size)]
 

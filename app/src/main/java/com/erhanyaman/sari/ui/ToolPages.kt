@@ -139,7 +139,7 @@ private fun SearchTool(vm: MainViewModel, product: Boolean) {
                     val r = vm.app.gemini.generate(sys, listOf(GeminiClient.Turn("user", q)), useSearch = true, temperature = 0.3)
                     j.result = r.text + if (r.sources.isEmpty()) "\n\n⚠️ Web kaynağı döndürülmedi; bilgiler güncel olmayabilir." else "\n\nAraştırma zamanı: $date"
                     j.sources = r.sources
-                } catch (e: Exception) { j.error = (e.message ?: "Hata") + " (Araştırma için yapay zekâ anahtarı gerekir.)" }
+                } catch (e: Exception) { j.error = e.message ?: "Araştırma şu an yapılamadı, tekrar dene." }
                 j.busy = false
             }
         }) { Text(if (product) "Karşılaştır" else "Araştır") }

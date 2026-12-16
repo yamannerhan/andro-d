@@ -600,6 +600,8 @@ private fun SoundManager(admin: Admin, fixedChip: String?) {
     var msg by remember { mutableStateOf("") }
     var chip by remember { mutableIntStateOf(0) }
     var kind by remember { mutableIntStateOf(0) } // 0 efekt, 1 giris sesi
+    val moods = listOf("Genel", "Komedi", "Duygusal", "Hüzün", "Sevinç", "Korku", "Heyecan", "Şaşkınlık", "Romantik", "Gerilim", "Alkış", "Geçiş")
+    var mood by remember { mutableIntStateOf(0) }
     var label by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var replace by remember { mutableStateOf<Registry.SoundRow?>(null) }
@@ -616,7 +618,7 @@ private fun SoundManager(admin: Admin, fixedChip: String?) {
         scope.launch {
             runCatching {
                 admin.uploadSound(r?.chip ?: chipId, label.ifBlank { r?.label ?: nameGuess.substringBeforeLast('.') }, bytes, nameGuess.substringAfterLast('.', "mp3"),
-                    r?.kind ?: if (kind == 1) "giris" else "efekt", r?.id)
+                    r?.kind ?: if (kind == 1) "giris" else "efekt", r?.id, r?.mood ?: if (mood == 0) "" else moods[mood].lowercase(java.util.Locale("tr")))
             }.onSuccess { msg = if (r != null) "✓ Ses değiştirildi." else "✓ Ses yüklendi; kullanıcılara birkaç dakika içinde iner."; label = ""; replace = null; reload() }
                 .onFailure { msg = it.message ?: "Hata" }
             busy = false
@@ -626,7 +628,8 @@ private fun SoundManager(admin: Admin, fixedChip: String?) {
         Text(if (fixedChip == null) "🔊 Karakter sesleri" else "🔊 Bu karakterin sesleri", color = Gold, fontWeight = FontWeight.Bold, fontSize = 17.sp)
         Text("MP3/OGG/WAV (en fazla 1,5 MB). Efekt: karakter konuşurken yerinde çalar. Giriş sesi: karaktere geçilince çalar (her karakterde bir tane; yenisi eskisinin yerine geçer).", color = Dim, fontSize = 13.sp)
         if (fixedChip == null) { Text("Karakter", color = Color.White); Chips(Crypto.CHIP_NAMES, chip) { chip = it } }
-        Chips(listOf("🎵 Efekt", "🚪 Giriş sesi"), kind) { kind = it }
+        Chips(listOf("🎵 Efekt", "🚪 Giriş / geçiş sesi"), kind) { kind = it }
+        if (kind == 0) { Text("Duygu / tür (karakter konuşmanın duygusuna göre seçer)", color = Color.White, fontSize = 13.sp); Chips(moods, mood) { mood = it } }
         Field(label, "Sesin adı (örn. Davul, Kitap sayfası)", { label = it.take(40) })
         Button(enabled = !busy, onClick = { replace = null; pick.launch(arrayOf("audio/*")) }) { Text(if (busy) "Yükleniyor…" else "Ses dosyası seç ve yükle") }
         if (msg.isNotBlank()) Text(msg, color = if (msg.startsWith("✓")) Color(0xFF6BE38A) else Red)
@@ -636,7 +639,7 @@ private fun SoundManager(admin: Admin, fixedChip: String?) {
     shown.forEach { snd ->
         Box2 {
             Text((if (snd.kind == "giris") "🚪 " else "🔊 ") + snd.label, color = Color.White, fontWeight = FontWeight.SemiBold)
-            Text("${Crypto.CHIP_NAMES.getOrElse(Crypto.CHIPS.indexOf(snd.chip)) { "Tüm karakterler" }} · ${if (snd.kind == "giris") "Giriş sesi" else "Efekt"} · ${snd.size / 1024} KB", color = Dim, fontSize = 12.sp)
+            Text("${Crypto.CHIP_NAMES.getOrElse(Crypto.CHIPS.indexOf(snd.chip)) { "Tüm karakterler" }} · ${if (snd.kind == "giris") "Giriş sesi" else "Efekt"}${if (snd.mood.isNotBlank()) " · " + snd.mood else ""} · ${snd.size / 1024} KB", color = Dim, fontSize = 12.sp)
             Row {
                 TextButton(enabled = !busy, onClick = { replace = snd; pick.launch(arrayOf("audio/*")) }) { Text("Değiştir", color = Gold) }
                 TextButton(onClick = { scope.launch { runCatching { admin.deleteSound(snd.id) }.onSuccess { msg = "✓ Silindi."; reload() }.onFailure { msg = it.message ?: "" } } }) { Text("Sil", color = Red) }
@@ -651,11 +654,13 @@ private fun StoreTab(admin: Admin) {
     var wa by remember { mutableStateOf("") }
     var waText by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
+    var pinT by remember { mutableStateOf("") }
+    var pinB by remember { mutableStateOf("") }
     val plans = remember { mutableStateListOf<Store.Plan>() }
     var busy by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
-    fun fill(c: Store.Config) { wa = c.whatsapp; waText = c.waText; note = c.note; plans.clear(); plans.addAll(c.plans); loaded = true }
+    fun fill(c: Store.Config) { wa = c.whatsapp; waText = c.waText; note = c.note; pinT = c.pinTitle; pinB = c.pinBody; plans.clear(); plans.addAll(c.plans); loaded = true }
     LaunchedEffect(Unit) { runCatching { admin.store() }.onSuccess { fill(it) }.onFailure { fill(Store.DEFAULT); msg = "Okunamadı, varsayılanlar gösteriliyor: ${it.message}" } }
     if (!loaded) { Text("Yükleniyor…", color = Dim); return }
     Box2 {
@@ -665,6 +670,13 @@ private fun StoreTab(admin: Admin) {
         if (wa.isNotBlank()) Text("Kaydedilecek: +${Store.cleanNumber(wa)}", color = Dim, fontSize = 12.sp)
         Field(waText, "Hazır mesaj", { waText = it.take(200) })
         if (wa.isNotBlank()) OutlinedButton(onClick = { wa = "" }) { Text("Numarayı sil") }
+    }
+    Box2 {
+        Text("📌 Sabit kampanya mesajı", color = Gold, fontWeight = FontWeight.Bold)
+        Text("EROAİ'de Mağaza'nın ve mesaj kutusunun en üstünde sabit durur; altında WhatsApp'tan gönder düğmesi olur. Başlığı boş bırakırsan gizlenir.", color = Dim, fontSize = 13.sp)
+        Text("Not: Google Play, puan/yorum karşılığında ödül vermeyi yasaklar; ödülü yorum veya 5 yıldıza bağlama.", color = RealGold, fontSize = 12.sp)
+        Field(pinT, "Başlık", { pinT = it.take(60) })
+        Field(pinB, "Mesaj", { pinB = it.take(400) }, lines = 3)
     }
     Box2 {
         Text("Premium paketleri", color = Gold, fontWeight = FontWeight.Bold)
@@ -687,7 +699,7 @@ private fun StoreTab(admin: Admin) {
     Button(enabled = !busy, onClick = {
         busy = true; msg = ""
         scope.launch {
-            runCatching { admin.saveStore(Store.Config(wa, waText, plans.toList(), note)) }
+            runCatching { admin.saveStore(Store.Config(wa, waText, plans.toList(), note, pinT, pinB)) }
                 .onSuccess { msg = "Kaydedildi ✓ Kullanıcılara birkaç dakika içinde gider." }.onFailure { msg = it.message ?: "Hata" }
             busy = false
         }

@@ -176,12 +176,14 @@ class ToolBox(private val app: SariApp) {
                 mapOf("stil" to ("STRING" to "Ses rengi")), listOf("stil"), mapOf("stil" to Universe.VOICE_STYLES.keys.toList())))
             .apply {
                 val own = com.erhanyaman.sari.data.Sounds.forChip(app, app.chips.active.value.id)
-                if (own.isNotEmpty()) put(fn("ozel_ses", "Yöneticinin bu karaktere yüklediği özel ses efektlerini çalar: " + own.joinToString(", ") { "${it.id} (${it.label})" } + ". Yerinde ve tekrarsız kullan; ses çalarken konuşma.",
+                if (own.isNotEmpty()) put(fn("ozel_ses", "Yöneticinin bu karaktere yüklediği özel sesleri çalar; konuşmanın DUYGUSUNA uygun olanı seç: " + own.joinToString(", ") { "${it.id} (${it.label}${if (it.mood.isNotBlank()) " – " + it.mood else ""})" } + ". Yerinde ve tekrarsız kullan.",
                     mapOf("ses" to ("STRING" to "Ses")), listOf("ses"), mapOf("ses" to own.map { it.id })))
             }
             .put(fn("muzik", "ERO FM Müzik (Audius müzik ağı): uygulamanın içinde şarkı/sanatçı arayıp çalar ve kontrol eder. Tüm karakterler kullanabilir. Bulunamayan veya çalınamayan parçayı açıkça söyle.",
                 mapOf("islem" to ("STRING" to "İşlem"), "sorgu" to ("STRING" to "Şarkı, sanatçı veya tür")), listOf("islem"),
                 mapOf("islem" to listOf("cal", "duraklat", "devam", "sonraki", "onceki", "kapat", "favori", "ne_caliyor"))))
+            .put(fn("fon_muzigi", "Konuşmanın altına uygulama içinde kısık sesli (varsayılan %10) fon müziği açar/kapatır (ERO FM Müzik). Kendi karakterine ve konuya uygun enstrümantal seç (ör. DEDE: bağlama/ney, falcı: mistik, radyocu: enerjik, spor: motivasyon).",
+                mapOf("islem" to ("STRING" to "ac veya kapat"), "tur" to ("STRING" to "Müzik türü/arama, ör. turkish ney instrumental")), listOf("islem"), mapOf("islem" to listOf("ac", "kapat"))))
             .put(fn("sunucu_devret", "ERO FM: mesaiyi başka bir radyo sunucusuna devreder (gerçekten farklı sesle). Yalnızca ERO FM kullanabilir.",
                 mapOf("sunucu" to ("STRING" to "Sunucu")), listOf("sunucu"), mapOf("sunucu" to listOf("siradaki") + Universe.FM_HOSTS.map { it.id })))
             .put(fn("deli_radyo", "DELİ FM: DJ anonsu yapar, sonra DELİ'nin gömülü müziklerinden türe uygun olanı çalar (şarkı adı verilirse müzik uygulamasında açar).", mapOf("tur" to ("STRING" to "Müzik türü"), "sarki" to ("STRING" to "İsteğe bağlı şarkı/sanatçı adı")), listOf("tur"),
@@ -278,6 +280,11 @@ class ToolBox(private val app: SariApp) {
                 if (r == null) ok("Böyle bir sayfa yok.") else { openPage(r); ok("Sayfa açıldı. Tek cümleyle söyle.") }
             }
             "sunucu_devret" -> ok(app.voice.handover(a.optString("sunucu")))
+            "fon_muzigi" -> if (a.optString("islem") == "kapat") { app.music.stopBackground(); ok("Fon müziği kapatıldı.") } else {
+                val q = a.optString("tur").ifBlank { Universe.fonFor(app.chips.active.value.id) }
+                val t = com.erhanyaman.sari.data.Audius.searchTracks(app, q)?.filter { it.streamable && it.duration > 60 }.orEmpty()
+                if (t.isEmpty()) ok("Uygun fon müziği bulunamadı.") else { app.music.playBackground(t.random(), force = true); ok("Fon müziği açıldı (kısık). Konuşmana devam et.") }
+            }
             "muzik" -> {
                 val m = app.music
                 when (a.optString("islem")) {

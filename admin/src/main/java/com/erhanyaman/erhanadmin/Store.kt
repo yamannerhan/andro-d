@@ -6,7 +6,9 @@ import org.json.JSONObject
 /** EROAİ'deki "Premium Satın Al" sayfasi ve destek WhatsApp numarasi (config.json). */
 object Store {
     data class Plan(val id: String, val name: String, val price: String, val desc: String)
-    data class Config(val whatsapp: String, val waText: String, val plans: List<Plan>, val note: String)
+    data class Config(val whatsapp: String, val waText: String, val plans: List<Plan>, val note: String, val pinTitle: String = PIN_T, val pinBody: String = PIN_B)
+    const val PIN_T = "🎁 3 ay sınırsız Premium hediye!"
+    const val PIN_B = "EROAİ hakkındaki görüşünü ve önerilerini birkaç cümleyle yaz, ekran görüntüleriyle birlikte WhatsApp'tan bize gönder; 3 aylık sınırsız Premium kodunu hediye edelim."
 
     val DEFAULT = Config("", "Merhaba, EROAİ hakkında yazıyorum.", listOf(
         Plan("haftalik", "Haftalık Premium", "250 TL", "7 gün boyunca tüm Premium karakterler ve özellikler"),
@@ -19,7 +21,9 @@ object Store {
         val o = JSONObject(text)
         val a = o.optJSONArray("plans") ?: JSONArray()
         val plans = (0 until a.length()).map { i -> a.getJSONObject(i).let { Plan(it.optString("id", "p$i"), it.optString("name"), it.optString("price"), it.optString("desc")) } }
-        Config(o.optString("whatsapp"), o.optString("waText").ifBlank { DEFAULT.waText }, plans.ifEmpty { DEFAULT.plans }, o.optString("note"))
+        val pin = o.optJSONObject("pinned")
+        Config(o.optString("whatsapp"), o.optString("waText").ifBlank { DEFAULT.waText }, plans.ifEmpty { DEFAULT.plans }, o.optString("note"),
+            pin?.optString("title") ?: PIN_T, pin?.optString("body") ?: PIN_B)
     }.getOrDefault(DEFAULT)
 
     /** Numara: yalnizca rakamlar, ulke koduyla (0532… -> 90532…). Bos = WhatsApp dugmesi gizlenir. */
@@ -35,6 +39,7 @@ object Store {
     }
 
     fun toJson(c: Config): String = JSONObject().put("whatsapp", cleanNumber(c.whatsapp)).put("waText", c.waText).put("note", c.note)
+        .put("pinned", JSONObject().put("title", c.pinTitle.trim()).put("body", c.pinBody.trim()))
         .put("plans", JSONArray().apply {
             c.plans.filter { it.name.isNotBlank() }.forEachIndexed { i, p ->
                 put(JSONObject().put("id", p.id.ifBlank { "p$i" }).put("name", p.name.trim()).put("price", p.price.trim()).put("desc", p.desc.trim()))

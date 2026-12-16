@@ -10,7 +10,9 @@ import org.json.JSONObject
  */
 object StoreConfig {
     data class Plan(val id: String, val name: String, val price: String, val desc: String)
-    data class Config(val whatsapp: String, val waText: String, val plans: List<Plan>, val note: String)
+    data class Config(val whatsapp: String, val waText: String, val plans: List<Plan>, val note: String, val pinTitle: String = DEFAULT_PIN_TITLE, val pinBody: String = DEFAULT_PIN_BODY)
+    const val DEFAULT_PIN_TITLE = "🎁 3 ay sınırsız Premium hediye!"
+    const val DEFAULT_PIN_BODY = "EROAİ hakkındaki görüşünü ve önerilerini birkaç cümleyle yaz, ekran görüntüleriyle birlikte WhatsApp'tan bize gönder; 3 aylık sınırsız Premium kodunu hediye edelim."
 
     val DEFAULT_PLANS = listOf(
         Plan("haftalik", "Haftalık Premium", "250 TL", "7 gün boyunca tüm Premium karakterler ve özellikler"),
@@ -27,7 +29,9 @@ object StoreConfig {
             val p = arr.getJSONObject(i)
             Plan(p.optString("id", "p$i"), p.optString("name"), p.optString("price"), p.optString("desc"))
         }.filter { it.name.isNotBlank() }
-        Config(digits(o.optString("whatsapp")), o.optString("waText").ifBlank { DEFAULT.waText }, plans, o.optString("note"))
+        val pin = o.optJSONObject("pinned")
+        Config(digits(o.optString("whatsapp")), o.optString("waText").ifBlank { DEFAULT.waText }, plans, o.optString("note"),
+            if (pin == null) DEFAULT_PIN_TITLE else pin.optString("title"), if (pin == null) DEFAULT_PIN_BODY else pin.optString("body"))
     }.getOrDefault(DEFAULT)
 
     fun toJson(c: Config): String = JSONObject().put("whatsapp", c.whatsapp).put("waText", c.waText).put("note", c.note)
