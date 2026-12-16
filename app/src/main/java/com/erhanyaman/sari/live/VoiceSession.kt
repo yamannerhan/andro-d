@@ -713,14 +713,8 @@ class VoiceSession(private val app: SariApp) {
     private var endJob: kotlinx.coroutines.Job? = null
     private fun scheduleTurnEnd() {
         endJob?.cancel()
-        val at = System.currentTimeMillis()
-        endJob = app.scope.launch {
-            delay(1100)
-            if (lastModelAt < at && client.setupDone && (_state.value == LiveState.LISTENING || _state.value == LiveState.THINKING)) {
-                app.logger.log("canli", "Sıra verilmedi, ses akışı sonlandırıldı (hızlı cevap).")
-                client.send(LiveProtocol.audioStreamEnd())
-            }
-        }
+        // PC surumu gibi: konusma sonunu sunucu belirler; ses akisi yapay olarak kesilmez
+        // (eskiden 1,1 sn sessizlikte akis kapatiliyor, kullanici cumlesini bitirmeden cevap basliyordu).
     }
 
     private fun scheduleThinking() {

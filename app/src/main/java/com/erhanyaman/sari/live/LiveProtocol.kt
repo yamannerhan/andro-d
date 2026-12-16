@@ -50,12 +50,8 @@ object LiveProtocol {
             .put("contextWindowCompression", JSONObject().put("slidingWindow", JSONObject()))
             .put("sessionResumption", if (resumeHandle != null) JSONObject().put("handle", resumeHandle) else JSONObject())
         if (vad) {
-            // Hizli konusma algilama: konusma baslangicini hassas yakala, kisa sessizlikte cevaba gec
-            setup.put("realtimeInputConfig", JSONObject().put("automaticActivityDetection", JSONObject()
-                .put("startOfSpeechSensitivity", "START_SENSITIVITY_HIGH")
-                .put("endOfSpeechSensitivity", "END_SENSITIVITY_HIGH")
-                .put("prefixPaddingMs", 80)
-                .put("silenceDurationMs", 280)))
+            // Konusma algilama PC surumundeki (JARVIS V3) gibi sunucunun kendi varsayilan algilamasina birakildi:
+            // kisa duraklamalarda kullanicinin sozu kesilmez, cumle tamamlaninca cevap gelir.
             // Dusunme payi kapali: cevap konusma biter bitmez baslar
             setup.getJSONObject("generationConfig").put("thinkingConfig", JSONObject().put("thinkingBudget", 0))
         }
