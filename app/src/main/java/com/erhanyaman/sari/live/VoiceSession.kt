@@ -6,6 +6,7 @@ import com.erhanyaman.sari.SariApp
 import com.erhanyaman.sari.command.TurkishText
 import com.erhanyaman.sari.memory.ChatMessage
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -233,6 +234,10 @@ class VoiceSession(private val app: SariApp) {
     fun switchTo(target: Chip, handoffQuestion: String? = null) {
         val old = app.chips.active.value
         if (old.id == target.id) return
+        // Az once birakilan karaktere eski oturumdan gelen gecikmeli istekle geri donulmez
+        if (target.id == lastSwitchFrom && System.currentTimeMillis() - lastSwitchAt < 6000) { app.logger.log("canli", "Geri geçiş yok sayıldı: ${target.id}"); return }
+        lastSwitchFrom = old.id; lastSwitchAt = System.currentTimeMillis()
+        storyJob?.cancel(); storyJob = null; narrating = false; resumeNarration = false; hostIntro = null
         if (!app.canUse(target)) {
             _error.value = "${target.name} Premium üyelik gerektiriyor."; app.sfx.error(); return
         }
@@ -279,6 +284,7 @@ class VoiceSession(private val app: SariApp) {
     }
 
     fun stop(sound: Boolean = true) {
+        storyJob?.cancel(); storyJob = null
         if (!app.inForeground) app.ambience.stop()
         wanted = false
         introChip = null
@@ -369,6 +375,9 @@ class VoiceSession(private val app: SariApp) {
             appendLine("EKRAN VE AYAR: \"Bu ekranda ne var\" denirse ekrana_bak ile oku, kısaca ne olduğunu anlat ve kullanıcıya ne yapabileceğini söyleyerek yönlendir. \"Şuna tıkla\" denirse dokun (görünmüyorsa bul_ve_ac). EROAİ'nin kendi ayarları için uygulama_ayari, sayfaları için sayfa_ac; hava için hava_durumu; \"telefonu kilitle\" için ekrani_kilitle; \"kilidi aç\" için kilidi_ac kullan.")
             appendLine(Universe.deliAwareness(chip.id))
             Universe.voiceActing(chip.id)?.let { appendLine(it) }
+            if (chip.id == "deli" && app.settings.deliSfx) appendLine("EFEKT SIKLIĞI: DELİ olarak HER cevabında en az bir ses kullan (efekt veya deli_ses), komik anlarda iki üç tane; araçlar arka planda çalışır, konuşmanı durdurma. Aynı sesi art arda kullanma.")
+            if (chip.id == "cocuk" && app.settings.sfxOn) appendLine("SES EFEKTLERİ: Oyunlarda ve şakalarda efekt aracıyla arada bir boing, kikirdama, alkis, sasirma, islik, zil gibi sesler çal; konuşmanı durdurma.")
+            if (chip.id == "fm" && app.settings.sfxOn) appendLine("SES EFEKTLERİ: Anonslarda efekt aracıyla arada bir radyo, alkis, davul, zil sesleri kullan; konuşmanı durdurma.")
             if (chip.id == "deli" && app.settings.deliSfx) appendLine("GÖMÜLÜ SESLERİN (deli_ses aracı): gulme (kahkaha), deli_dj (DJ anonsu), muzik1/muzik2/muzik3 (kısa komik müzikler), roman1/roman2 (oynak roman havası), damar (arabesk damar), cay_yok, iyi_yemissiniz, limon_hiyar, korkusuz (Kemal Sunal replikleri), aglama (ağlama), korku (korku müziği), joker (Joker kahkahası), teke (teke düşürme), tezgah (\"tezgâh lan buuu\"), zula (giriş müziği). Konuya uygun düştüğünde arada bir çal (her cevapta değil), aynı sesi art arda kullanma; ses çalarken konuşma. \"DELİ FM\" denince deli_radyo kullan.")
             if (chip.id == "deli") appendLine(Universe.sfxRule(if (!app.settings.deliSfx) "Hiç" else com.erhanyaman.sari.data.Personal.form(app, "deli")["sfx"] ?: "Arada bir"))
             appendLine("Uzmanlığın: ${chip.expertise}")
@@ -461,7 +470,11 @@ class VoiceSession(private val app: SariApp) {
                     if (!app.canUse(target)) { app.tools.premiumPrompt.value = target }
                     else { discardTurn = true; player.flush(); app.scope.launch { switchTo(target) }; return }
                 }
-                if (Narration.isRequest(userBuf.toString())) { narrating = true; continuations = 0; app.ambience.storyHint(userBuf.toString()) }
+                if (Narration.isRequest(userBuf.toString())) {
+                    narrating = true; continuations = 0; app.ambience.storyHint(userBuf.toString())
+                    // DEDE: hikayeyi metin modeli yazar, uygulama karakter sesleriyle parca parca okutur
+                    if (app.chips.active.value.id == "dede" && storyJob == null && introChip == null) { discardTurn = true; player.flush(); startStory() }
+                }
                 app.tools.lastUserUtterance = userBuf.toString()
                 app.tools.lastUserUtteranceAt = System.currentTimeMillis()
                 showLive(true, userBuf.toString())
@@ -484,6 +497,7 @@ class VoiceSession(private val app: SariApp) {
                 if (gate != false && !discardTurn) showLive(false, asstBuf.toString())
             }
             LiveProtocol.Event.Interrupted -> {
+                storyTurn?.let { if (!it.isCompleted) { app.logger.log("canli", "Hikâye parçası kesildi, sıradakine geçiliyor."); it.complete(Unit); commitAssistant(); return } }
                 if (speakerMute && player.audible && !narrating) {
                     // Hoparlorde mikrofon zaten kapaliyken gelen kesinti yankidir: calan cumle kesilmesin
                     app.logger.log("canli", "Yankı kaynaklı kesinti yok sayıldı."); commitAssistant(); return
@@ -502,6 +516,8 @@ class VoiceSession(private val app: SariApp) {
             }
             LiveProtocol.Event.TurnComplete -> {
                 discardTurn = false
+                storyTurnStart?.let { if (!it.isCompleted) { it.complete(Unit); commitUser(); asstBuf.clear(); return } }
+                storyTurn?.let { if (!it.isCompleted) { it.complete(Unit); commitAssistant(); return } }
                 if (introChip != null) {
                     asstBuf.clear(); userBuf.clear()
                     app.scope.launch { while (player.playing || player.pending) delay(200); delay(400); if (introChip != null) stop(sound = false) }
@@ -565,6 +581,63 @@ class VoiceSession(private val app: SariApp) {
         }
         if (decided == false) { gate = false; held.clear(); heldSince = 0L; asstBuf.clear() }
         return false
+    }
+
+    @Volatile private var lastSwitchFrom = ""
+    @Volatile private var lastSwitchAt = 0L
+
+    // ---- DEDE hikaye motoru
+    private var storyJob: Job? = null
+    @Volatile private var storyTurnStart: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+    @Volatile private var storyTurn: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+
+    private fun startStory() {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>(); storyTurnStart = gate
+        storyJob = app.scope.launch {
+            try {
+                kotlinx.coroutines.withTimeoutOrNull(12_000) { gate.await() }
+                storyTurnStart = null
+                val request = app.tools.lastUserUtterance
+                val told = app.settings.raw.getString("told_stories", "").orEmpty().split('|').filter { it.isNotBlank() }
+                val gen = app.scope.async(Dispatchers.IO) {
+                    runCatching { app.gemini.generate(Story.prompt(request, told.takeLast(40)), listOf(com.erhanyaman.sari.ai.GeminiClient.Turn("user", "Hikâyeyi yaz.")), useSearch = true, temperature = 1.0).text }
+                        .recoverCatching { app.gemini.generate(Story.prompt(request, told.takeLast(40)), listOf(com.erhanyaman.sari.ai.GeminiClient.Turn("user", "Hikâyeyi yaz.")), temperature = 1.0).text }
+                        .getOrNull()
+                }
+                narrating = true
+                speakTurn("[Sistem: Kullanıcıya DEDE olarak tek kısa, sıcak cümleyle hikâyeyi seçtiğini söyle (\"Dur bakayım evlat, sana bambaşka bir hikâye seçeyim...\"). Hikâyeye başlama.]")
+                val script = gen.await()?.let { Story.parse(it) }
+                if (script == null) {
+                    narrating = true; storyJob = null
+                    client.send(LiveProtocol.text("[Sistem: Kullanıcıya daha önce anlatmadığın, uzun ve eksiksiz bir masal anlat; karakterleri sesinle canlandır.]")); setState(LiveState.THINKING)
+                    return@launch
+                }
+                app.settings.raw.edit().putString("told_stories", (told + script.title).takeLast(60).joinToString("|")).apply()
+                Story.ambience(script.bg)?.let { app.ambience.play(it) }
+                app.logger.log("canli", "Hikâye: ${script.title} (${script.parts.size} parça, fon ${script.bg})")
+                for (p in script.parts) {
+                    if (!wanted) break
+                    if (p.effect.isNotEmpty()) { playEffect(p.effect); continue }
+                    setVoiceStyle(Story.VOICES[p.voice] ?: "normal")
+                    speakTurn(Story.readInstruction(p))
+                }
+                setVoiceStyle("normal")
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e
+            } catch (e: Exception) { app.logger.log("canli", "Hikâye hatası: ${e.message}")
+            } finally {
+                storyTurn = null; storyTurnStart = null; narrating = false
+                if (storyJob === kotlin.coroutines.coroutineContext[Job]) storyJob = null
+                lastReplyEnd = System.currentTimeMillis()
+            }
+        }
+    }
+
+    /** Metni seslendirt ve bu turun bitmesini bekle. */
+    private suspend fun speakTurn(text: String) {
+        val d = kotlinx.coroutines.CompletableDeferred<Unit>(); storyTurn = d
+        client.send(LiveProtocol.text(text)); setState(LiveState.THINKING)
+        kotlinx.coroutines.withTimeoutOrNull(120_000) { d.await() }
+        storyTurn = null
     }
 
     /** Konusma bitti ama sunucu sira vermiyorsa (ortam gurultusu): ses akisini kapatip cevabi hemen baslat. */

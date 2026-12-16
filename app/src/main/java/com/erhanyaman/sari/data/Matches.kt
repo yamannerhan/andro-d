@@ -31,7 +31,7 @@ import java.util.concurrent.TimeUnit
  * favori macta gol olunca gol sesi + bildirim + sesli duyuru yapilir.
  */
 object Matches {
-    data class League(val id: String, val name: String, val af: Int = 0)
+    data class League(val id: String, val name: String, val af: Int = 0, val country: String = "Avrupa")
     data class Goal(val side: Int, val minute: String, val scorer: String)
     data class Match(
         val league: String, val id: String, val home: String, val away: String, val hs: Int, val aws: Int,
@@ -54,10 +54,16 @@ object Matches {
     data class GoalEvent(val match: Match, val side: Int, val scorer: String, val minute: String, val at: Long)
 
     val LEAGUES = listOf(
-        League("tur.1", "Süper Lig", 203), League("tur.2", "1. Lig", 204), League("tur.cup", "Türkiye Kupası", 206),
-        League("uefa.champions", "Şampiyonlar Ligi", 2), League("uefa.europa", "Avrupa Ligi", 3), League("uefa.europa.conf", "Konferans Ligi", 848),
-        League("eng.1", "Premier Lig", 39), League("esp.1", "La Liga", 140), League("ita.1", "Serie A", 135), League("ger.1", "Bundesliga", 78), League("fra.1", "Ligue 1", 61),
-        League("fifa.world", "Dünya Kupası", 1), League("uefa.nations", "Uluslar Ligi", 5), League("fifa.friendly", "Hazırlık Maçları", 10),
+        League("tur.1", "Süper Lig", 203, "Türkiye"), League("tur.2", "1. Lig", 204, "Türkiye"), League("tur.cup", "Türkiye Kupası", 206, "Türkiye"),
+        League("uefa.champions", "Şampiyonlar Ligi", 2, "Avrupa"), League("uefa.europa", "Avrupa Ligi", 3, "Avrupa"), League("uefa.europa.conf", "Konferans Ligi", 848, "Avrupa"),
+        League("eng.1", "Premier Lig", 39, "İngiltere"), League("eng.2", "Championship", 40, "İngiltere"), League("eng.fa", "FA Cup", 45, "İngiltere"), League("eng.league_cup", "Lig Kupası", 48, "İngiltere"),
+        League("esp.1", "La Liga", 140, "İspanya"), League("esp.2", "La Liga 2", 141, "İspanya"), League("esp.copa_del_rey", "Kral Kupası", 143, "İspanya"),
+        League("ita.1", "Serie A", 135, "İtalya"), League("ita.2", "Serie B", 136, "İtalya"), League("ita.coppa_italia", "İtalya Kupası", 137, "İtalya"),
+        League("ger.1", "Bundesliga", 78, "Almanya"), League("ger.2", "2. Bundesliga", 79, "Almanya"), League("fra.1", "Ligue 1", 61, "Fransa"), League("fra.2", "Ligue 2", 62, "Fransa"),
+        League("por.1", "Portekiz Ligi", 94, "Diğer"), League("ned.1", "Eredivisie", 88, "Diğer"), League("bel.1", "Belçika Ligi", 144, "Diğer"), League("sco.1", "İskoçya Ligi", 179, "Diğer"),
+        League("gre.1", "Yunanistan Ligi", 197, "Diğer"), League("ksa.1", "Suudi Pro Lig", 307, "Diğer"), League("usa.1", "MLS", 253, "Diğer"),
+        League("bra.1", "Brezilya Ligi", 71, "Diğer"), League("arg.1", "Arjantin Ligi", 128, "Diğer"), League("mex.1", "Meksika Ligi", 262, "Diğer"),
+        League("fifa.world", "Dünya Kupası", 1, "Milli"), League("uefa.nations", "Uluslar Ligi", 5, "Milli"), League("fifa.friendly", "Hazırlık Maçları", 10, "Milli"),
     )
     fun leagueName(id: String) = LEAGUES.firstOrNull { it.id == id }?.name ?: id
 
@@ -185,6 +191,39 @@ object Matches {
         if (l.isNotEmpty()) { avail = l; availAt = System.currentTimeMillis() }
         l
     } }
+
+    /** Bugun mac yoksa ligin siradaki mac gunu (ESPN varsayilan gorunumu). */
+    suspend fun upcoming(app: SariApp, league: String): List<Match>? = withContext(Dispatchers.IO) {
+        runCatching {
+            app.http.newCall(Request.Builder().url("https://site.api.espn.com/apis/site/v2/sports/soccer/$league/scoreboard").build()).execute()
+                .use { if (it.isSuccessful) parse(league, it.body!!.string()) else null }
+        }.getOrNull()
+    }
+
+    data class Standing(val rank: Int, val team: String, val logo: String, val played: Int, val win: Int, val draw: Int, val loss: Int, val gd: String, val points: Int, val note: String)
+
+    fun parseStandings(json: String): List<Standing> {
+        val o = JSONObject(json)
+        val ch = o.optJSONArray("children")?.optJSONObject(0) ?: o
+        val entries = ch.optJSONObject("standings")?.optJSONArray("entries") ?: return emptyList()
+        return (0 until entries.length()).mapNotNull { i ->
+            runCatching {
+                val e = entries.getJSONObject(i); val t = e.getJSONObject("team")
+                val st = e.getJSONArray("stats"); val m = HashMap<String, String>()
+                for (k in 0 until st.length()) st.getJSONObject(k).let { m[it.optString("name")] = it.optString("displayValue") }
+                fun n(k: String) = m[k]?.toDoubleOrNull()?.toInt() ?: m[k]?.toIntOrNull() ?: 0
+                Standing(n("rank"), t.optString("shortDisplayName").ifBlank { t.optString("displayName") }, t.optJSONArray("logos")?.optJSONObject(0)?.optString("href").orEmpty(),
+                    n("gamesPlayed"), n("wins"), n("ties"), n("losses"), m["pointDifferential"].orEmpty(), n("points"), e.optJSONObject("note")?.optString("description").orEmpty())
+            }.getOrNull()
+        }.sortedBy { it.rank }
+    }
+
+    suspend fun standings(app: SariApp, league: String): List<Standing>? = withContext(Dispatchers.IO) {
+        runCatching {
+            app.http.newCall(Request.Builder().url("https://site.api.espn.com/apis/v2/sports/soccer/$league/standings").build()).execute()
+                .use { if (it.isSuccessful) parseStandings(it.body!!.string()) else null }
+        }.getOrNull()
+    }
 
     // ---- Favoriler
     fun favorites(app: SariApp): Set<String> = app.settings.raw.getStringSet("match_favs", emptySet())!!.toSet()

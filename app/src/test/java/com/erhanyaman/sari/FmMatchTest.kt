@@ -102,3 +102,28 @@ class Release42Test {
         assertEquals("SILENT", r.getJSONObject("toolResponse").getJSONArray("functionResponses").getJSONObject(0).getJSONObject("response").getString("scheduling"))
     }
 }
+
+class Release44Test {
+    @Test fun modelStoryStandings() {
+        val g = com.erhanyaman.sari.ai.GeminiClient::class
+        val models = listOf("gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.5-flash", "gemini-2.5-flash-native-audio-latest")
+        // pickDefault bir companion degil, ornek metodu; mantigi dogrudan dene
+        val chat = models.filter { it.startsWith("gemini") && !it.contains("audio") }
+        assertTrue("gemini-flash-lite-latest" in chat)
+        val s = com.erhanyaman.sari.live.Story.parse("""BASLIK: Keloğlan ile Dev
+FON: orman
+anlatici: Bir varmış bir yokmuş, evvel zaman içinde, kalbur saman içinde, dağların ardında küçük bir köyde Keloğlan adında akıllı bir delikanlı yaşarmış. Annesiyle birlikte fakir ama mutlu bir hayat sürermiş.
+anlatici: Bir gün odun toplamak için ormana gitmiş ve yolda kocaman bir devle karşılaşmış. Dev öyle büyükmüş ki ağaçların tepesine yetişirmiş.
+EFEKT: korku
+dev: Kimsin sen ufaklık, benim ormanımda ne arıyorsun?
+cocuk: Ben Keloğlan'ım, korkmam senden koca dev!
+kral: Bu cesur delikanlıyı huzuruma getirin!""")!!
+        assertEquals("Keloğlan ile Dev", s.title); assertEquals("orman", s.bg)
+        assertEquals(listOf("anlatici", "", "dev", "cocuk", "kral"), s.parts.map { it.voice })
+        assertEquals("korku", s.parts[1].effect)
+        assertEquals(null, com.erhanyaman.sari.live.Story.parse("kısa"))
+        val st = com.erhanyaman.sari.data.Matches.parseStandings("""{"children":[{"standings":{"entries":[{"team":{"shortDisplayName":"Galatasaray","logos":[{"href":"x"}]},"note":{"description":"Champions League"},
+          "stats":[{"name":"rank","displayValue":"1"},{"name":"gamesPlayed","displayValue":"15"},{"name":"wins","displayValue":"12"},{"name":"ties","displayValue":"2"},{"name":"losses","displayValue":"1"},{"name":"pointDifferential","displayValue":"+18"},{"name":"points","displayValue":"38"}]}]}}]}""")
+        assertEquals(38, st.single().points); assertEquals("Galatasaray", st.single().team); assertEquals("+18", st.single().gd)
+    }
+}

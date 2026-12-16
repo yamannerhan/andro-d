@@ -67,19 +67,27 @@ class GeminiClient(
     }
 
     /** Listeden makul bir varsayilan secer (sohbet icin hizli "flash" ailesi); kullanici degistirebilir. */
-    fun pickDefault(models: List<String>): String? {
-        val bad = listOf("image", "tts", "audio", "live", "embedding", "aqa", "vision", "learnlm", "robotics", "computer-use")
-        val chat = models.filter { m -> bad.none { m.contains(it) } && m.startsWith("gemini") }
-        fun ver(m: String) = Regex("gemini-(\\d+(?:\\.\\d+)?)").find(m)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0
-        val stable = chat.filter { !it.contains("exp") && !it.contains("preview") }
-        val pool = stable.ifEmpty { chat }
-        return pool.filter { it.contains("flash") && !it.contains("lite") }.maxByOrNull { ver(it) }
-            ?: pool.maxByOrNull { ver(it) }
+    /** Kullanimdan kalkan / erisilemeyen modeller (bir daha secilmez). */
+    private fun dead(): Set<String> = settings.raw.getStringSet("dead_models", emptySet())!!.toSet()
+    private fun markDead(m: String) { settings.raw.edit().putStringSet("dead_models", dead() + m).apply() }
+
+    /**
+     * Sabit, ucretsiz katmani en genis model: Google'in her zaman guncel "flash-lite" takma adi. Model surekli degismez;
+     * yalnizca erisilemezse bir sonrakine gecilir.
+     */
+    fun pickDefault(models: List<String>, deadSet: Set<String> = emptySet()): String? {
+        val bad = listOf("image", "tts", "audio", "live", "embedding", "aqa", "vision", "learnlm", "robotics", "computer-use", "thinking")
+        val chat = models.filter { m -> bad.none { m.contains(it) } && m.startsWith("gemini") && m !in deadSet }
+        listOf("gemini-flash-lite-latest", "gemini-flash-latest").firstOrNull { it in chat }?.let { return it }
+        fun v(m: String) = Regex("gemini-(\\d+(?:\\.\\d+)?)").find(m)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0
+        val st = chat.filter { !it.contains("exp") && !it.contains("preview") }.ifEmpty { chat }
+        st.filter { it.contains("flash-lite") }.maxByOrNull { v(it) }?.let { return it }
+        return st.filter { it.contains("flash") }.maxByOrNull { v(it) } ?: st.maxByOrNull { v(it) }
     }
 
     suspend fun ensureModel(): String {
-        settings.model.takeIf { it.isNotBlank() }?.let { return it }
-        val picked = pickDefault(listModels()) ?: throw GeminiException("model", "Kullanılabilir yapay zekâ modeli bulunamadı.")
+        settings.model.takeIf { it.isNotBlank() && it !in dead() }?.let { return it }
+        val picked = pickDefault(listModels(), dead()) ?: throw GeminiException("model", "Kullanılabilir yapay zekâ modeli bulunamadı.")
         settings.model = picked
         return picked
     }
@@ -142,7 +150,7 @@ class GeminiClient(
                 last = e
                 when (e.kind) {
                     "anahtar" -> throw e
-                    "model" -> { settings.model = ""; model = runCatching { ensureModel() }.getOrElse { throw e } }
+                    "model" -> { markDead(model); settings.model = ""; model = runCatching { ensureModel() }.getOrElse { throw e } }
                     // Kota dolunca ayri kotasi olan yedek modele gecilir (kullaniciya kota yazisi gosterilmez)
                     "kota" -> { quotaHit[model] = System.currentTimeMillis(); nextModel(model)?.let { model = it; logger.log("gemini", "Kota: $it modeline geçildi") } }
                     "bos" -> if (e.message?.contains("güvenlik") == true) throw e
@@ -188,7 +196,7 @@ class GeminiClient(
         return when {
             code == 400 && msg.contains("API key", true) -> GeminiException("anahtar", "API anahtarı geçersiz.")
             code == 401 || code == 403 -> GeminiException("anahtar", "Yetkilendirme hatası (anahtar veya izin): $msg")
-            code == 404 -> GeminiException("model", "Seçili model bulunamadı. Ayarlar'dan başka model seçin. $msg")
+            code == 404 || msg.contains("no longer available", true) || (msg.contains("not found", true) && msg.contains("model", true)) -> GeminiException("model", "Yapay zekâ modeli yenileniyor, lütfen tekrar dene.")
             code == 429 -> GeminiException("kota", "Yapay zekâ şu an çok yoğun, birkaç saniye içinde tekrar dene.")
             code >= 500 -> GeminiException("sunucu", "Yapay zekâ sunucusu geçici hata verdi ($code).")
             else -> GeminiException("bilinmeyen", "Yapay zekâ hatası $code: $msg")
@@ -265,11 +273,11 @@ class GeminiClient(
     /** Ayni anahtarla ayri ucretsiz kotasi olan yedek metin modelleri. */
     private fun nextModel(cur: String): String? {
         val now = System.currentTimeMillis()
-        return FALLBACK_MODELS.firstOrNull { it != cur && now - (quotaHit[it] ?: 0L) > 10 * 60_000L }
+        return FALLBACK_MODELS.firstOrNull { it != cur && it !in dead() && now - (quotaHit[it] ?: 0L) > 10 * 60_000L }
     }
 
     companion object {
-        val FALLBACK_MODELS = listOf("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-2.0-flash-lite", "gemini-flash-latest", "gemini-flash-lite-latest")
+        val FALLBACK_MODELS = listOf("gemini-flash-lite-latest", "gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-3.5-flash")
 
         fun parseReply(txt: String): Reply {
             val o = JSONObject(txt)

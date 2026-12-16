@@ -137,8 +137,12 @@ fun MatchesPage(vm: MainViewModel) {
     var dayOff by remember { mutableIntStateOf(0) }
     var filter by remember { mutableIntStateOf(0) } // 0 tumu, 1 canli, 2 bugunun (baslamamis), 3 biten
     var list by remember { mutableStateOf<List<Matches.Match>?>(null) }
+    var next by remember { mutableStateOf<List<Matches.Match>?>(null) }
     var err by remember { mutableStateOf(false) }
     var updated by remember { mutableLongStateOf(0L) }
+    var view by remember { mutableIntStateOf(0) } // 0 maclar, 1 puan durumu
+    var country by remember { mutableStateOf("Tümü") }
+    var table by remember { mutableStateOf<List<Matches.Standing>?>(null) }
     var favTick by remember { mutableIntStateOf(0) }
     val favs by Matches.favMatches.collectAsState()
     LaunchedEffect(Unit) {
@@ -152,6 +156,7 @@ fun MatchesPage(vm: MainViewModel) {
         while (true) {
             val r = runCatching { Matches.fetch(app, league, Matches.dayKey(dayOff)) }.getOrNull()
             if (r == null) err = true else { list = r; err = false; updated = System.currentTimeMillis() }
+            next = if (r != null && r.isEmpty() && dayOff == 0) runCatching { Matches.upcoming(app, league) }.getOrNull()?.filter { it.state != "post" } else null
             delay(if (r?.any { it.live } == true) 30_000L else 90_000L) // canli maclarda 30 sn
         }
     }
@@ -160,10 +165,25 @@ fun MatchesPage(vm: MainViewModel) {
         favs.forEach { m -> MatchRow(m, true) { Matches.toggleFav(app, m); favTick++ } }
         Hint("Favori maçta gol olunca gol sesi çalar, bildirim gelir ve asistan sesle söyler.")
     }
+    LaunchedEffect(league, view) { if (view == 1) { table = null; table = runCatching { Matches.standings(app, league) }.getOrNull() ?: emptyList() } }
     val ls = leagues
     if (ls == null && !err) Hint("Ligler ESPN'den kontrol ediliyor…")
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("⚽ Maçlar", "🏆 Puan Durumu").forEachIndexed { k, t -> Pill(t, view == k) { view = k } } }
+    val countries = listOf("Tümü") + ls.orEmpty().map { it.country }.distinct()
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        ls.orEmpty().forEach { l -> Pill(l.name, l.id == league) { league = l.id } }
+        countries.forEach { c -> Pill(when (c) { "Türkiye" -> "🇹🇷 Türkiye"; "Milli" -> "🌍 Milli"; else -> c }, c == country) { country = c } }
+    }
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        ls.orEmpty().filter { country == "Tümü" || it.country == country }.forEach { l -> Pill(l.name, l.id == league) { league = l.id } }
+    }
+    if (view == 1) {
+        val t = table
+        when {
+            t == null -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color(0xFF00D9FF)) }
+            t.isEmpty() -> Hint("${Matches.leagueName(league)} için puan durumu yok (kupa/eleme turu olabilir).")
+            else -> StandingsTable(app, t)
+        }
+        return
     }
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(-1 to "Dün", 0 to "Bugün", 1 to "Yarın").forEach { (o, t) -> Pill(t, o == dayOff) { dayOff = o } }
@@ -177,7 +197,15 @@ fun MatchesPage(vm: MainViewModel) {
         else -> {
             val shown = l.filter { when (filter) { 1 -> it.live; 2 -> it.state == "pre"; 3 -> it.state == "post"; else -> true } }
                 .sortedWith(compareBy({ it.state != "in" }, { it.timeMs }))
-            if (shown.isEmpty()) Hint("${Matches.leagueName(league)} · bu seçimde maç yok.")
+            if (shown.isEmpty()) {
+                Hint("${Matches.leagueName(league)} · bu seçimde maç yok.")
+                next?.takeIf { it.isNotEmpty() }?.let { up ->
+                    Column(Modifier.fillMaxWidth().background(Color(0xFF071629), RoundedCornerShape(18.dp)).border(1.dp, Color(0xFF008CFF).copy(alpha = 0.6f), RoundedCornerShape(18.dp)).padding(12.dp)) {
+                        Text("📅 Sıradaki maçlar · ${java.text.SimpleDateFormat("d MMMM EEEE", java.util.Locale("tr")).format(java.util.Date(up.first().timeMs))}", color = Color(0xFF00D9FF), fontWeight = FontWeight.Bold)
+                        key(favTick, favs) { up.forEach { m -> MatchRow(m, Matches.isFav(app, m)) { Matches.toggleFav(app, m); favTick++ } } }
+                    }
+                }
+            }
             else Column(Modifier.fillMaxWidth().background(Color(0xFF071629), RoundedCornerShape(18.dp)).border(1.dp, Color(0xFF008CFF).copy(alpha = 0.6f), RoundedCornerShape(18.dp)).padding(12.dp)) {
                 Text("🏆 ${Matches.leagueName(league)}", color = Color(0xFF00D9FF), fontWeight = FontWeight.Bold)
                 key(favTick, favs) { shown.forEach { m -> MatchRow(m, Matches.isFav(app, m)) { Matches.toggleFav(app, m); favTick++ } } }
@@ -354,5 +382,25 @@ fun FmRings(app: com.erhanyaman.sari.SariApp, modifier: Modifier) {
             drawCircle((if (i % 2 == 0) Color(0xFF2F6BFF) else Color(0xFFFF2D55)).copy(alpha = (1f - f) * 0.6f), size.minDimension / 2f * (1f + 0.35f * f),
                 style = androidx.compose.ui.graphics.drawscope.Stroke(4f))
         }
+    }
+}
+
+@Composable
+private fun StandingsTable(app: com.erhanyaman.sari.SariApp, t: List<Matches.Standing>) {
+    Column(Modifier.fillMaxWidth().background(Color(0xFF071629), RoundedCornerShape(18.dp)).border(1.dp, Color(0xFF008CFF).copy(alpha = 0.6f), RoundedCornerShape(18.dp)).padding(10.dp)) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+            Text("#", color = TextDim, fontSize = 11.sp, modifier = Modifier.width(22.dp)); Text("Takım", color = TextDim, fontSize = 11.sp, modifier = Modifier.weight(1f))
+            listOf("O", "G", "B", "M", "Av", "P").forEach { Text(it, color = TextDim, fontSize = 11.sp, modifier = Modifier.width(26.dp)) }
+        }
+        t.forEach { s ->
+            val c = when { s.note.contains("Champions", true) -> Color(0xFF22E36B); s.note.contains("Europa", true) || s.note.contains("Conference", true) -> Color(0xFF00D9FF); s.note.contains("Relegation", true) -> Color(0xFFFF4D5E); else -> Color.Transparent }
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.width(3.dp).height(18.dp).background(c)); Text("${s.rank}", color = Color.White, fontSize = 12.sp, modifier = Modifier.width(19.dp).padding(start = 4.dp))
+                TeamLogo(app, s.logo, Modifier.size(18.dp)); Text(s.team, color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 6.dp))
+                listOf("${s.played}", "${s.win}", "${s.draw}", "${s.loss}", s.gd).forEach { Text(it, color = Color(0xFFDCE8F7), fontSize = 12.sp, modifier = Modifier.width(26.dp)) }
+                Text("${s.points}", color = Color.White, fontWeight = FontWeight.Black, fontSize = 13.sp, modifier = Modifier.width(26.dp))
+            }
+        }
+        Text("Yeşil: Şampiyonlar Ligi · Turkuaz: Avrupa · Kırmızı: düşme hattı", color = TextDim, fontSize = 10.sp, modifier = Modifier.padding(top = 6.dp))
     }
 }

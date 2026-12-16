@@ -14,6 +14,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.SupportAgent
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.ShoppingCart
+import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.AutoStories
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.SportsSoccer
 import androidx.compose.material.icons.outlined.Radio
@@ -154,6 +164,10 @@ fun WeatherPage(vm: MainViewModel) {
     }
 }
 
+private val SGold = Color(0xFFFBBF24)
+private val SBlue = Color(0xFF008CFF)
+private val SCyan = Color(0xFF00D9FF)
+
 @Composable
 fun StorePage(vm: MainViewModel, nav: Nav) {
     val app = vm.app
@@ -161,29 +175,96 @@ fun StorePage(vm: MainViewModel, nav: Nav) {
     val tick by app.settings.changes.collectAsState()
     LaunchedEffect(Unit) { runCatching { app.feed.syncStore() } }
     val cfg = remember(tick) { StoreConfig.parse(app.settings.storeConfig) }
-    Panel {
-        Text("👑 EROAİ Premium", color = Gold, fontWeight = FontWeight.Black, fontSize = 22.sp)
-        Hint("Tüm Premium karakterler, uzman modları ve gelişmiş özellikler. Paketini seç; satın alma talebin WhatsApp'tan iletilir, ödemeden sonra lisans anahtarın gönderilir.")
-    }
-    cfg.plans.forEach { p ->
-        Column(Modifier.fillMaxWidth().neon(Gold, 20.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    val premium = remember(tick) { Themes.premium(app) }
+    // --- Kahraman alani
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+        .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF3B2A06), Color(0xFF0A1A33), Color(0xFF041127))))
+        .border(1.6.dp, androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(SGold, SCyan)), RoundedCornerShape(24.dp)).padding(18.dp)) {
+        Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(p.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.weight(1f))
-                Text(p.price, color = Gold, fontWeight = FontWeight.Black, fontSize = 22.sp)
+                Box(Modifier.size(56.dp).background(SGold.copy(alpha = 0.18f), CircleShape).border(1.5.dp, SGold, CircleShape), contentAlignment = Alignment.Center) {
+                    androidx.compose.material3.Icon(Icons.Outlined.WorkspacePremium, null, tint = SGold, modifier = Modifier.size(32.dp))
+                }
+                Spacer(Modifier.width(14.dp))
+                Column {
+                    Text("EROAİ Premium", color = Color.White, fontWeight = FontWeight.Black, fontSize = 24.sp)
+                    Text(if (premium) "✓ Premium üyeliğin aktif" else "Tüm karakterler, temalar ve özellikler", color = if (premium) Color(0xFF6BE38A) else SCyan, fontSize = 14.sp)
+                }
             }
-            if (p.desc.isNotBlank()) Hint(p.desc)
-            if (cfg.whatsapp.isNotBlank()) Box(Modifier.fillMaxWidth().background(WaGreen, RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp))
-                .clickable { openWhatsApp(ctx, cfg.whatsapp, StoreConfig.buyText(p, app.settings.installId)) }.padding(12.dp), contentAlignment = Alignment.Center) {
-                Text("Satın al · WhatsApp", color = Color.White, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(14.dp))
+            listOf(
+                Icons.Outlined.RecordVoiceOver to "Tüm Premium karakterler (Doktor, Avukat, Falcı, Furkan, ERO FM…)",
+                Icons.Outlined.Palette to "24 hareketli tema ve özel arka planlar",
+                Icons.Outlined.Radio to "ERO FM: ruh haline göre canlı radyo",
+                Icons.Outlined.AutoStories to "DEDE'den karakter sesli uzun hikâyeler",
+                Icons.Outlined.SportsSoccer to "Favori maçlarda canlı gol bildirimi",
+                Icons.Outlined.AutoAwesome to "Özel efektler ve giriş animasyonları",
+            ).forEach { (ic, t) ->
+                Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Icon(ic, null, tint = SCyan, modifier = Modifier.size(20.dp))
+                    Text(t, color = Color(0xFFDCE8F7), fontSize = 14.sp, modifier = Modifier.padding(start = 10.dp))
+                }
             }
+        }
+    }
+    // --- Paketler
+    fun price(p: StoreConfig.Plan) = p.price.filter { it.isDigit() }.toIntOrNull()
+    val monthly = cfg.plans.firstOrNull { it.id.contains("ay") || it.name.contains("Aylık", true) }?.let { price(it) }
+    cfg.plans.forEach { p ->
+        val popular = p.id.contains("ay") || p.name.contains("Aylık", true)
+        val yearly = p.id.contains("yil") || p.name.contains("Yıllık", true)
+        val saving = if (yearly && monthly != null) price(p)?.let { y -> (100 - y * 100 / (monthly * 12)).takeIf { it in 1..90 } } else null
+        val icon = when { yearly -> Icons.Outlined.EmojiEvents; popular -> Icons.Outlined.CalendarMonth; else -> Icons.Outlined.DateRange }
+        Box(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(top = if (popular || saving != null) 10.dp else 0.dp).clip(RoundedCornerShape(22.dp))
+                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF0B2140), Color(0xFF071629))))
+                .border(if (popular) 2.dp else 1.2.dp, if (popular) SGold else SBlue.copy(alpha = 0.7f), RoundedCornerShape(22.dp)).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(44.dp).background(SBlue.copy(alpha = 0.18f), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                        androidx.compose.material3.Icon(icon, null, tint = if (popular) SGold else SCyan, modifier = Modifier.size(26.dp))
+                    }
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        Text(p.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        if (p.desc.isNotBlank()) Text(p.desc, color = TextDim, fontSize = 12.sp, lineHeight = 15.sp)
+                    }
+                    Text(p.price, color = SGold, fontWeight = FontWeight.Black, fontSize = 22.sp)
+                }
+                if (cfg.whatsapp.isNotBlank()) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                    .background(androidx.compose.ui.graphics.Brush.horizontalGradient(if (popular) listOf(Color(0xFFF59E0B), SGold) else listOf(SBlue, SCyan)))
+                    .clickable { openWhatsApp(ctx, cfg.whatsapp, StoreConfig.buyText(p, app.settings.installId)) }.padding(12.dp),
+                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Icon(Icons.Outlined.ShoppingCart, null, tint = if (popular) Color.Black else Color.White, modifier = Modifier.size(20.dp))
+                    Text("  Satın al", color = if (popular) Color.Black else Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                }
+            }
+            if (popular || saving != null) Text(if (popular) "⭐ EN POPÜLER" else "💰 %$saving TASARRUF", color = Color.Black, fontSize = 11.sp, fontWeight = FontWeight.Black,
+                modifier = Modifier.align(Alignment.TopCenter).background(if (popular) SGold else Color(0xFF22E36B), RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 3.dp))
         }
     }
     if (cfg.whatsapp.isBlank()) Hint("Satın alma hattı henüz eklenmedi. Kısa süre içinde burada olacak.")
     if (cfg.note.isNotBlank()) Hint(cfg.note)
-    Panel {
-        Body("Anahtarın geldi mi?")
-        Hint("Cihaz kimliğin: ${app.settings.installId}")
-        OutlineButton("Lisans anahtarını gir") { nav.go("page:license") }
-        OutlineButton("Promosyon kodu gir") { nav.go("page:promo") }
+    // --- Guven ve anahtar
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(Icons.Outlined.Lock to "Güvenli", Icons.Outlined.Bolt to "Anında aktif", Icons.Outlined.SupportAgent to "WhatsApp destek").forEach { (ic, t) ->
+            Column(Modifier.weight(1f).background(Color(0xFF071629), RoundedCornerShape(14.dp)).border(1.dp, SBlue.copy(alpha = 0.4f), RoundedCornerShape(14.dp)).padding(vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                androidx.compose.material3.Icon(ic, null, tint = SCyan, modifier = Modifier.size(22.dp)); Text(t, color = Color.White, fontSize = 11.sp)
+            }
+        }
+    }
+    Column(Modifier.fillMaxWidth().background(Color(0xFF071629), RoundedCornerShape(18.dp)).border(1.dp, SBlue.copy(alpha = 0.5f), RoundedCornerShape(18.dp)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("🔑 Anahtarın geldi mi?", color = Color.White, fontWeight = FontWeight.Bold)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Cihaz kimliğin: ${app.settings.installId}", color = TextDim, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Text("Kopyala", color = SCyan, fontSize = 13.sp, modifier = Modifier.clickable {
+                (ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("EROAİ", app.settings.installId))
+            }.padding(6.dp))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Lisans gir", color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).background(SBlue, RoundedCornerShape(12.dp)).clickable { nav.go("page:license") }.padding(10.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Text("Promosyon kodu", color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).border(1.dp, SCyan, RoundedCornerShape(12.dp)).clickable { nav.go("page:promo") }.padding(10.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
     }
 }

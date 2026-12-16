@@ -76,6 +76,12 @@ class SariApp : Application() {
             .pingInterval(20, TimeUnit.SECONDS)
             .build()
         gemini = GeminiClient(http, secure, settings, logger)
+        // 1.0.44: eski sabit modeller (2.0/2.5) kaldirildi; ortam muzigi ilk acilista %10
+        if (!settings.raw.getBoolean("mig_044", false)) {
+            if (settings.model.contains("2.5") || settings.model.contains("2.0") || settings.model.contains("1.5")) settings.model = ""
+            settings.ambienceVolume = 0.10f
+            settings.raw.edit().putBoolean("mig_044", true).apply()
+        }
         license = LicenseManager(secure, http, BuildConfig.LICENSE_REPO)
         license.passes = passes
         license.deviceId = settings.installId
