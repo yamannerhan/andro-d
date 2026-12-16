@@ -100,7 +100,8 @@ class Updater(private val context: Context, private val http: OkHttpClient) {
     suspend fun fetchLatest(): Release? = withContext(Dispatchers.IO) {
         var err: Exception? = null
         val a = try { fetchManifest() } catch (e: Exception) { err = e; null }
-        val b = try { fetchRelease() } catch (e: Exception) { if (err == null) err = e; null }
+        // GitHub Releases yalnizca guncelleme kanali okunamazsa denenir (API istek sinirini harcamasin)
+        val b = if (a != null) null else try { fetchRelease() } catch (e: Exception) { if (err == null) err = e; null }
         val best = listOfNotNull(a, b).maxByOrNull { it.versionCode }
         if (best == null && err != null && a == null && b == null) throw err!!
         best

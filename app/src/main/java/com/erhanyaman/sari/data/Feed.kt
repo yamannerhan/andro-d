@@ -34,13 +34,17 @@ class Feed(private val app: SariApp) {
     val updateOffer = MutableStateFlow<Updater.Release?>(null)
     private var loop: Job? = null
     private var lastUpdateCheck = 0L
+    private var lastSync = 0L
 
     fun onForeground() {
         loop?.cancel()
+        lastUpdateCheck = 0L; lastSync = 0L // uygulama her one gelince guncelleme hemen kontrol edilir
         loop = app.scope.launch {
             while (isActive) {
                 runCatching { pollMessages(foreground = true) }
-                if (System.currentTimeMillis() - lastUpdateCheck > 5 * 60_000L) { lastUpdateCheck = System.currentTimeMillis(); runCatching { checkUpdate() }; runCatching { syncCharacters() }; runCatching { syncStore() }; runCatching { Sounds.sync(app) } }
+                val now = System.currentTimeMillis()
+                if (now - lastUpdateCheck > 2 * 60_000L) { lastUpdateCheck = now; runCatching { checkUpdate() } }
+                if (now - lastSync > 5 * 60_000L) { lastSync = now; runCatching { syncCharacters() }; runCatching { syncStore() }; runCatching { Sounds.sync(app) } }
                 delay(45_000)
             }
         }
