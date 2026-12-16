@@ -158,6 +158,7 @@ class Radio(private val app: SariApp) {
     fun play(st: Station) {
         app.scope.launch {
             stopPlayer()
+            runCatching { if (app.music.player.isPlaying) app.music.player.pause() }
             _state.value = _state.value.copy(station = st, buffering = true, playing = false, error = "")
             val p = ExoPlayer.Builder(app).build().apply {
                 setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)

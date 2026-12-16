@@ -37,6 +37,7 @@ interface SariDao {
     // Notlar / hafiza
     @Query("SELECT * FROM notes ORDER BY createdAt DESC") fun notesFlow(): Flow<List<MemoryNote>>
     @Query("SELECT * FROM notes ORDER BY createdAt DESC LIMIT 50") suspend fun notes(): List<MemoryNote>
+    @Query("SELECT * FROM notes ORDER BY createdAt DESC") suspend fun allNotes(): List<MemoryNote>
     @Insert suspend fun insertNote(n: MemoryNote): Long
     @Update suspend fun updateNote(n: MemoryNote)
     @Delete suspend fun deleteNote(n: MemoryNote)

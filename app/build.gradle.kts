@@ -95,6 +95,7 @@ dependencies {
     // ERO FM: internet radyosu (MP3/AAC/HLS)
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.5.1")
+    implementation("androidx.media3:media3-session:1.5.1")
     // Lisans imzasi (Ed25519) dogrulamasi - masaustu SARI ile ayni algoritma
     implementation("org.bouncycastle:bcprov-jdk18on:1.79")
 

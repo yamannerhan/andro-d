@@ -613,7 +613,9 @@ class VoiceSession(private val app: SariApp) {
                     return@launch
                 }
                 app.settings.raw.edit().putString("told_stories", (told + script.title).takeLast(60).joinToString("|")).apply()
-                Story.ambience(script.bg)?.let { app.ambience.play(it) }
+                // Hikayeye ozel fon muzigi: Audius'tan (kisik sesli, %10 varsayilan), bulunamazsa yerlesik ortam sesi
+                val fon = if (app.settings.storyMusic) withContext(Dispatchers.IO) { com.erhanyaman.sari.data.Audius.searchTracks(app, Story.fonQuery(script.bg)) }?.firstOrNull { it.streamable && it.duration > 90 } else null
+                if (fon != null) { app.ambience.stop(); app.music.playBackground(fon) } else Story.ambience(script.bg)?.let { app.ambience.play(it) }
                 app.logger.log("canli", "Hikâye: ${script.title} (${script.parts.size} parça, fon ${script.bg})")
                 for (p in script.parts) {
                     if (!wanted) break
@@ -622,7 +624,8 @@ class VoiceSession(private val app: SariApp) {
                     speakTurn(Story.readInstruction(p))
                 }
                 setVoiceStyle("normal")
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e
+                delay(1500); app.music.stopBackground()
+            } catch (e: kotlinx.coroutines.CancellationException) { app.music.stopBackground(); throw e
             } catch (e: Exception) { app.logger.log("canli", "Hikâye hatası: ${e.message}")
             } finally {
                 storyTurn = null; storyTurnStart = null; narrating = false

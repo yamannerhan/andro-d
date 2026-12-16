@@ -305,6 +305,7 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
                 }
                 // --- Buyuk dalga ---
                 Waveform(if (active) level.coerceAtLeast(0.2f) else 0.35f, neon, Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 40.dp, vertical = 4.dp), bars = 31)
+                MiniMusicBar(app, nav)
                 // --- Cam sohbet karti ---
                 val last = msgs.lastOrNull()
                 val cardText = when {

@@ -15,6 +15,12 @@ object Story {
     val VOICES = mapOf("anlatici" to "normal", "kral" to "kral", "cocuk" to "cocuk", "kadin" to "kadin", "dev" to "dev", "cadi" to "cadi", "yasli" to "yasli", "genc" to "ince")
     val EFFECTS = listOf("kapi", "kosma", "korku", "ciglik", "patlama", "sihir", "zil", "horlama", "kahkaha", "aglama", "alkis", "davul", "islik", "sasirma", "oturma")
 
+    /** Hikaye fonu icin Audius aramasi (enstrumantal). */
+    fun fonQuery(bg: String): String = when (TurkishText.normalize(bg)) {
+        "orman" -> "forest ambient instrumental"; "deniz" -> "ocean ambient instrumental"; "yagmur" -> "rain ambient"; "gece" -> "night ambient instrumental"
+        "mistik" -> "mystical ambient fantasy"; "ates" -> "campfire ambient"; "oyun" -> "playful children instrumental"; else -> "calm piano ambient"
+    }
+
     fun ambience(bg: String): Int? = when (TurkishText.normalize(bg)) {
         "orman" -> R.raw.amb_orman; "deniz" -> R.raw.amb_deniz; "yagmur" -> R.raw.amb_yagmur; "gece" -> R.raw.amb_gece
         "mistik" -> R.raw.amb_mistik; "ates" -> R.raw.amb_ates; "oyun" -> R.raw.amb_oyun; "sakin" -> R.raw.amb_sakin

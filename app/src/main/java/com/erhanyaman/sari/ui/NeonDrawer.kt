@@ -70,12 +70,12 @@ fun NeonDrawer(vm: MainViewModel, nav: Nav, activity: com.erhanyaman.sari.MainAc
                 Sub("Kurslar", Icons.Outlined.CastForEducation) { expert("ogretmen", "Bana uygun bir kurs programı hazırlar mısın? Önce hangi konuyu öğrenmek istediğimi ve seviyemi sor.") },
                 Sub("Bilgi Kaynakları", Icons.Outlined.TravelExplore) { go("tool:research") })),
             Cat("Eğlence & Medya", Icons.Outlined.SportsEsports, listOf(
-                Sub("ERO FM Radyo", Icons.Outlined.Radio) { go("page:radio") }, Sub("Maç Sonuçları", Icons.Outlined.SportsSoccer) { go("page:matches") },
+                Sub("ERO FM Radyo", Icons.Outlined.Radio) { go("page:radio") }, Sub("ERO FM Müzik", Icons.Outlined.LibraryMusic) { go("page:music") }, Sub("Maç Sonuçları", Icons.Outlined.SportsSoccer) { go("page:matches") },
                 Sub("Eğlence", Icons.Outlined.Celebration) { go("fun") },
                 Sub("Oyun", Icons.Outlined.Extension) { expert("cocuk", "Benimle bir oyun oynar mısın? Kelime oyunu, bilmece ya da tahmin oyunu olabilir.") })),
             Cat("Araçlar & Kontrol", Icons.Outlined.Handyman, listOf(
                 Sub("Araçlar", Icons.Outlined.Build) { go("tools") }, Sub("Telefon Kontrolü", Icons.Outlined.PhoneAndroid) { go("page:phone") },
-                Sub("Otomasyon", Icons.Outlined.AutoMode) { go("page:auto") }, Sub("Mesajlar ve Aramalar", Icons.Outlined.Call) { go("page:phonelog") })),
+                Sub("Otomasyon", Icons.Outlined.AutoMode) { go("page:auto") }, Sub("Beyin Yedeği", Icons.Outlined.CloudSync) { go("page:backup") }, Sub("Mesajlar ve Aramalar", Icons.Outlined.Call) { go("page:phonelog") })),
         )
     }
     var open by rememberSaveable { mutableIntStateOf(-1) }

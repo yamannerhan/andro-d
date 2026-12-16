@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
@@ -256,7 +257,7 @@ private fun MatchRow(m: Matches.Match, fav: Boolean, onStar: () -> Unit) {
 
 /** ERO FM: ruh haline gore kanal, tur, arama, ses ve kontrol. */
 @Composable
-fun RadioPage(vm: MainViewModel) {
+fun RadioPage(vm: MainViewModel, nav: Nav) {
     val app = vm.app
     val st by app.radio.state.collectAsState()
     val scope = rememberCoroutineScope()
@@ -283,6 +284,10 @@ fun RadioPage(vm: MainViewModel) {
             Spacer(Modifier.width(10.dp))
             RadioBtn("🔊") { app.radio.volume("ses_ac", null) }
         }
+    }
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Brush.horizontalGradient(listOf(Color(0xFF008CFF), Color(0xFF00D9FF))))
+        .clickable { nav.go("page:music") }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("🎵", fontSize = 22.sp); Column(Modifier.padding(start = 10.dp)) { Text("ERO FM Müzik", color = Color.White, fontWeight = FontWeight.Black); Text("Şarkı, sanatçı, albüm ara ve çal", color = Color.White, fontSize = 12.sp) }
     }
     Panel {
         Body("Ruh haline göre")
@@ -355,6 +360,7 @@ fun FmControls(vm: MainViewModel, nav: Nav, neon: Color) {
             }
             FmKey("⏭", neon) { if (st.list.isEmpty()) scope.launch { app.radio.find("") } else app.radio.next() }
             FmKey("🔊", neon) { app.radio.volume("ses_ac", null) }
+            FmKey("🎵", neon) { nav.go("page:music") }
             if (st.station != null) FmKey("⏹", neon) { app.radio.stop() }
         }
     }

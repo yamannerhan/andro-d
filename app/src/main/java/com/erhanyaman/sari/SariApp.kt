@@ -52,6 +52,7 @@ class SariApp : Application() {
     lateinit var sfx: Sfx; private set
     val clips by lazy { com.erhanyaman.sari.live.Clips(this) }
     val radio by lazy { com.erhanyaman.sari.live.Radio(this) }
+    val music by lazy { com.erhanyaman.sari.live.Music(this) }
     lateinit var textAI: com.erhanyaman.sari.ai.TextAI; private set
     lateinit var trackers: com.erhanyaman.sari.data.Trackers; private set
     lateinit var inbox: com.erhanyaman.sari.data.Inbox; private set

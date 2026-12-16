@@ -75,6 +75,8 @@ class ToolBox(private val app: SariApp) {
             "hikaye_modu" -> bool({ s.storyMode = it }, "Hikâye modu")
             "anlik_bildirim" -> bool({ s.instantPush = it }, "Anlık bildirimler")
             "hud_halkasi" -> bool({ s.hudRing = it }, "Karakter halkası")
+            "hikaye_fon_muzigi" -> bool({ s.storyMusic = it; if (!it) app.music.stopBackground() }, "Hikâye fon müziği")
+            "hikaye_fon_seviyesi" -> lvl({ s.storyMusicVolume = it; app.music.backgroundVolume(it) }, "Hikâye fon müziği sesi")
             "gol_sesi" -> bool({ s.raw.edit().putBoolean("goal_sound", it).apply() }, "Gol sesi")
             "gol_sesli_duyuru" -> bool({ s.raw.edit().putBoolean("goal_voice", it).apply() }, "Golü sesli söyleme")
             else -> "Bu ayarı bulamadım."
@@ -177,6 +179,9 @@ class ToolBox(private val app: SariApp) {
                 if (own.isNotEmpty()) put(fn("ozel_ses", "Yöneticinin bu karaktere yüklediği özel ses efektlerini çalar: " + own.joinToString(", ") { "${it.id} (${it.label})" } + ". Yerinde ve tekrarsız kullan; ses çalarken konuşma.",
                     mapOf("ses" to ("STRING" to "Ses")), listOf("ses"), mapOf("ses" to own.map { it.id })))
             }
+            .put(fn("muzik", "ERO FM Müzik (Audius müzik ağı): uygulamanın içinde şarkı/sanatçı arayıp çalar ve kontrol eder. Tüm karakterler kullanabilir. Bulunamayan veya çalınamayan parçayı açıkça söyle.",
+                mapOf("islem" to ("STRING" to "İşlem"), "sorgu" to ("STRING" to "Şarkı, sanatçı veya tür")), listOf("islem"),
+                mapOf("islem" to listOf("cal", "duraklat", "devam", "sonraki", "onceki", "kapat", "favori", "ne_caliyor"))))
             .put(fn("sunucu_devret", "ERO FM: mesaiyi başka bir radyo sunucusuna devreder (gerçekten farklı sesle). Yalnızca ERO FM kullanabilir.",
                 mapOf("sunucu" to ("STRING" to "Sunucu")), listOf("sunucu"), mapOf("sunucu" to listOf("siradaki") + Universe.FM_HOSTS.map { it.id })))
             .put(fn("deli_radyo", "DELİ FM: DJ anonsu yapar, sonra DELİ'nin gömülü müziklerinden türe uygun olanı çalar (şarkı adı verilirse müzik uygulamasında açar).", mapOf("tur" to ("STRING" to "Müzik türü"), "sarki" to ("STRING" to "İsteğe bağlı şarkı/sanatçı adı")), listOf("tur"),
@@ -273,6 +278,28 @@ class ToolBox(private val app: SariApp) {
                 if (r == null) ok("Böyle bir sayfa yok.") else { openPage(r); ok("Sayfa açıldı. Tek cümleyle söyle.") }
             }
             "sunucu_devret" -> ok(app.voice.handover(a.optString("sunucu")))
+            "muzik" -> {
+                val m = app.music
+                when (a.optString("islem")) {
+                    "cal" -> {
+                        val q = a.optString("sorgu")
+                        val list = if (q.isBlank()) com.erhanyaman.sari.data.Audius.trending(app) else com.erhanyaman.sari.data.Audius.searchTracks(app, q)
+                        val ok2 = list?.filter { it.streamable }.orEmpty()
+                        when {
+                            list == null -> ok("Müzik servisine ulaşılamadı (internet bağlantısı?).")
+                            ok2.isEmpty() -> ok("\"$q\" için çalınabilir parça bulunamadı. Kullanıcıya dürüstçe söyle.")
+                            else -> { m.playList(ok2); ok("Çalıyor: ${ok2[0].title} - ${ok2[0].artist} (sırada ${ok2.size - 1} parça daha). Tek kısa cümle söyle ve sus.") }
+                        }
+                    }
+                    "duraklat" -> { m.player.pause(); ok("Duraklatıldı.") }
+                    "devam" -> { m.player.play(); ok("Devam ediyor.") }
+                    "sonraki" -> { m.next(); ok("Sonraki parça.") }
+                    "onceki" -> { m.prev(); ok("Önceki parça.") }
+                    "kapat" -> { m.stop(); ok("Müzik kapatıldı.") }
+                    "favori" -> m.state.value.track?.let { com.erhanyaman.sari.data.Audius.toggleFav(app, it); ok("Favorilere eklendi/çıkarıldı: ${it.title}") } ?: ok("Çalan parça yok.")
+                    else -> ok(m.state.value.track?.let { "Çalan: ${it.title} - ${it.artist}" } ?: "Şu an müzik çalmıyor.")
+                }
+            }
             "ozel_ses" -> com.erhanyaman.sari.data.Sounds.forChip(app, app.chips.active.value.id).firstOrNull { it.id == a.optString("ses") }
                 ?.let { if (app.clips.playFile(com.erhanyaman.sari.data.Sounds.local(app, it))) ok("çalıyor; bitene kadar sus.") else ok("Ses çalınamadı.") } ?: ok("Bilinmeyen ses.")
             "radyo" -> if (app.chips.active.value.id != "fm") ok("Radyoyu yalnızca ERO FM yönetir. Kullanıcıya radyo için ERO FM'e geçmesini öner (karakter_degistir ile fm).") else {
@@ -281,7 +308,13 @@ class ToolBox(private val app: SariApp) {
                 when (a.optString("islem")) {
                     "ac" -> {
                         val q = a.optString("kanal").ifBlank { a.optString("ruh_hali") }
-                        ok(r.find(q) + " Kısa, enerjik bir radyocu anonsu yap ve sus; müzik çalarken konuşma.")
+                        val res = r.find(q)
+                        if (r.state.value.list.isEmpty() && q.isNotBlank()) {
+                            // Radyoda yoksa ERO FM Muzik'te (Audius) ara
+                            val t = com.erhanyaman.sari.data.Audius.searchTracks(app, q)?.filter { it.streamable }.orEmpty()
+                            if (t.isNotEmpty()) { app.music.playList(t); ok("\"$q\" radyo kanallarında bulunamadı; ERO FM Müzik'te bulup çalıyorum: ${t[0].title} - ${t[0].artist}. Bunu kısaca söyle ve sus.") }
+                            else ok("\"$q\" ne radyo kanallarında ne de ERO FM Müzik'te bulundu. Kullanıcıya dürüstçe söyle.")
+                        } else ok(res + " Kısa, enerjik bir radyocu anonsu yap ve sus; müzik çalarken konuşma.")
                     }
                     "kapat" -> { r.stop(); ok("Radyo kapatıldı.") }
                     "durdur" -> { r.pause(); ok("Radyo duraklatıldı.") }
@@ -522,10 +555,10 @@ class ToolBox(private val app: SariApp) {
             "ana_sayfa" to "home", "sohbet" to "chat", "ayarlar" to "settings", "tema" to "theme", "araclar" to "tools", "hava_durumu" to "page:weather",
             "premium" to "page:store", "lisans" to "page:license", "promosyon" to "page:promo", "tam_yetki" to "page:wizard", "cihaz_bilgisi" to "page:device",
             "gecmis" to "page:history", "profil" to "page:profile", "guncelleme" to "page:update", "ses_ayarlari" to "page:sound", "mesajlar_aramalar" to "page:phonelog",
-            "hakkinda" to "page:about", "karakterler" to "profiles", "radyo" to "page:radio", "mac_sonuclari" to "page:matches",
+            "hakkinda" to "page:about", "karakterler" to "profiles", "radyo" to "page:radio", "mac_sonuclari" to "page:matches", "muzik" to "page:music", "yedek" to "page:backup",
         )
         val SETTING_KEYS = listOf("ortam_muzigi", "ortam_ses_seviyesi", "asistan_ses_seviyesi", "ses_efektleri", "efekt_ses_seviyesi", "deli_efektleri", "deli_ekran_efekti",
-            "gol_sesi", "gol_sesli_duyuru", "hizli_cevap", "otomatik_dinleme", "arka_planda_dinleme", "mesajlari_seslendir", "aramalari_otomatik_cevapla", "acilis_karsilama", "karakter_degisince_selam",
+            "hikaye_fon_muzigi", "hikaye_fon_seviyesi", "gol_sesi", "gol_sesli_duyuru", "hizli_cevap", "otomatik_dinleme", "arka_planda_dinleme", "mesajlari_seslendir", "aramalari_otomatik_cevapla", "acilis_karsilama", "karakter_degisince_selam",
             "gurultu_filtresi", "mikrofon_hassasiyeti", "konusma_hizi", "ses_tonu", "titresim", "hava_uyarilari", "sesli_hava_uyarisi", "hikaye_modu", "anlik_bildirim", "hud_halkasi")
         val SENSITIVE = Regex("\\b(sifre|parola|password|pin|iban|kart|kredi karti|cvv|tc kimlik|kimlik no|hesap no)")
     }

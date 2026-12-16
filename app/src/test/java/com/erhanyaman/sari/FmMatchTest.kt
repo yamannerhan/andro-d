@@ -127,3 +127,18 @@ kral: Bu cesur delikanlıyı huzuruma getirin!""")!!
         assertEquals(38, st.single().points); assertEquals("Galatasaray", st.single().team); assertEquals("+18", st.single().gd)
     }
 }
+
+class AudiusTest {
+    @Test fun parse() {
+        val j = """{"data":[{"id":"ozxwJ","title":"Tarkan Geççek","duration":240,"is_streamable":true,"is_downloadable":false,"is_download_gated":false,"is_stream_gated":false,
+          "access":{"stream":true,"download":true},"artwork":{"150x150":"a","480x480":"b"},"user":{"name":"Gökhan"}},
+          {"id":"x","title":"Gated","is_streamable":true,"is_stream_gated":true,"access":{"stream":false},"user":{"name":"y"}},
+          {"id":"d","title":"Free DL","is_streamable":true,"is_downloadable":true,"is_download_gated":false,"access":{"stream":true,"download":true},"user":{"name":"z"}}]}"""
+        val l = com.erhanyaman.sari.data.Audius.parseTracks(j)
+        assertEquals(3, l.size)
+        assertTrue(l[0].streamable); assertFalse(l[0].downloadable); assertEquals("b", l[0].art); assertEquals("Gökhan", l[0].artist)
+        assertFalse(l[1].streamable); assertTrue(l[2].downloadable)
+        assertEquals("https://api.audius.co/v1/tracks/ozxwJ/stream?app_name=EROAI", l[0].streamUrl)
+        val back = com.erhanyaman.sari.data.Audius.Track.fromJson(l[0].toJson()); assertEquals(l[0], back)
+    }
+}
