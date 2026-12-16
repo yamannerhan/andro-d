@@ -67,7 +67,7 @@ fun NeonDrawer(vm: MainViewModel, nav: Nav, activity: com.erhanyaman.sari.MainAc
                 Sub("İlerleme Takibi", Icons.Outlined.Insights) { go("page:progress") })),
             Cat("Eğitim & Gelişim", Icons.Outlined.School, listOf(
                 Sub("Eğitim", Icons.Outlined.MenuBook) { go("edu") },
-                Sub("Kurslar", Icons.Outlined.CastForEducation) { expert("ogretmen", "Bana uygun bir kurs programı hazırlar mısın? Önce hangi konuyu öğrenmek istediğimi ve seviyemi sor.") }))
+                Sub("Kurslar", Icons.Outlined.CastForEducation) { expert("ogretmen", "Bana uygun bir kurs programı hazırlar mısın? Önce hangi konuyu öğrenmek istediğimi ve seviyemi sor.") })),
             Cat("Eğlence & Medya", Icons.Outlined.SportsEsports, listOf(
                 Sub("ERO FM Radyo", Icons.Outlined.Radio) { go("page:radio") }, Sub("Maç Sonuçları", Icons.Outlined.SportsSoccer) { go("page:matches") },
                 Sub("Eğlence", Icons.Outlined.Celebration) { go("fun") },
