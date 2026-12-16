@@ -11,6 +11,7 @@ import androidx.work.WorkerParameters
 import com.erhanyaman.sari.SariApp
 import com.erhanyaman.sari.util.Notifier
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -173,7 +174,7 @@ object Matches {
     suspend fun availableLeagues(app: SariApp): List<League> = withContext(Dispatchers.IO) { kotlinx.coroutines.coroutineScope {
         if (avail.isNotEmpty() && System.currentTimeMillis() - availAt < 6 * 3600_000L) return@coroutineScope avail
         val ok = LEAGUES.map { lg ->
-            kotlinx.coroutines.async {
+            async {
                 runCatching {
                     app.http.newCall(Request.Builder().url("https://site.api.espn.com/apis/site/v2/sports/soccer/${lg.id}/scoreboard").build()).execute()
                         .use { r -> r.isSuccessful && (JSONObject(r.body!!.string()).optJSONArray("leagues")?.length() ?: 0) > 0 }
