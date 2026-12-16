@@ -119,8 +119,9 @@ class Settings(context: Context) {
     var storeConfig: String get() = s("store_cfg", ""); set(v) = setS("store_cfg", v)
     var fastVoice: Boolean get() = b("fast_voice", true); set(v) = setB("fast_voice", v)
     var autoListen: Boolean get() = b("auto_listen", true); set(v) = setB("auto_listen", v)
-    var micGain: Float get() = p.getFloat("mic_gain2", 1.5f); set(v) { p.edit().putFloat("mic_gain2", v).apply(); bump() }
-    var noiseGate: Boolean get() = b("noise_gate", true); set(v) = setB("noise_gate", v)
+    // Net algilama: varsayilan ham ses (PC surumu gibi); yapay yukseltme ve gurultu kapisi kelime uclarini kesiyordu
+    var micGain: Float get() = p.getFloat("mic_gain3", 1.0f); set(v) { p.edit().putFloat("mic_gain3", v).apply(); bump() }
+    var noiseGate: Boolean get() = b("noise_gate2", false); set(v) = setB("noise_gate2", v)
     var startupGreeting: Boolean get() = b("startup_greet", true); set(v) = setB("startup_greet", v)
     var greetOnSwitch: Boolean get() = b("greet_switch", true); set(v) = setB("greet_switch", v)
     var updateRemindHours: Int get() = p.getInt("upd_remind_h", 6); set(v) { p.edit().putInt("upd_remind_h", v).apply(); bump() }

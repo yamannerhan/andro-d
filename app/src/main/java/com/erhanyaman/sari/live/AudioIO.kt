@@ -62,8 +62,9 @@ class Mic(private val onChunk: (ByteArray, Int, Float) -> Unit) {
         if (r.state != AudioRecord.STATE_INITIALIZED) { r.release(); return false }
         val sid = r.audioSessionId
         if (AcousticEchoCanceler.isAvailable()) AcousticEchoCanceler.create(sid)?.let { it.enabled = true; effects += it }
-        if (NoiseSuppressor.isAvailable()) NoiseSuppressor.create(sid)?.let { it.enabled = true; effects += it }
-        if (AutomaticGainControl.isAvailable()) AutomaticGainControl.create(sid)?.let { it.enabled = true; effects += it }
+        // Ek gurultu bastirici/otomatik kazanc yalnizca gurultu filtresi acikken: ust uste isleme sesi bozup tanimayi zorlastiriyordu
+        if (noiseGate && NoiseSuppressor.isAvailable()) NoiseSuppressor.create(sid)?.let { it.enabled = true; effects += it }
+        if (noiseGate && AutomaticGainControl.isAvailable()) AutomaticGainControl.create(sid)?.let { it.enabled = true; effects += it }
         rec = r
         running = true
         r.startRecording()
@@ -76,7 +77,7 @@ class Mic(private val onChunk: (ByteArray, Int, Float) -> Unit) {
                     var level = rms(buf, n)
                     // Gurultu tabani: sessiz anlarda yavasca ogrenilir, konusmada hizla yukselmez
                     noiseFloor = if (level < noiseFloor) noiseFloor * 0.9f + level * 0.1f else noiseFloor * 0.999f + level * 0.001f
-                    if (noiseGate && level < noiseFloor * 1.8f + 0.004f) { attenuate(buf, n, 0.15f); level *= 0.15f }
+                    if (noiseGate && level < noiseFloor * 1.4f + 0.002f) { attenuate(buf, n, 0.5f); level *= 0.5f }
                     onChunk(buf, n, level)
                 }
             }

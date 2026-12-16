@@ -271,9 +271,20 @@ fun SoundPage(vm: MainViewModel) {
             GoldSlider(g, { s.micGain = it }, Modifier.weight(1f).padding(horizontal = 10.dp), 1f..4f)
             Text("x${"%.1f".format(g)}", color = TextDim, fontFamily = FontFamily.Monospace, fontSize = 18.sp)
         }
-        Hint("Seni zor duyuyorsa artır; etraf gürültülüyse azalt. Bir sonraki konuşmada geçerli olur.")
+        Hint("Varsayılan x1,0 (en net). Seni zor duyuyorsa biraz artır. Bir sonraki konuşmada geçerli olur.")
         SwitchLine("Arka plan gürültü engelleyici", remember(tick) { s.noiseGate }) { s.noiseGate = it }
-        Hint("Telefonun gürültü bastırıcı ve yankı gidericisine ek olarak, konuşmadığın anlardaki uğultuyu kısar; senin sesin net gider.")
+        Hint("Yalnızca çok gürültülü ortamda aç. Kapalıyken sesin işlenmeden gider ve sözlerin daha doğru anlaşılır.")
+    }
+    SectionLabel("Fon müziği")
+    Panel {
+        SwitchLine("Hikâyede fon müziği", remember(tick) { s.storyMusic }) { s.storyMusic = it; if (!it) vm.app.music.stopBackground() }
+        Text("Fon müziği sesi", color = Color.White)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            val fv = remember(tick) { s.storyMusicVolume }
+            GoldSlider(fv, { s.storyMusicVolume = it; vm.app.music.backgroundVolume(it) }, Modifier.weight(1f).padding(horizontal = 10.dp), 0f..0.6f)
+            Text("%${(fv * 100).toInt()}", color = TextDim, fontFamily = FontFamily.Monospace, fontSize = 18.sp)
+        }
+        Hint("Varsayılan %10. Fon çalarken ana ekranda karakter adının altında da kısma çubuğu çıkar.")
     }
     SectionLabel("Bildirimler")
     Panel {

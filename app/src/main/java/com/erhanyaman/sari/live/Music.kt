@@ -101,11 +101,14 @@ class Music(private val app: SariApp) {
             volume = app.settings.storyMusicVolume
             setMediaItem(androidx.media3.common.MediaItem.fromUri(android.net.Uri.fromFile(f))); prepare(); play()
         }
+        fonPlaying.value = true
         return true
     }
     val backgroundPlaying get() = bg != null
+    /** Fon calarken ana ekranda kisma cubugu gosterilir. */
+    val fonPlaying = kotlinx.coroutines.flow.MutableStateFlow(false)
     fun backgroundVolume(v: Float) { bg?.volume = v }
-    fun stopBackground() { bg?.let { runCatching { it.stop(); it.release() } }; bg = null }
+    fun stopBackground() { bg?.let { runCatching { it.stop(); it.release() } }; bg = null; fonPlaying.value = false }
 }
 
 /** Arka planda calma ve kilit ekrani/bildirim kontrolleri (Android medya oturumu). */

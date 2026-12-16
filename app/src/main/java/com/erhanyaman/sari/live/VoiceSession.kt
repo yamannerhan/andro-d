@@ -661,10 +661,12 @@ class VoiceSession(private val app: SariApp) {
                 storyTurnStart = null
                 val request = app.tools.lastUserUtterance
                 val told = app.settings.raw.getString("told_stories", "").orEmpty().split('|').filter { it.isNotBlank() }
+                // Hikaye metni en fazla ~20 sn beklenir (aramali 12 sn, aramasiz 10 sn); gelmezse DEDE hikayeyi kendisi anlatir.
+                // Boylece fon acilip hikaye baslamadan beklenen "takilma" olmaz.
                 val gen = app.scope.async(Dispatchers.IO) {
-                    runCatching { app.gemini.generate(Story.prompt(request, told.takeLast(40)), listOf(com.erhanyaman.sari.ai.GeminiClient.Turn("user", "Hikâyeyi yaz.")), useSearch = true, temperature = 1.0).text }
-                        .recoverCatching { app.gemini.generate(Story.prompt(request, told.takeLast(40)), listOf(com.erhanyaman.sari.ai.GeminiClient.Turn("user", "Hikâyeyi yaz.")), temperature = 1.0).text }
-                        .getOrNull()
+                    val turn = listOf(com.erhanyaman.sari.ai.GeminiClient.Turn("user", "Hikâyeyi yaz."))
+                    kotlinx.coroutines.withTimeoutOrNull(12_000) { runCatching { app.gemini.generate(Story.prompt(request, told.takeLast(40)), turn, useSearch = true, temperature = 1.0).text }.getOrNull() }
+                        ?: kotlinx.coroutines.withTimeoutOrNull(10_000) { runCatching { app.gemini.generate(Story.prompt(request, told.takeLast(40)), turn, temperature = 1.0).text }.getOrNull() }
                 }
                 narrating = true
                 // Fon muzigi hikayenin basinda hemen acilir (yoneticinin bu karaktere verdigi fonlar; varsayilan %10)
@@ -673,10 +675,15 @@ class VoiceSession(private val app: SariApp) {
                 val fonOn = fons.shuffled().any { app.music.playBackgroundFile(com.erhanyaman.sari.data.Sounds.local(app, it)) }
                 if (fonOn) app.ambience.stop()
                 speakTurn("[Sistem: Kullanıcıya DEDE olarak tek kısa, sıcak cümleyle hikâyeyi seçtiğini söyle (\"Dur bakayım evlat, sana bambaşka bir hikâye seçeyim...\"). Hikâyeye başlama.]")
-                val script = gen.await()?.let { Story.parse(it) }
+                val script = gen.await()?.let { runCatching { Story.parse(it) }.getOrNull() }?.takeIf { it.parts.isNotEmpty() }
                 if (script == null) {
-                    narrating = true; storyJob = null
-                    client.send(LiveProtocol.text("[Sistem: Kullanıcıya daha önce anlatmadığın, uzun ve eksiksiz bir masal anlat; karakterleri sesinle canlandır.]")); setState(LiveState.THINKING)
+                    // Metin gelmedi: DEDE hikayeyi dogrudan sesli anlatir (fon acik kalir, bitince kapanir)
+                    app.logger.log("canli", "Hikâye metni gelmedi; DEDE doğrudan anlatıyor.")
+                    if (!fonOn) Story.ambience("sakin")?.let { app.ambience.play(it) }
+                    speakTurn("[Sistem: Şimdi hikâyeye HEMEN başla. Kullanıcıya daha önce anlatmadığın, uzun (en az 5 dakika), başı-ortası-sonu olan eksiksiz bir hikâye anlat" +
+                        (if (told.isNotEmpty()) " (şunları anlatma: ${told.takeLast(15).joinToString(", ")})" else "") +
+                        "; karakterleri sesinle canlandır, sonunda kısa bir ders ver. Araya soru sorma, hikâyeyi bölme.]")
+                    delay(1500); app.music.stopBackground(); app.ambience.stop()
                     return@launch
                 }
                 app.settings.raw.edit().putString("told_stories", (told + script.title).takeLast(60).joinToString("|")).apply()

@@ -91,6 +91,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
@@ -99,6 +101,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -311,6 +314,19 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
                 else Box(Modifier.padding(top = 8.dp).background(Color(0xCC040A14), RoundedCornerShape(24.dp)).border(1.6.dp, neon, RoundedCornerShape(24.dp))
                     .padding(horizontal = 18.dp, vertical = 7.dp)) {
                     Text(chipTags(chip).replace("•", "·"), color = Color.White, fontSize = 15.sp)
+                }
+                // --- Fon muzigi kisma cubugu (yalniz fon calarken) ---
+                val fonOn by app.music.fonPlaying.collectAsState()
+                if (fonOn) {
+                    var fv by remember { mutableFloatStateOf(app.settings.storyMusicVolume) }
+                    Row(Modifier.padding(top = 8.dp, start = 40.dp, end = 40.dp).background(Color(0xCC040A14), RoundedCornerShape(20.dp)).border(1.dp, neon.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
+                        .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("🎶 Fon", color = Color.White, fontSize = 13.sp)
+                        Slider(fv, { fv = it; app.settings.storyMusicVolume = it; app.music.backgroundVolume(it) }, Modifier.weight(1f).padding(horizontal = 8.dp), valueRange = 0f..0.6f,
+                            colors = SliderDefaults.colors(thumbColor = neon, activeTrackColor = neon))
+                        Text("%${(fv * 100).toInt()}", color = TextDim, fontSize = 12.sp)
+                        Text("  ✕", color = Color(0xFFFF6B6B), fontSize = 16.sp, modifier = Modifier.clickable { app.music.stopBackground() })
+                    }
                 }
                 // --- Buyuk dalga ---
                 Waveform(if (active) level.coerceAtLeast(0.2f) else 0.35f, neon, Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 40.dp, vertical = 4.dp), bars = 31)
