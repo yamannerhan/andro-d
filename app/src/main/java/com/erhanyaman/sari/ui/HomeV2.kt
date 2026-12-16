@@ -296,16 +296,16 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
                     .drawWithContent { drawContent(); plateDeco(seasonKind) }
                     .clickable { nav.go("profiles") }.padding(horizontal = 30.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     val sd = decoFor(seasonKind)
-                    if (sd.first.isNotEmpty()) Text(sd.first, fontSize = 24.sp) else
-                    Icon(Icons.AutoMirrored.Outlined.MenuBook, null, tint = neon, modifier = Modifier.size(28.dp))
+                    if (sd.first.isNotEmpty()) Text(sd.first, fontSize = 24.sp)
+                    else Icon(Icons.AutoMirrored.Outlined.MenuBook, null, tint = neon, modifier = Modifier.size(28.dp))
                     Text(chip.name, fontSize = 34.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(horizontal = 22.dp),
                         style = TextStyle(brush = Brush.verticalGradient(when (seasonKind) {
                             "yilbasi" -> listOf(Color.White, Color(0xFFFF6B6B), Color(0xFFD32F2F)); "bayram" -> listOf(Color.White, Color(0xFFFFE082), Color(0xFFFBBF24))
                             "sonbahar" -> listOf(Color.White, Color(0xFFFFCC80), Color(0xFFE8731C)); "ilkbahar" -> listOf(Color.White, Color(0xFFFFC1DC), Color(0xFFEC6FA6))
                             "yaz" -> listOf(Color.White, Color(0xFFFFF59D), Color(0xFFFFB300)); "kis" -> listOf(Color.White, Color(0xFFE3F2FD), Color(0xFF90CAF9))
                             else -> listOf(Color.White, Color(0xFFCBD5E1), Color(0xFF94A3B8)) })))
-                    if (sd.second.isNotEmpty()) Text(sd.second, fontSize = 24.sp) else
-                    Icon(Icons.AutoMirrored.Outlined.MenuBook, null, tint = neon, modifier = Modifier.size(28.dp))
+                    if (sd.second.isNotEmpty()) Text(sd.second, fontSize = 24.sp)
+                    else Icon(Icons.AutoMirrored.Outlined.MenuBook, null, tint = neon, modifier = Modifier.size(28.dp))
                 }
                 if (chip.id == "fm") FmControls(vm, nav, neon)
                 else Box(Modifier.padding(top = 8.dp).background(Color(0xCC040A14), RoundedCornerShape(24.dp)).border(1.6.dp, neon, RoundedCornerShape(24.dp))
