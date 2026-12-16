@@ -84,6 +84,11 @@ class SariApp : Application() {
             settings.ambienceVolume = 0.10f
             settings.raw.edit().putBoolean("mig_044", true).apply()
         }
+        // 1.0.50: hikaye fon muzigi acik ve %10
+        if (!settings.raw.getBoolean("mig_050", false)) {
+            settings.storyMusic = true; settings.storyMusicVolume = 0.10f
+            settings.raw.edit().putBoolean("mig_050", true).apply()
+        }
         license = LicenseManager(secure, http, BuildConfig.LICENSE_REPO)
         license.passes = passes
         license.deviceId = settings.installId

@@ -106,8 +106,11 @@ class VoiceSession(private val app: SariApp) {
     private var focusReq: android.media.AudioFocusRequest? = null
 
     /** Baska bir uygulama muzik/video caliyor mu (asistanin kendi sesi ve ortam sesi haric)? */
+    /** Baska bir uygulamada muzik/video caliyor mu (EROAİ'nin kendi fon, radyo ve muzigi sayilmaz). */
     fun externalMediaPlaying(): Boolean = runCatching {
-        audioManager.activePlaybackConfigurations.any { val u = it.audioAttributes.usage; u == android.media.AudioAttributes.USAGE_MEDIA || u == android.media.AudioAttributes.USAGE_GAME }
+        val all = audioManager.activePlaybackConfigurations.count { val u = it.audioAttributes.usage; u == android.media.AudioAttributes.USAGE_MEDIA || u == android.media.AudioAttributes.USAGE_GAME }
+        val own = (if (app.music.backgroundPlaying) 1 else 0) + (if (app.radio.state.value.playing) 1 else 0) + (if (app.music.state.value.playing) 1 else 0)
+        all > own
     }.getOrDefault(false)
 
     /** Asistan konusurken calan muzigi kis (bitince geri acilir). */
@@ -133,10 +136,25 @@ class VoiceSession(private val app: SariApp) {
         override fun onClosed(code: Int, reason: String, wasSetup: Boolean) { app.scope.launch { closed(code, reason, wasSetup) } }
     })
 
+    // Soz kesme: asistan konusurken kullanici yuksek sesle konusursa asistan susar ve dinlemeye gecer
+    @Volatile private var bargeCount = 0
+    @Volatile private var bargeOpenUntil = 0L
+    private val bargeBuf = java.util.ArrayDeque<ByteArray>()
     private val mic = Mic { buf, n, rms ->
         if (!client.setupDone) return@Mic
         // Yari-cift yonlu: asistan hoparlorden konusurken (ve hemen ardindaki yanki kuyrugunda) mikrofon gonderilmez
-        val muted = ((speakerMute || narrating) && player.audible) || (narrating && speakerMute) || app.clips.busy
+        var muted = System.currentTimeMillis() > bargeOpenUntil && (((speakerMute || narrating) && player.audible) || (narrating && speakerMute) || app.clips.busy)
+        if (muted && !narrating && storyJob == null && !app.clips.busy && speakerMute && player.audible) {
+            if (rms > 0.35f) { bargeCount++; bargeBuf.addLast(buf.copyOf(n)); while (bargeBuf.size > 8) bargeBuf.removeFirst() } else { bargeCount = 0; bargeBuf.clear() }
+            if (bargeCount >= 4) {
+                bargeCount = 0
+                bargeOpenUntil = System.currentTimeMillis() + 2500
+                val pre = bargeBuf.toList(); bargeBuf.clear()
+                app.scope.launch { player.flush(); held.clear(); setState(LiveState.LISTENING) }
+                pre.dropLast(1).forEach { client.send(LiveProtocol.audio(it, it.size)) }
+                muted = false
+            }
+        } else if (!muted) { bargeCount = 0; bargeBuf.clear() }
         _level.value = if (muted) _level.value else maxOf(rms, _level.value * 0.6f)
         if (!muted) client.send(LiveProtocol.audio(buf, n))
     }
@@ -578,6 +596,7 @@ class VoiceSession(private val app: SariApp) {
     /** "Yalniz adini soyleyince cevap ver": ad gecmiyorsa ve son cevaptan beri 8 sn gectiyse bu turun sesi calinmaz. */
     private fun gateAllows(): Boolean {
         // Telefonda muzik/video caliyorsa, o sesleri komut sanmamak icin yalnizca ad soylenince cevap verilir
+        if (storyJob != null || narrating) return true
         if (!app.settings.nameOnly && !externalMediaPlaying()) return true
         gate?.let { return it }
         val name = TurkishText.normalize(app.chips.active.value.name)
@@ -648,6 +667,11 @@ class VoiceSession(private val app: SariApp) {
                         .getOrNull()
                 }
                 narrating = true
+                // Fon muzigi hikayenin basinda hemen acilir (yoneticinin bu karaktere verdigi fonlar; varsayilan %10)
+                val chipNow = app.chips.active.value
+                val fons = if (app.settings.storyMusic && FonRules.allowed(chipNow)) com.erhanyaman.sari.data.Sounds.fons(app, chipNow.id) else emptyList()
+                val fonOn = fons.shuffled().any { app.music.playBackgroundFile(com.erhanyaman.sari.data.Sounds.local(app, it)) }
+                if (fonOn) app.ambience.stop()
                 speakTurn("[Sistem: Kullanıcıya DEDE olarak tek kısa, sıcak cümleyle hikâyeyi seçtiğini söyle (\"Dur bakayım evlat, sana bambaşka bir hikâye seçeyim...\"). Hikâyeye başlama.]")
                 val script = gen.await()?.let { Story.parse(it) }
                 if (script == null) {
@@ -656,11 +680,7 @@ class VoiceSession(private val app: SariApp) {
                     return@launch
                 }
                 app.settings.raw.edit().putString("told_stories", (told + script.title).takeLast(60).joinToString("|")).apply()
-                // Hikaye fonu: yoneticinin bu karaktere verdigi fon muziklerinden biri (kisik, %10 varsayilan); yoksa yerlesik ortam sesi
-                val chipNow = app.chips.active.value
-                val fons = if (app.settings.storyMusic && FonRules.allowed(chipNow)) com.erhanyaman.sari.data.Sounds.fons(app, chipNow.id) else emptyList()
-                val fon = fons.filter { f -> listOf(f.mood, f.label).any { m -> m.isNotBlank() && script.bg.contains(m.take(4), true) } }.randomOrNull() ?: fons.randomOrNull()
-                if (fon != null && app.music.playBackgroundFile(com.erhanyaman.sari.data.Sounds.local(app, fon))) app.ambience.stop() else Story.ambience(script.bg)?.let { app.ambience.play(it) }
+                if (!fonOn) Story.ambience(script.bg)?.let { app.ambience.play(it) }
                 app.logger.log("canli", "Hikâye: ${script.title} (${script.parts.size} parça, fon ${script.bg})")
                 for (p in script.parts) {
                     if (!wanted) break
@@ -695,7 +715,7 @@ class VoiceSession(private val app: SariApp) {
         endJob?.cancel()
         val at = System.currentTimeMillis()
         endJob = app.scope.launch {
-            delay(1800)
+            delay(1100)
             if (lastModelAt < at && client.setupDone && (_state.value == LiveState.LISTENING || _state.value == LiveState.THINKING)) {
                 app.logger.log("canli", "Sıra verilmedi, ses akışı sonlandırıldı (hızlı cevap).")
                 client.send(LiveProtocol.audioStreamEnd())
@@ -832,7 +852,7 @@ class VoiceSession(private val app: SariApp) {
                     quotaTried.clear(); modelOverride = null
                     _error.value = "Bağlanıyor…"
                     reconnectJob?.cancel()
-                    reconnectJob = app.scope.launch { delay(45_000); if (wanted) connect() }
+                    reconnectJob = app.scope.launch { delay(12_000); if (wanted) connect() }
                 }
             }
             !wasSetup && LiveProtocol.isModelProblem(reason) && !modelFallbackTried -> {
@@ -852,8 +872,8 @@ class VoiceSession(private val app: SariApp) {
                 if (narrating && wasSetup) resumeNarration = true
                 if (retries > 40) { fail(LiveProtocol.closeReason(code, reason)); return }
                 setState(LiveState.CONNECTING)
-                val wait = when { wasSetup && code == 1000 -> 150L; retries <= 2 -> 600L; retries <= 5 -> 2000L; else -> 8000L }
-                if (retries > 2) _error.value = LiveProtocol.closeReason(code, reason) + " Yeniden bağlanılıyor…"
+                val wait = when { wasSetup && code == 1000 -> 100L; retries <= 2 -> 200L; retries <= 5 -> 800L; retries <= 10 -> 2000L; else -> 4000L }
+                if (retries > 4) _error.value = "Bağlantı yenileniyor…"
                 reconnectJob?.cancel()
                 reconnectJob = app.scope.launch { delay(wait); if (wanted) connect() }
             }

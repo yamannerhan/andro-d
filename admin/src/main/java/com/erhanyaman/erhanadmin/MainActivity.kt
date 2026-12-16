@@ -778,23 +778,40 @@ private fun SeasonTab(admin: Admin) {
     var mode by remember { mutableIntStateOf(0) }
     var hats by remember { mutableStateOf(true) }
     var text by remember { mutableStateOf("") }
+    val palette = listOf("#FFFFFF" to "Beyaz", "#FFD54F" to "Altın", "#FF5252" to "Kırmızı", "#69F0AE" to "Yeşil", "#40C4FF" to "Mavi", "#E040FB" to "Mor", "#FFAB40" to "Turuncu", "#FF80AB" to "Pembe")
+    var color by remember { mutableIntStateOf(0) }
+    var size by remember { mutableFloatStateOf(15f) }
     LaunchedEffect(Unit) {
-        runCatching { admin.store() }.onSuccess { c -> cfg = c; mode = Store.SEASONS.indexOfFirst { it.first == c.season }.coerceAtLeast(0); hats = c.hats; text = c.seasonText }
+        runCatching { admin.store() }.onSuccess { c -> cfg = c; mode = Store.SEASONS.indexOfFirst { it.first == c.season }.coerceAtLeast(0); hats = c.hats; text = c.seasonText
+            color = palette.indexOfFirst { it.first.equals(c.seasonColor, true) }.coerceAtLeast(0); size = c.seasonSize.toFloat() }
             .onFailure { msg = it.message ?: "Hata" }
     }
     Box2 {
         Text("🎄 Mevsim ve özel gün modu", color = Gold, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-        Text("EROAİ'de ana sayfa ve tüm ekranlarda efekt gösterir: yılbaşında kar, yılbaşı ışıkları ve karakterlerde Noel Baba şapkası; kışta kar; ilkbaharda çiçek yaprakları; yazda güneş; sonbaharda yapraklar; bayramda hilal ve yıldızlar. \"Kapalı\" seçersen hepsi kaldırılır. Kullanıcılara birkaç dakika içinde gider.", color = Dim, fontSize = 13.sp)
+        Text("EROAİ'de ana sayfa ve tüm ekranlarda efekt gösterir; karakter adları da moda göre süslenir: yılbaşında kar, yılbaşı ışıkları ve karakterlerde Noel Baba şapkası; kışta kar; ilkbaharda çiçek yaprakları; yazda güneş; sonbaharda yapraklar; bayramda hilal ve yıldızlar. \"Kapalı\" seçersen hepsi kaldırılır. Kullanıcılara birkaç dakika içinde gider.", color = Dim, fontSize = 13.sp)
         Chips(Store.SEASONS.map { it.second }, mode) { mode = it }
         val m = Store.SEASONS[mode].first
-        if (m == "yilbasi" || m == "auto") Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("🎅 Karakterlerde Noel Baba şapkası", color = Color.White, modifier = Modifier.weight(1f)); Switch(hats, { hats = it })
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("🎅 Karakterlerde Noel Baba şapkası", color = Color.White)
+                Text("Sen kapatana kadar kalır (mod Kapalı değilse).", color = Dim, fontSize = 12.sp)
+            }
+            Switch(hats, { hats = it })
         }
-        Field(text, "Üst şerit yazısı (boş = yok), örn. Mutlu yıllar! / Bayramınız kutlu olsun", { text = it.take(80) })
+        Field(text, "Kutlama yazısı (boş = yok), örn. Mutlu yıllar! / Bayramınız kutlu olsun", { text = it.take(80) })
+        Text("Yazı rengi", color = Color.White)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            palette.forEachIndexed { i, p -> Box(Modifier.size(30.dp).background(Color(android.graphics.Color.parseColor(p.first)), RoundedCornerShape(15.dp))
+                .border(if (i == color) 3.dp else 1.dp, if (i == color) Gold else Color(0x55FFFFFF), RoundedCornerShape(15.dp)).clickable { color = i }) }
+        }
+        Text("Yazı büyüklüğü: ${size.toInt()}", color = Color.White)
+        Slider(size, { size = it }, valueRange = 10f..28f, steps = 17)
+        if (text.isNotBlank()) Text(text, color = Color(android.graphics.Color.parseColor(palette[color].first)), fontSize = size.toInt().sp, fontWeight = FontWeight.Black,
+            modifier = Modifier.background(Color(0xCC0B1220), RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 4.dp))
         Button(enabled = !busy && cfg != null, onClick = {
             busy = true; msg = ""
             scope.launch {
-                runCatching { admin.saveStore(admin.store().copy(season = m, hats = hats, seasonText = text)) }
+                runCatching { admin.saveStore(admin.store().copy(season = m, hats = hats, seasonText = text, seasonColor = palette[color].first, seasonSize = size.toInt())) }
                     .onSuccess { msg = "✓ Kaydedildi; kullanıcılara birkaç dakika içinde gider." }.onFailure { msg = "Hata: " + (it.message ?: "") }
                 busy = false
             }

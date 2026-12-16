@@ -68,7 +68,7 @@ class Mic(private val onChunk: (ByteArray, Int, Float) -> Unit) {
         running = true
         r.startRecording()
         thread = Thread({
-            val buf = ByteArray(3200) // 100 ms
+            val buf = ByteArray(1600) // 50 ms (daha hizli algilama)
             while (running) {
                 val n = r.read(buf, 0, buf.size)
                 if (n > 0) {

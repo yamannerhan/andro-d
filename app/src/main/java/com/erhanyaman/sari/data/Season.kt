@@ -11,7 +11,7 @@ import java.util.Calendar
  * hats: yilbasinda karakterlerin basina Noel Baba sapkasi. text: ust seritte kutlama yazisi.
  */
 object Season {
-    data class State(val kind: String, val hats: Boolean, val text: String)
+    data class State(val kind: String, val hats: Boolean, val text: String, val color: Long = 0xFFFFFFFF, val size: Int = 15)
     val MODES = listOf("auto", "kapali", "kis", "ilkbahar", "yaz", "sonbahar", "yilbasi", "bayram")
     val state = MutableStateFlow(State("kapali", false, ""))
 
@@ -19,7 +19,10 @@ object Season {
         val o = JSONObject(json?.ifBlank { "{}" } ?: "{}").optJSONObject("season")
         val mode = o?.optString("mode", "auto")?.takeIf { it in MODES } ?: "auto"
         val kind = if (mode == "auto") byDate(cal) else mode
-        State(kind, kind == "yilbasi" && (o?.optBoolean("hats", true) ?: true), o?.optString("text").orEmpty().take(80))
+        // Sapkalar yonetici kapatana kadar kalir (mevsim modundan bagimsiz); ayar yoksa yilbasinda acik
+        val hats = if (o?.has("hats") == true) o.optBoolean("hats") else kind == "yilbasi"
+        val color = runCatching { java.lang.Long.parseLong(o?.optString("color").orEmpty().removePrefix("#").let { if (it.length == 6) "FF$it" else it }, 16) }.getOrNull() ?: 0xFFFFFFFF
+        State(kind, hats && kind != "kapali", o?.optString("text").orEmpty().take(80), color, (o?.optInt("size", 15) ?: 15).coerceIn(10, 30))
     }.getOrDefault(State(byDate(cal), byDate(cal) == "yilbasi", ""))
 
     /** Tarihe gore: 15 Aralik - 7 Ocak yilbasi; sonra mevsimler. */

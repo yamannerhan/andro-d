@@ -145,44 +145,73 @@ private fun Splash(vm: MainViewModel, onDone: () -> Unit) {
     val t = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(Unit) {
         app.sfx.intro()
-        t.animateTo(1f, androidx.compose.animation.core.tween(2600, easing = androidx.compose.animation.core.LinearEasing))
-        delay(150); onDone()
+        t.animateTo(1f, androidx.compose.animation.core.tween(3400, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        delay(250); onDone()
         // Acilista ERHAN kendini tanitir (ses acik ve anahtar varsa)
         if (app.settings.autoListen) app.voice.welcomeOnConnect = app.settings.startupGreeting
         else if (app.settings.startupGreeting) { delay(500); app.voice.welcome() }
     }
     val v = t.value
     fun seg(a: Float, b: Float) = ((v - a) / (b - a)).coerceIn(0f, 1f)
-    val appear = seg(0f, 0.35f); val flare = seg(0.30f, 0.55f); val text = seg(0.5f, 0.75f)
+    val warp = seg(0f, 0.35f); val orbit = seg(0.15f, 0.62f); val flash = seg(0.55f, 0.68f); val logo = seg(0.58f, 0.82f); val text = seg(0.72f, 0.95f)
     val inf = androidx.compose.animation.core.rememberInfiniteTransition(label = "sp")
-    val spin by inf.animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(4000, easing = androidx.compose.animation.core.LinearEasing)), label = "spin")
-    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+    val spin by inf.animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(5000, easing = androidx.compose.animation.core.LinearEasing)), label = "spin")
+    val stars = remember { val r = kotlin.random.Random(7); List(140) { floatArrayOf(r.nextFloat() * 6.2832f, r.nextFloat(), r.nextFloat()) } }
+    val cast = remember { com.erhanyaman.sari.live.ChipDefaults.ALL.filter { it.id in setOf("erhan", "lina", "dede", "falci", "doktor", "sporcu", "cocuk", "deli", "fm", "ogretmen") } }
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+        val minDim = minOf(maxWidth, maxHeight)
         androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-            val c = center; val r = size.minDimension * 0.42f
-            // isik patlamasi
-            drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0xFF1E6BFF).copy(alpha = 0.55f * appear), Color(0xFF22D3EE).copy(alpha = 0.18f * appear), Color.Transparent), c, r * (0.6f + 0.9f * appear)), r * 1.6f, c)
-            // donen enerji halkalari
-            for (k in 0 until 3) {
-                val rr = r * (0.95f + 0.08f * k)
-                drawArc(listOf(Color(0xFF38BDF8), Color(0xFFFBBF24), Color(0xFF22D3EE))[k].copy(alpha = 0.8f * appear), spin * (if (k % 2 == 0) 1f else -1f) + k * 40f, 70f + 50f * appear, false,
-                    androidx.compose.ui.geometry.Offset(c.x - rr, c.y - rr), androidx.compose.ui.geometry.Size(rr * 2, rr * 2), style = androidx.compose.ui.graphics.drawscope.Stroke(6f - k))
+            val c = center; val maxR = size.maxDimension * 0.75f
+            // 1) Isik hizi: yildizlar merkezden disari cizgi halinde akar
+            stars.forEach { st ->
+                val sp = 0.25f + st[2] * 0.75f
+                val d0 = ((st[1] + warp * 1.6f * sp) % 1f)
+                val len = (0.02f + 0.18f * warp * (1f - logo)) * sp
+                val a = st[0]; val cx = kotlin.math.cos(a); val sy = kotlin.math.sin(a)
+                val p1 = androidx.compose.ui.geometry.Offset(c.x + cx * d0 * maxR, c.y + sy * d0 * maxR)
+                val p2 = androidx.compose.ui.geometry.Offset(c.x + cx * (d0 + len) * maxR, c.y + sy * (d0 + len) * maxR)
+                drawLine(Color(0xFF7DD3FC).copy(alpha = (0.25f + 0.6f * st[2]) * (1f - 0.6f * logo)), p1, p2, strokeWidth = 1.5f + 2f * st[2])
             }
-            // gozlerin parlamasi
-            val f = kotlin.math.sin(flare * Math.PI.toFloat())
-            if (f > 0f) for (ex in listOf(-0.19f, 0.19f)) {
-                val p = androidx.compose.ui.geometry.Offset(c.x + r * ex * 1.45f, c.y - r * 0.26f)
-                drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color.White.copy(alpha = f), Color(0xFF38BDF8).copy(alpha = 0.7f * f), Color.Transparent), p, r * 0.35f), r * 0.35f, p)
+            // 2) Neon cekirdek ve donen halkalar
+            val r = size.minDimension * 0.36f
+            drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0xFF1E6BFF).copy(alpha = 0.5f * orbit), Color(0xFF22D3EE).copy(alpha = 0.15f * orbit), Color.Transparent), c, r * 1.4f), r * 1.4f, c)
+            for (k in 0 until 4) {
+                val rr = r * (0.9f + 0.09f * k) * (0.4f + 0.6f * orbit)
+                drawArc(listOf(Color(0xFF38BDF8), Color(0xFFFBBF24), Color(0xFF22D3EE), Color(0xFFA855F7))[k].copy(alpha = 0.85f * orbit), spin * (if (k % 2 == 0) 1.2f else -0.9f) + k * 55f, 60f + 80f * orbit, false,
+                    androidx.compose.ui.geometry.Offset(c.x - rr, c.y - rr), androidx.compose.ui.geometry.Size(rr * 2, rr * 2), style = androidx.compose.ui.graphics.drawscope.Stroke(7f - k, cap = androidx.compose.ui.graphics.StrokeCap.Round))
             }
+            // 3) Beyaz patlama
+            val f = kotlin.math.sin(flash * Math.PI.toFloat())
+            if (f > 0f) drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color.White.copy(alpha = 0.9f * f), Color(0xFF38BDF8).copy(alpha = 0.5f * f), Color.Transparent), c, maxR * (0.2f + 0.8f * flash)), maxR, c)
+        }
+        // Karakterler halka uzerinde donerek merkeze toplanir
+        val orbitR = minDim * 0.40f * (1f - 0.85f * flash)
+        cast.forEachIndexed { i, ch ->
+            val ang = Math.toRadians((spin * 0.6f + i * 360f / cast.size).toDouble())
+            val a = orbit * (1f - flash)
+            if (a > 0.01f) Portrait(ch, Modifier.size(minDim * 0.15f).graphicsLayer {
+                translationX = (kotlin.math.cos(ang) * orbitR.toPx()).toFloat(); translationY = (kotlin.math.sin(ang) * orbitR.toPx()).toFloat()
+                alpha = a; val sc = 0.5f + 0.5f * orbit; scaleX = sc; scaleY = sc
+            }.border(1.5.dp, Color(ch.color), CircleShape))
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.erhanyaman.sari.R.drawable.erhan_logo), "EROAİ",
-                Modifier.fillMaxWidth(0.72f).aspectRatio(1f).graphicsLayer {
-                    alpha = appear; val sc = 0.6f + 0.4f * appear; scaleX = sc; scaleY = sc; rotationZ = (1f - appear) * -12f
+                Modifier.fillMaxWidth(0.62f).aspectRatio(1f).graphicsLayer {
+                    alpha = logo; val sc = 0.3f + 0.7f * logo + 0.04f * kotlin.math.sin(spin / 57f) * logo; scaleX = sc; scaleY = sc; rotationY = (1f - logo) * 90f
                 })
-            Spacer(Modifier.height(18.dp))
-            Text("Kişisel Yapay Zeka Asistanın", color = Color.White.copy(alpha = text), fontSize = 18.sp)
-            Spacer(Modifier.height(16.dp))
-            Waveform(0.4f + 0.5f * text, Gold, Modifier.fillMaxWidth(0.7f).height(46.dp))
+            Spacer(Modifier.height(10.dp))
+            Row {
+                "EROAİ".forEachIndexed { i, ch ->
+                    val a = ((text * 6f) - i).coerceIn(0f, 1f)
+                    Text(ch.toString(), fontSize = 46.sp, fontWeight = FontWeight.Black, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                        modifier = Modifier.graphicsLayer { alpha = a; translationY = (1f - a) * 40f },
+                        style = androidx.compose.ui.text.TextStyle(brush = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.White, Color(0xFF38BDF8), Color(0xFF1E6BFF))),
+                            shadow = androidx.compose.ui.graphics.Shadow(Color(0xFF22D3EE), blurRadius = 24f)))
+                }
+            }
+            Text("Kişisel Yapay Zekâ Asistanın", color = Color.White.copy(alpha = text), fontSize = 16.sp, letterSpacing = 2.sp)
+            Spacer(Modifier.height(14.dp))
+            Waveform(0.3f + 0.6f * text, Gold, Modifier.fillMaxWidth(0.6f).height(40.dp).graphicsLayer { alpha = text })
         }
     }
 }

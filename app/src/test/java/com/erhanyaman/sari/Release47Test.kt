@@ -25,7 +25,9 @@ class Release47Test {
 
     @Test fun seasonFromConfig() {
         val s = Season.parse("""{"season":{"mode":"bayram","hats":true,"text":"Bayramınız kutlu olsun"}}""", cal(12, 20))
-        assertEquals("bayram", s.kind); assertFalse(s.hats); assertEquals("Bayramınız kutlu olsun", s.text)
+        assertEquals("bayram", s.kind); assertTrue(s.hats); assertEquals("Bayramınız kutlu olsun", s.text)
+        val c = Season.parse("""{"season":{"mode":"kis","text":"x","color":"#FFD54F","size":22}}""")
+        assertEquals(0xFFFFD54F, c.color); assertEquals(22, c.size); assertFalse(c.hats)
         assertEquals("kapali", Season.parse("""{"season":{"mode":"kapali"}}""").kind)
         val y = Season.parse("""{"season":{"mode":"auto","hats":false}}""", cal(12, 25))
         assertEquals("yilbasi", y.kind); assertFalse(y.hats)

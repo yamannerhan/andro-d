@@ -7,7 +7,8 @@ import org.json.JSONObject
 object Store {
     data class Plan(val id: String, val name: String, val price: String, val desc: String)
     data class Config(val whatsapp: String, val waText: String, val plans: List<Plan>, val note: String, val pinTitle: String = PIN_T, val pinBody: String = PIN_B,
-                      val season: String = "auto", val hats: Boolean = true, val seasonText: String = "")
+                      val season: String = "auto", val hats: Boolean = true, val seasonText: String = "",
+                      val seasonColor: String = "#FFFFFF", val seasonSize: Int = 15)
     val SEASONS = listOf("auto" to "Otomatik (tarihe göre)", "kapali" to "Kapalı", "yilbasi" to "🎄 Yılbaşı", "kis" to "❄️ Kış", "ilkbahar" to "🌸 İlkbahar",
         "yaz" to "☀️ Yaz", "sonbahar" to "🍂 Sonbahar", "bayram" to "🌙 Bayram / Özel gün")
     const val PIN_T = "🎁 3 ay sınırsız Premium hediye!"
@@ -27,7 +28,8 @@ object Store {
         val pin = o.optJSONObject("pinned")
         Config(o.optString("whatsapp"), o.optString("waText").ifBlank { DEFAULT.waText }, plans.ifEmpty { DEFAULT.plans }, o.optString("note"),
             pin?.optString("title") ?: PIN_T, pin?.optString("body") ?: PIN_B,
-            o.optJSONObject("season")?.optString("mode", "auto") ?: "auto", o.optJSONObject("season")?.optBoolean("hats", true) ?: true, o.optJSONObject("season")?.optString("text").orEmpty())
+            o.optJSONObject("season")?.optString("mode", "auto") ?: "auto", o.optJSONObject("season")?.optBoolean("hats", true) ?: true, o.optJSONObject("season")?.optString("text").orEmpty(),
+            o.optJSONObject("season")?.optString("color")?.ifBlank { null } ?: "#FFFFFF", o.optJSONObject("season")?.optInt("size", 15) ?: 15)
     }.getOrDefault(DEFAULT)
 
     /** Numara: yalnizca rakamlar, ulke koduyla (0532… -> 90532…). Bos = WhatsApp dugmesi gizlenir. */
@@ -44,7 +46,7 @@ object Store {
 
     fun toJson(c: Config): String = JSONObject().put("whatsapp", cleanNumber(c.whatsapp)).put("waText", c.waText).put("note", c.note)
         .put("pinned", JSONObject().put("title", c.pinTitle.trim()).put("body", c.pinBody.trim()))
-        .put("season", JSONObject().put("mode", c.season).put("hats", c.hats).put("text", c.seasonText.trim()))
+        .put("season", JSONObject().put("mode", c.season).put("hats", c.hats).put("text", c.seasonText.trim()).put("color", c.seasonColor).put("size", c.seasonSize))
         .put("plans", JSONArray().apply {
             c.plans.filter { it.name.isNotBlank() }.forEachIndexed { i, p ->
                 put(JSONObject().put("id", p.id.ifBlank { "p$i" }).put("name", p.name.trim()).put("price", p.price.trim()).put("desc", p.desc.trim()))

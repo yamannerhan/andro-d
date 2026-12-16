@@ -7,6 +7,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -107,9 +108,6 @@ fun SeasonOverlay(hq: Boolean) {
                 }
             }
         }
-        if (st.text.isNotBlank()) Text(st.text, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp,
-            modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 42.dp)
-                .background(Color(0xAA000000), RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 5.dp))
     }
 }
 
@@ -144,4 +142,48 @@ fun DrawScope.santaHat() {
         drawRoundRect(Color.White, Offset(w * 0.12f, h * 0.26f), Size(w * 0.74f, h * 0.10f), CornerRadius(h * 0.05f))
     }
     drawCircle(Color.White, w * 0.065f, Offset(w * 0.87f, h * 0.11f))
+}
+
+/** Ana sayfada basligin altinda, hicbir seyle cakismadan duran kutlama seridi (renk/boyut yoneticiden). */
+@Composable
+fun SeasonBanner() {
+    val st by Season.state.collectAsState()
+    if (st.text.isBlank() || st.kind == "kapali") return
+    val deco = decoFor(st.kind)
+    val col = Color(st.color)
+    Text("${deco.first} ${st.text} ${deco.second}".trim(), color = col, fontWeight = FontWeight.Black, fontSize = st.size.sp, maxLines = 2,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+            .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xCC0B1220), Color(0xE6101A2E), Color(0xCC0B1220))), RoundedCornerShape(14.dp))
+            .border(1.dp, col.copy(alpha = 0.6f), RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 4.dp))
+}
+
+/** Isim plakasi ve serit icin mevsim susleri. */
+fun decoFor(kind: String): Pair<String, String> = when (kind) {
+    "yilbasi" -> "🎄" to "🎁"; "kis" -> "❄️" to "⛄"; "ilkbahar" -> "🌸" to "🌷"; "yaz" -> "☀️" to "🌴"; "sonbahar" -> "🍂" to "🍁"; "bayram" -> "🌙" to "⭐"; else -> "" to ""
+}
+
+/** Isim plakasinin ustune kar ortusu (kis/yilbasi) veya mevsim suslemesi cizer. */
+fun DrawScope.plateDeco(kind: String) {
+    val w = size.width; val h = size.height
+    when (kind) {
+        "kis", "yilbasi" -> {
+            val p = Path().apply {
+                moveTo(h * 0.35f, h * 0.10f)
+                var x = h * 0.35f; var i = 0
+                while (x < w - h * 0.35f) { val nx = minOf(x + h * 0.45f, w - h * 0.35f); quadraticTo((x + nx) / 2, h * (if (i % 2 == 0) 0.42f else 0.30f), nx, h * 0.10f); x = nx; i++ }
+                lineTo(w - h * 0.35f, 0f); lineTo(h * 0.35f, 0f); close()
+            }
+            drawPath(p, Color.White.copy(alpha = 0.92f))
+            if (kind == "yilbasi") {
+                val cols = listOf(Color(0xFFFF3B30), Color(0xFFFFD54F), Color(0xFF39E75F), Color(0xFF2F9BFF))
+                var x = h * 0.6f; var k = 0
+                while (x < w - h * 0.5f) { drawCircle(cols[k % 4], h * 0.07f, Offset(x, h * 0.92f)); x += h * 0.55f; k++ }
+            }
+        }
+        "bayram" -> { var x = h * 0.6f; while (x < w - h * 0.5f) { drawCircle(Color(0xFFFFD54F).copy(alpha = 0.8f), h * 0.05f, Offset(x, h * 0.06f)); x += h * 0.5f } }
+        "ilkbahar" -> { var x = h * 0.6f; var k = 0; while (x < w - h * 0.5f) { drawCircle(if (k++ % 2 == 0) Color(0xFFFFB7D5) else Color.White, h * 0.06f, Offset(x, h * 0.06f)); x += h * 0.6f } }
+        "sonbahar" -> { var x = h * 0.6f; var k = 0; while (x < w - h * 0.5f) { leaf(Offset(x, h * 0.08f), h * 0.12f, if (k++ % 2 == 0) Color(0xFFE8731C) else Color(0xFFD4A017)); x += h * 0.7f } }
+        else -> Unit
+    }
 }

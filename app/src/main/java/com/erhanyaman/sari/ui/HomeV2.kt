@@ -105,6 +105,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -250,6 +251,7 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
             val ph by t.animateFloat(0f, 6.2832f, infiniteRepeatable(tween(4200, easing = LinearEasing)), label = "ph")
             val spin by t.animateFloat(0f, 360f, infiniteRepeatable(tween(26000, easing = LinearEasing)), label = "spin")
             val speaking = state == LiveState.SPEAKING
+            val seasonKind = com.erhanyaman.sari.data.Season.state.collectAsState().value.kind
             val clip = androidx.compose.ui.platform.LocalClipboardManager.current
             // Tema arka plani (hareketli)
             HomeBackground(vm, Modifier.fillMaxSize())
@@ -258,22 +260,21 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
                 // --- Ust cubuk: menu | taç + EROAİ | bildirim, mesaj ---
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    GlassCircle(Icons.Filled.Menu, "Menü", 0, neon) { scope.launch { drawer.open() } }
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Crown(Color(0xFFFBBF24), Modifier.size(40.dp, 24.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Waveform(0.55f, neon, Modifier.size(30.dp, 22.dp), bars = 7)
-                            BrandTitle(30.sp, neon, Modifier.padding(horizontal = 6.dp))
-                            Waveform(0.55f, neon, Modifier.size(30.dp, 22.dp), bars = 7)
-                        }
-                        HomeTicker(vm, nav, neon)
-                    }
+                    // Sol grup (menu + WhatsApp) ile sag grup (bildirim + mesaj) ayni genislikte: EROAİ tam ortada durur
                     val store = remember(cfgTick) { com.erhanyaman.sari.data.StoreConfig.parse(app.settings.storeConfig) }
-                    if (store.whatsapp.isNotBlank()) { SupportChatButton(neon) { openWhatsApp(ctx, store.whatsapp, store.waText) }; Spacer(Modifier.width(6.dp)) }
+                    GlassCircle(Icons.Filled.Menu, "Menü", 0, neon) { scope.launch { drawer.open() } }
+                    Spacer(Modifier.width(6.dp))
+                    if (store.whatsapp.isNotBlank()) SupportChatButton(neon) { openWhatsApp(ctx, store.whatsapp, store.waText) } else Spacer(Modifier.width(46.dp))
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Crown(Color(0xFFFBBF24), Modifier.size(34.dp, 20.dp))
+                        BrandTitle(28.sp, neon)
+                    }
                     GlassCircle(Icons.Outlined.NotificationsNone, "Bildirimler", inbox.count { it.box == "bildirim" && !it.read }, neon) { panel = "bildirim"; app.inbox.markRead("bildirim") }
                     Spacer(Modifier.width(6.dp))
                     GlassCircle(Icons.Outlined.MailOutline, "Mesajlar", inbox.count { it.box == "mesaj" && !it.read }, neon) { panel = "mesaj"; app.inbox.markRead("mesaj") }
                 }
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { HomeTicker(vm, nav, neon) }
+                SeasonBanner()
                 // --- Karakter + HUD halkasi ---
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                     val d = minOf(screenW * 0.95f, 420.dp)
@@ -292,10 +293,18 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
                 // --- Isim plakasi ---
                 Row(Modifier.padding(top = 2.dp).shadow(14.dp, RoundedCornerShape(40.dp), spotColor = neon, ambientColor = neon)
                     .background(Color(0xE6040A14), RoundedCornerShape(40.dp)).border(2.dp, neon, RoundedCornerShape(40.dp)).clip(RoundedCornerShape(40.dp))
+                    .drawWithContent { drawContent(); plateDeco(seasonKind) }
                     .clickable { nav.go("profiles") }.padding(horizontal = 30.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val sd = decoFor(seasonKind)
+                    if (sd.first.isNotEmpty()) Text(sd.first, fontSize = 24.sp) else
                     Icon(Icons.AutoMirrored.Outlined.MenuBook, null, tint = neon, modifier = Modifier.size(28.dp))
                     Text(chip.name, fontSize = 34.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(horizontal = 22.dp),
-                        style = TextStyle(brush = Brush.verticalGradient(listOf(Color.White, Color(0xFFCBD5E1), Color(0xFF94A3B8)))))
+                        style = TextStyle(brush = Brush.verticalGradient(when (seasonKind) {
+                            "yilbasi" -> listOf(Color.White, Color(0xFFFF6B6B), Color(0xFFD32F2F)); "bayram" -> listOf(Color.White, Color(0xFFFFE082), Color(0xFFFBBF24))
+                            "sonbahar" -> listOf(Color.White, Color(0xFFFFCC80), Color(0xFFE8731C)); "ilkbahar" -> listOf(Color.White, Color(0xFFFFC1DC), Color(0xFFEC6FA6))
+                            "yaz" -> listOf(Color.White, Color(0xFFFFF59D), Color(0xFFFFB300)); "kis" -> listOf(Color.White, Color(0xFFE3F2FD), Color(0xFF90CAF9))
+                            else -> listOf(Color.White, Color(0xFFCBD5E1), Color(0xFF94A3B8)) })))
+                    if (sd.second.isNotEmpty()) Text(sd.second, fontSize = 24.sp) else
                     Icon(Icons.AutoMirrored.Outlined.MenuBook, null, tint = neon, modifier = Modifier.size(28.dp))
                 }
                 if (chip.id == "fm") FmControls(vm, nav, neon)
