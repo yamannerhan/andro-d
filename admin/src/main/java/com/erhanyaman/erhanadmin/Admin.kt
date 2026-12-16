@@ -230,7 +230,8 @@ class Admin(context: Context) {
     suspend fun sounds(): List<Registry.SoundRow> = withContext(Dispatchers.IO) { Registry.sounds(gh.read("sounds.json").text) }
     suspend fun uploadSound(chip: String, label: String, bytes: ByteArray, ext: String, kind: String = "efekt", replaceId: String? = null, mood: String = ""): String = withContext(Dispatchers.IO) {
         needGitHub("Ses yüklemek")
-        require(bytes.size in 1..1_500_000) { "Ses dosyası en fazla 1,5 MB olabilir." }
+        if (kind == "fon") require(bytes.size in 1..10_000_000) { "Fon müziği en fazla 10 MB olabilir." }
+        else require(bytes.size in 1..1_500_000) { "Ses dosyası en fazla 1,5 MB olabilir." }
         val e = ext.lowercase().takeIf { it in setOf("mp3", "ogg", "wav", "m4a", "aac") } ?: "mp3"
         val id = Registry.idOf(label).ifBlank { "ses" } + "_" + (System.currentTimeMillis() % 100000)
         val file = "sounds/$id.$e"

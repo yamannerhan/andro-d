@@ -122,13 +122,15 @@ object Registry {
     }
 
     data class CharRow(val id: String, val name: String, val title: String, val voice: String, val color: Long, val persona: String, val expertise: String,
-                       val premium: Boolean, val exclusive: Boolean, val subtitle: String, val status: String = "active")
+                       val premium: Boolean, val exclusive: Boolean, val subtitle: String, val status: String = "active",
+                       val locked: Boolean = false, val fon: Boolean? = null)
 
     fun characters(text: String): List<CharRow> {
         val a = obj(text).optJSONArray("characters") ?: return emptyList()
         return (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map {
             CharRow(it.optString("id"), it.optString("name"), it.optString("title"), it.optString("voice"), it.optLong("color"), it.optString("persona"),
-                it.optString("expertise"), it.optBoolean("premium", true), it.optBoolean("exclusive"), it.optString("subtitle"), it.optString("status", "active"))
+                it.optString("expertise"), it.optBoolean("premium", true), it.optBoolean("exclusive"), it.optString("subtitle"), it.optString("status", "active"),
+                it.optBoolean("locked"), if (it.has("fon")) it.optBoolean("fon") else null)
         }
     }
 
@@ -138,7 +140,8 @@ object Registry {
         val a = JSONArray()
         for (i in 0 until old.length()) old.optJSONObject(i)?.let { if (it.optString("id") != c.id) a.put(it) }
         a.put(JSONObject().put("id", c.id).put("name", c.name).put("title", c.title).put("subtitle", c.subtitle).put("voice", c.voice).put("color", c.color)
-            .put("persona", c.persona).put("expertise", c.expertise).put("premium", c.premium).put("exclusive", c.exclusive).put("status", "active"))
+            .put("persona", c.persona).put("expertise", c.expertise).put("premium", c.premium).put("exclusive", c.exclusive).put("locked", c.locked).put("status", "active")
+            .apply { c.fon?.let { put("fon", it) } })
         o.put("characters", a)
         return pretty(o)
     }

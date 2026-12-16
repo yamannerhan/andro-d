@@ -161,7 +161,7 @@ class GeminiClient(
                 logger.log("gemini", "BAĞLANTI ${e.message} (deneme ${attempt + 1})")
                 last = GeminiException("baglanti", "İnternet bağlantısı kurulamadı: ${e.message ?: "bilinmeyen"}")
             }
-            delay(listOf(700L, 1500L, 3000L, 0L)[attempt])
+            delay(if (last?.kind == "kota") listOf(2500L, 5000L, 8000L, 0L)[attempt] else listOf(700L, 1500L, 3000L, 0L)[attempt])
         }
         throw last?.let { if (it.message.orEmpty().any { c -> c in "abcdefghijklmnopqrstuvwxyz" } && it.message.orEmpty().contains(" the ", true)) GeminiException(it.kind, "Yapay zekâ şu an cevap veremedi, birazdan tekrar dene.") else it }
             ?: GeminiException("bilinmeyen", "Yapay zekâ şu an cevap veremedi, tekrar dene.")
@@ -199,7 +199,7 @@ class GeminiClient(
             code == 400 && msg.contains("API key", true) -> GeminiException("anahtar", "API anahtarı geçersiz.")
             code == 401 || code == 403 -> GeminiException("anahtar", "Yetkilendirme hatası (anahtar veya izin): $msg")
             code == 404 || msg.contains("no longer available", true) -> GeminiException("model", "Yapay zekâ modeli yenileniyor, lütfen tekrar dene.")
-            code == 429 -> GeminiException("kota", "Yapay zekâ şu an çok yoğun, birkaç saniye içinde tekrar dene.")
+            code == 429 -> GeminiException("kota", "Şu an cevap veremedim, birazdan tekrar dener misin?")
             code >= 500 -> GeminiException("sunucu", "Yapay zekâ sunucusu geçici hata verdi ($code).")
             else -> GeminiException("bilinmeyen", "Yapay zekâ isteği tamamlanamadı ($code).").also { logger.log("gemini", "Ham hata $code: ${msg.take(300)}") }
         }

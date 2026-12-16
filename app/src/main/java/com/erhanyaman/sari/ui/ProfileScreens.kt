@@ -83,7 +83,9 @@ private fun ProfileCard(vm: MainViewModel, c: Chip, active: Boolean, modifier: M
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
             Portrait(c, Modifier.fillMaxSize(), RoundedCornerShape(10.dp))
-            if (c.premium) Box(Modifier.align(Alignment.TopEnd).padding(3.dp).size(22.dp).background(RealGold, CircleShape), contentAlignment = Alignment.Center) {
+            if (c.locked) Box(Modifier.fillMaxSize().background(Color(0x99000000), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) { Text("🔒", fontSize = 26.sp) }
+            else if (c.exclusive) Box(Modifier.align(Alignment.TopEnd).padding(3.dp).size(22.dp).background(Color(0xFF00D9FF), CircleShape), contentAlignment = Alignment.Center) { Text("💎", fontSize = 11.sp) }
+            else if (c.premium) Box(Modifier.align(Alignment.TopEnd).padding(3.dp).size(22.dp).background(RealGold, CircleShape), contentAlignment = Alignment.Center) {
                 Crown(Color(0xFF3A2400), Modifier.size(14.dp, 10.dp))
             }
             if (active) Icon(Icons.Filled.CheckCircle, "Takılı", tint = col, modifier = Modifier.align(Alignment.TopStart).padding(3.dp).size(20.dp))
@@ -100,26 +102,22 @@ fun ProfilesScreen(vm: MainViewModel, nav: Nav) {
     val active by app.chips.active.collectAsState()
     var tab by remember { mutableIntStateOf(0) }
     Screen("Ses Profilleri", nav) {
-        PillTabs(listOf("Ana Profiller (Ücretsiz)", "Premium Uzmanlar"), tab) { tab = it }
-        val free = chips.filter { !it.premium }
-        val prem = chips.filter { it.premium }
-        if (tab == 0) {
-            free.chunked(3).forEach { row ->
+        val groups = listOf(
+            "Ücretsiz" to chips.filter { !it.premium && !it.locked },
+            "Premium" to chips.filter { it.premium && !it.exclusive && !it.locked },
+            "Özel (özel kodla)" to chips.filter { it.exclusive && !it.locked },
+            "Kilitli (yakında)" to chips.filter { it.locked },
+        ).filter { it.second.isNotEmpty() }
+        groups.forEach { (title, list) ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Star, null, tint = RealGold, modifier = Modifier.size(18.dp))
+                Text(" $title", color = RealGold, fontWeight = FontWeight.Bold)
+            }
+            list.chunked(3).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { ProfileCard(vm, it, it.id == active.id, Modifier.weight(1f), onPicked = { nav.home() }) { vm.app.voice.startIntro(it) } }
                     repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.Star, null, tint = RealGold, modifier = Modifier.size(18.dp))
-            Text(" Uzman Profiller (Premium)", color = RealGold, fontWeight = FontWeight.Bold)
-        }
-        val list = prem.chunked(3)
-        list.forEachIndexed { idx, row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { ProfileCard(vm, it, it.id == active.id, Modifier.weight(1f), onPicked = { nav.home() }) { vm.app.voice.startIntro(it) } }
-                if (idx == list.lastIndex && row.size < 3) Spacer(Modifier.weight((3 - row.size).toFloat()))
             }
         }
         Text("Dokun: karakteri tak. Premium uzmanlar lisans veya kartla açılır; UZMAN yalnızca özel kodla açılır. Tanıtımlarını herkes dinleyebilir.",

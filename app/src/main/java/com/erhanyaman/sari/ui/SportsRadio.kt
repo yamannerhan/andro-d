@@ -285,10 +285,6 @@ fun RadioPage(vm: MainViewModel, nav: Nav) {
             RadioBtn("🔊") { app.radio.volume("ses_ac", null) }
         }
     }
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Brush.horizontalGradient(listOf(Color(0xFF008CFF), Color(0xFF00D9FF))))
-        .clickable { nav.go("page:music") }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("🎵", fontSize = 22.sp); Column(Modifier.padding(start = 10.dp)) { Text("ERO FM Müzik", color = Color.White, fontWeight = FontWeight.Black); Text("Şarkı, sanatçı, albüm ara ve çal", color = Color.White, fontSize = 12.sp) }
-    }
     Panel {
         Body("Ruh haline göre")
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -360,7 +356,6 @@ fun FmControls(vm: MainViewModel, nav: Nav, neon: Color) {
             }
             FmKey("⏭", neon) { if (st.list.isEmpty()) scope.launch { app.radio.find("") } else app.radio.next() }
             FmKey("🔊", neon) { app.radio.volume("ses_ac", null) }
-            FmKey("🎵", neon) { nav.go("page:music") }
             if (st.station != null) FmKey("⏹", neon) { app.radio.stop() }
         }
     }

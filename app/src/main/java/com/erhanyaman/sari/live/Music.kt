@@ -91,6 +91,19 @@ class Music(private val app: SariApp) {
             setMediaItem(item(t)); prepare(); play()
         }
     }
+    /** Yoneticinin yukledigi fon muzigini (yerel dosya) kisik sesle, dongude calar. */
+    fun playBackgroundFile(f: java.io.File): Boolean {
+        if (!f.exists()) return false
+        stopBackground()
+        bg = ExoPlayer.Builder(app).build().apply {
+            setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), false)
+            repeatMode = Player.REPEAT_MODE_ONE
+            volume = app.settings.storyMusicVolume
+            setMediaItem(androidx.media3.common.MediaItem.fromUri(android.net.Uri.fromFile(f))); prepare(); play()
+        }
+        return true
+    }
+    val backgroundPlaying get() = bg != null
     fun backgroundVolume(v: Float) { bg?.volume = v }
     fun stopBackground() { bg?.let { runCatching { it.stop(); it.release() } }; bg = null }
 }

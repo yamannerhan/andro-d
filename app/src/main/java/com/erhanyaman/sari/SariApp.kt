@@ -37,7 +37,8 @@ class SariApp : Application() {
     val push by lazy { com.erhanyaman.sari.data.PushClient(this) }
     /** Karakter kullanilabilir mi: Premium seri anahtar VEYA karakter/sureli kart. */
     fun canUse(chip: com.erhanyaman.sari.live.Chip): Boolean =
-        if (chip.exclusive) passes.allowsExclusive(chip.id)
+        if (chip.locked) false
+        else if (chip.exclusive) passes.allowsExclusive(chip.id)
         else com.erhanyaman.sari.premium.PremiumRules.canUse(chip, license.status.value) || passes.allows(chip.id)
     val passes by lazy { com.erhanyaman.sari.license.Passes(secure, http, BuildConfig.LICENSE_REPO) }
     lateinit var logger: Logger; private set
@@ -106,6 +107,12 @@ class SariApp : Application() {
         com.erhanyaman.sari.data.Weather.schedule(this)
         com.erhanyaman.sari.data.Matches.schedule(this)
         com.erhanyaman.sari.data.Matches.start(this)
+        com.erhanyaman.sari.data.Season.load(this)
+        // Karakter degisince fon muzigi otomatik durur
+        scope.launch {
+            var last = chips.active.value.id
+            chips.active.collect { c -> if (c.id != last) { last = c.id; music.stopBackground() } }
+        }
         scope.launch {
             runCatching { license.refresh() }.onFailure { logger.log("lisans", "Kontrol hatası: ${it.message}") }
         }

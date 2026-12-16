@@ -108,6 +108,7 @@ fun ErhanAiApp(activity: MainActivity) {
                 Route(route, vm, nav, activity)
             }
             TransformOverlay(vm)
+            SeasonOverlay(app.settings.highQuality)
         }
         ConfirmDialog(vm)
         CharacterFormDialog(vm)
@@ -201,17 +202,19 @@ private fun PremiumDialog(vm: MainViewModel, nav: Nav) {
     AlertDialog(
         onDismissRequest = { app.tools.premiumPrompt.value = null },
         containerColor = CardFill,
-        title = { Text("${chip.name} · Premium", color = Color.White) },
+        title = { Text("${chip.name} · " + when { chip.locked -> "Kilitli"; chip.exclusive -> "Özel"; else -> "Premium" }, color = Color.White) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Portrait(chip, Modifier.size(110.dp).border(2.dp, Color(chip.color), CircleShape))
                 Text(chip.title, color = Color(chip.color), fontWeight = FontWeight.Bold)
                 Text(chip.expertise.substringBefore(". ") + ".", color = Color(0xFFDAD2D6), fontSize = 14.sp)
-                Text(if (chip.exclusive) "${chip.name} kilitli bir karakterdir; Premium üyelik açmaz. Yalnızca yöneticinin sana özel verdiği kodla açılır (Menü > Promosyon Kodu)."
+                Text(if (chip.locked) "${chip.name} şu an kilitli; çok yakında açılacak. Takipte kal!"
+                    else if (chip.exclusive) "${chip.name} kilitli bir karakterdir; Premium üyelik açmaz. Yalnızca yöneticinin sana özel verdiği kodla açılır (Menü > Promosyon Kodu)."
                     else "Uzman karakterler EROAİ Premium veya karakter kartı ile kullanılır. Ücretsiz karakterler: ERHAN, LİNA, DEDE.", color = TextDim, fontSize = 13.sp)
             }
         },
         confirmButton = {
+            if (chip.locked) TextButton(onClick = { app.tools.premiumPrompt.value = null }) { Text("Tamam", color = Gold) } else
             Button(onClick = { app.tools.premiumPrompt.value = null; nav.go(if (chip.exclusive) "page:promo" else "page:license") }, colors = ButtonDefaults.buttonColors(containerColor = RealGold, contentColor = Color.Black)) {
                 Text(if (chip.exclusive) "Kod gir" else "Premium'a geç")
             }

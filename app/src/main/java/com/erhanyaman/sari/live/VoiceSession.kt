@@ -285,6 +285,7 @@ class VoiceSession(private val app: SariApp) {
 
     fun stop(sound: Boolean = true) {
         storyJob?.cancel(); storyJob = null
+        app.music.stopBackground()
         if (!app.inForeground) app.ambience.stop()
         wanted = false
         introChip = null
@@ -376,7 +377,9 @@ class VoiceSession(private val app: SariApp) {
             appendLine(Universe.deliAwareness(chip.id))
             Universe.voiceActing(chip.id)?.let { appendLine(it) }
             if (chip.id == "deli" && app.settings.deliSfx) appendLine("EFEKT SIKLIĞI: DELİ olarak HER cevabında en az bir ses kullan (efekt veya deli_ses), komik anlarda iki üç tane; araçlar arka planda çalışır, konuşmanı durdurma. Aynı sesi art arda kullanma.")
-            appendLine("FON MÜZİĞİ: Uzun sohbetlerde, hikâyede, falda, antrenmanda veya radyo anonsunda uygun düşerse fon_muzigi ile kendine uyumlu kısık bir fon aç; konu bitince ya da kullanıcı isteyince kapat. Ayrıca ozel_ses varsa konuşmanın duygusuna (komedi, hüzün, sevinç, korku…) uygun olanı çal.")
+            if (FonRules.allowed(chip) && com.erhanyaman.sari.data.Sounds.fons(app, chip.id).isNotEmpty()) appendLine("FON MÜZİĞİ: Hikâye, oyun, eğlence veya duygulu anlarda fon_muzigi ile yöneticinin sana verdiği fonlardan uygun olanı kısık sesle aç; konu bitince ya da kullanıcı isteyince kapat.")
+            appendLine("KARAKTER GEÇİŞİ: Kullanıcı başka karaktere geçmek isterse karakter_degistir'i çağır ve yalnızca \"X'e geçeyim mi?\" diye sor; kullanıcı evet demeden geçiş olmaz.")
+            appendLine("ÖZEL SESLER: ozel_ses varsa konuşmanın duygusuna (komedi, hüzün, sevinç, korku…) uygun olanı çal. Aynı aracı aynı cevapta İKİ KEZ çağırma; her komutu bir kez yap.")
             if (chip.id == "cocuk" && app.settings.sfxOn) appendLine("SES EFEKTLERİ: Oyunlarda ve şakalarda efekt aracıyla arada bir boing, kikirdama, alkis, sasirma, islik, zil gibi sesler çal; konuşmanı durdurma.")
             if (chip.id == "fm" && app.settings.sfxOn) appendLine("SES EFEKTLERİ: Anonslarda efekt aracıyla arada bir radyo, alkis, davul, zil sesleri kullan; konuşmanı durdurma.")
             if (chip.id == "deli" && app.settings.deliSfx) appendLine("GÖMÜLÜ SESLERİN (deli_ses aracı): gulme (kahkaha), deli_dj (DJ anonsu), muzik1/muzik2/muzik3 (kısa komik müzikler), roman1/roman2 (oynak roman havası), damar (arabesk damar), cay_yok, iyi_yemissiniz, limon_hiyar, korkusuz (Kemal Sunal replikleri), aglama (ağlama), korku (korku müziği), joker (Joker kahkahası), teke (teke düşürme), tezgah (\"tezgâh lan buuu\"), zula (giriş müziği). Konuya uygun düştüğünde arada bir çal (her cevapta değil), aynı sesi art arda kullanma; ses çalarken konuşma. \"DELİ FM\" denince deli_radyo kullan.")
@@ -440,17 +443,17 @@ class VoiceSession(private val app: SariApp) {
                 } else if (hostIntro != null) {
                     val t = hostIntro!!; hostIntro = null
                     lastReplyEnd = System.currentTimeMillis()
-                    client.send(LiveProtocol.text(t))
+                    afterIntro { client.send(LiveProtocol.text(t)) }
                     setState(LiveState.THINKING)
                 } else if (greetOnConnect) {
                     greetOnConnect = false
                     lastReplyEnd = System.currentTimeMillis()
-                    client.send(LiveProtocol.text("[Sistem: Kullanıcı seni yeni taktı. Kendi tarzınla tek kısa cümleyle selamla ve nasıl yardım edebileceğini söyle.]"))
+                    afterIntro { client.send(LiveProtocol.text("[Sistem: Kullanıcı seni yeni taktı. Kendi tarzınla tek kısa cümleyle selamla ve nasıl yardım edebileceğini söyle.]")) }
                     setState(LiveState.THINKING)
                 } else handoff?.let { q ->
                     handoff = null
                     lastReplyEnd = System.currentTimeMillis()
-                    client.send(LiveProtocol.text("[Sistem: Konuşmayı başka bir karakterden devraldın. Kendini tek cümleyle tanıt ve kullanıcının şu isteğine kendi uzmanlığınla cevap ver: $q]"))
+                    afterIntro { client.send(LiveProtocol.text("[Sistem: Konuşmayı başka bir karakterden devraldın. Kendini tek cümleyle tanıt ve kullanıcının şu isteğine kendi uzmanlığınla cevap ver: $q]")) }
                     setState(LiveState.THINKING)
                 }
             }
@@ -466,10 +469,20 @@ class VoiceSession(private val app: SariApp) {
                     return
                 }
                 // Sesli karakter degistirme: model beklenmeden aninda gecilir
+                // Bekleyen karakter gecisine "evet": model beklenmeden aninda gecilir
+                app.tools.pendingSwitch?.let { p ->
+                    if (userBuf.length < 30 && System.currentTimeMillis() - p.createdAt > 1500 && app.tools.yes(userBuf.toString())) {
+                        discardTurn = true; player.flush(); userBuf.clear()
+                        app.scope.launch { app.tools.confirmFromUi() }
+                        return
+                    }
+                }
+                // Sesli karakter degistirme: once sesli onay istenir ("X'e geceyim mi?")
                 if (!switchAsked && userBuf.length < 80) Switcher.match(userBuf.toString(), app.chips.chips.value, app.chips.active.value.id)?.let { target ->
                     switchAsked = true
-                    if (!app.canUse(target)) { app.tools.premiumPrompt.value = target }
-                    else { discardTurn = true; player.flush(); app.scope.launch { switchTo(target) }; return }
+                    if (target.locked) Unit
+                    else if (!app.canUse(target)) { app.tools.premiumPrompt.value = target }
+                    else app.tools.askSwitch(target, null)
                 }
                 if (Narration.isRequest(userBuf.toString())) {
                     narrating = true; continuations = 0; app.ambience.storyHint(userBuf.toString())
@@ -549,7 +562,8 @@ class VoiceSession(private val app: SariApp) {
                 if (!silent) setState(LiveState.THINKING)
                 discardTurn = false
                 val results = e.calls.map { c ->
-                    if (c.name == "beyin") Triple(c.id, c.name, JSONObject().put("cevap", app.brain.answer(c.args.optString("metin").ifBlank { app.tools.lastUserUtterance })))
+                    if (duplicateTool(c.name, c.args, c.id)) { app.logger.log("canli", "Tekrarlanan komut yok sayıldı: ${c.name}"); Triple(c.id, c.name, JSONObject().put("sonuc", "Bu komut az önce yapıldı; TEKRAR ETME, sadece konuşmana devam et.")) }
+                    else if (c.name == "beyin") Triple(c.id, c.name, JSONObject().put("cevap", app.brain.answer(c.args.optString("metin").ifBlank { app.tools.lastUserUtterance })))
                     else Triple(c.id, c.name, app.tools.execute(c.name, c.args))
                 }
                 client.send(LiveProtocol.toolResponse(results, asyncTools))
@@ -584,6 +598,34 @@ class VoiceSession(private val app: SariApp) {
         return false
     }
 
+    /** Gecis/giris sesi bitene kadar bekler, sonra karakter konusur. */
+    @Volatile var introUntil = 0L
+    private fun afterIntro(block: () -> Unit) {
+        val since = lastSwitchAt
+        app.scope.launch {
+            while (System.currentTimeMillis() - since < 900) delay(100)
+            var guard = 0
+            while ((app.clips.busy || System.currentTimeMillis() < introUntil) && guard++ < 150) delay(120)
+            lastReplyEnd = System.currentTimeMillis()
+            if (wanted && client.setupDone) block()
+        }
+    }
+
+    // Ayni komutun iki kez calismasini onler (DELİ vb. ayni araci art arda cagirinca)
+    private val recentTools = HashMap<String, Long>()
+    private val seenToolIds = HashSet<String>()
+    private fun duplicateTool(name: String, args: JSONObject, id: String): Boolean {
+        if (id.isNotBlank() && !seenToolIds.add(id)) return true
+        if (seenToolIds.size > 200) seenToolIds.clear()
+        if (name == "ses_degistir" || name == "onayla" || name == "iptal_et" || storyJob != null) return false
+        val key = name + args.toString()
+        val now = System.currentTimeMillis()
+        recentTools.entries.removeAll { now - it.value > 10_000 }
+        if (recentTools.containsKey(key)) return true
+        recentTools[key] = now
+        return false
+    }
+
     @Volatile private var lastSwitchFrom = ""
     @Volatile private var lastSwitchAt = 0L
 
@@ -614,9 +656,11 @@ class VoiceSession(private val app: SariApp) {
                     return@launch
                 }
                 app.settings.raw.edit().putString("told_stories", (told + script.title).takeLast(60).joinToString("|")).apply()
-                // Hikayeye ozel fon muzigi: Audius'tan (kisik sesli, %10 varsayilan), bulunamazsa yerlesik ortam sesi
-                val fon = if (app.settings.storyMusic) withContext(Dispatchers.IO) { com.erhanyaman.sari.data.Audius.searchTracks(app, Story.fonQuery(script.bg)) }?.firstOrNull { it.streamable && it.duration > 90 } else null
-                if (fon != null) { app.ambience.stop(); app.music.playBackground(fon) } else Story.ambience(script.bg)?.let { app.ambience.play(it) }
+                // Hikaye fonu: yoneticinin bu karaktere verdigi fon muziklerinden biri (kisik, %10 varsayilan); yoksa yerlesik ortam sesi
+                val chipNow = app.chips.active.value
+                val fons = if (app.settings.storyMusic && FonRules.allowed(chipNow)) com.erhanyaman.sari.data.Sounds.fons(app, chipNow.id) else emptyList()
+                val fon = fons.filter { f -> listOf(f.mood, f.label).any { m -> m.isNotBlank() && script.bg.contains(m.take(4), true) } }.randomOrNull() ?: fons.randomOrNull()
+                if (fon != null && app.music.playBackgroundFile(com.erhanyaman.sari.data.Sounds.local(app, fon))) app.ambience.stop() else Story.ambience(script.bg)?.let { app.ambience.play(it) }
                 app.logger.log("canli", "Hikâye: ${script.title} (${script.parts.size} parça, fon ${script.bg})")
                 for (p in script.parts) {
                     if (!wanted) break
@@ -651,7 +695,7 @@ class VoiceSession(private val app: SariApp) {
         endJob?.cancel()
         val at = System.currentTimeMillis()
         endJob = app.scope.launch {
-            delay(1300)
+            delay(1800)
             if (lastModelAt < at && client.setupDone && (_state.value == LiveState.LISTENING || _state.value == LiveState.THINKING)) {
                 app.logger.log("canli", "Sıra verilmedi, ses akışı sonlandırıldı (hızlı cevap).")
                 client.send(LiveProtocol.audioStreamEnd())

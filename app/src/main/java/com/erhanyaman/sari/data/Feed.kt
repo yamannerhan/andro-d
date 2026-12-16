@@ -92,7 +92,7 @@ class Feed(private val app: SariApp) {
             ?: runCatching { app.http.newCall(api).execute().use { r -> if (r.isSuccessful) r.body?.string() else if (r.code == 404) "" else null } }.getOrNull()
             ?: runCatching { app.http.newCall(Request.Builder().url("https://raw.githubusercontent.com/$repo/main/config.json?t=${System.currentTimeMillis() / 60_000}").build()).execute()
                 .use { r -> if (r.isSuccessful) r.body?.string() else if (r.code == 404) "" else null } }.getOrNull() ?: return@withContext
-        if (body != app.settings.storeConfig) app.settings.storeConfig = body
+        if (body != app.settings.storeConfig) { app.settings.storeConfig = body; Season.load(app) }
     }
 
     /** Yoneticinin yayinladigi karakterleri (characters.json) alir. */

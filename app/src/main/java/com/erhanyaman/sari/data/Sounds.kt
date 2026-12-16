@@ -27,7 +27,9 @@ object Sounds {
     }.getOrDefault(emptyList())
 
     fun list(app: SariApp): List<Item> = parse(app.settings.raw.getString("sounds_json", ""))
-    fun forChip(app: SariApp, chip: String) = list(app).filter { it.kind != "giris" && (it.chip == chip || it.chip == "*") && local(app, it).exists() }
+    fun forChip(app: SariApp, chip: String) = list(app).filter { it.kind == "efekt" && (it.chip == chip || it.chip == "*") && local(app, it).exists() }
+    /** Yoneticinin bu karaktere (veya tum karakterlere) verdigi fon muzikleri. */
+    fun fons(app: SariApp, chip: String) = list(app).filter { it.kind == "fon" && (it.chip == chip || it.chip == "*") && local(app, it).exists() }
     /** Yoneticinin bu karakter icin yukledigi giris sesi (en yenisi). */
     fun introFor(app: SariApp, chip: String): File? {
         val l = list(app).filter { it.kind == "giris" }
@@ -57,7 +59,7 @@ object Sounds {
             if (f.exists() && (it.size == 0L || f.length() == it.size)) continue
             runCatching {
                 app.http.newCall(Request.Builder().url("https://raw.githubusercontent.com/$repo/main/${it.file}").build()).execute().use { r ->
-                    if (r.isSuccessful) r.body?.bytes()?.takeIf { b -> b.size < 3_000_000 }?.let { b -> f.writeBytes(b) }
+                    if (r.isSuccessful) r.body?.bytes()?.takeIf { b -> b.size < (if (it.kind == "fon") 12_000_000 else 3_000_000) }?.let { b -> f.writeBytes(b) }
                 }
             }
         }

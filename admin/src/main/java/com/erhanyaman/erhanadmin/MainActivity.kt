@@ -147,9 +147,9 @@ private fun UpdateBanner() {
 
 @Composable
 private fun Home(admin: Admin) {
-    val settingsTab = 7
+    val settingsTab = 8
     var tab by remember { mutableIntStateOf(if (admin.hasKey) 0 else settingsTab) }
-    val tabs = listOf("🔑 Kod", "📱 Cihazlar", "🔔 Bildirim", "🎭 Karakter", "🔊 Sesler", "🛒 Mağaza", "📋 Kayıt", "⚙ Ayarlar")
+    val tabs = listOf("🔑 Kod", "📱 Cihazlar", "🔔 Bildirim", "🎭 Karakter", "🔊 Sesler", "🛒 Mağaza", "🎄 Mod", "📋 Kayıt", "⚙ Ayarlar")
     Column(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF051733), Bg, Bg))).systemBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("ERO", color = Color.White, fontWeight = FontWeight.Black, fontSize = 24.sp, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
@@ -173,7 +173,8 @@ private fun Home(admin: Admin) {
                 3 -> CharacterTab(admin)
                 4 -> SoundsTab(admin)
                 5 -> StoreTab(admin)
-                6 -> RecordsTab(admin)
+                6 -> SeasonTab(admin)
+                7 -> RecordsTab(admin)
                 else -> SettingsTab(admin)
             }
         }
@@ -351,6 +352,7 @@ private val VOICES = listOf("Achird", "Puck", "Sadachbia", "Zubenelgenubi", "Umb
 private val COLORS = listOf(0xFFFF3B30, 0xFFB44DFF, 0xFFF5A623, 0xFF39E75F, 0xFF2F8CFF, 0xFFFF8A1F, 0xFF2EC7FF, 0xFF7B5CFF, 0xFFFF4FA3, 0xFF1ED3B5)
 
 /** Hazir 12 karakter (kullanici uygulamasiyla ayni varsayilanlar). Kisilik/uzmanlik bos birakilirsa varsayilan kalir. */
+private val FON_DEFAULT = setOf("dede", "deli", "cocuk")
 private val BUILTINS = listOf(
     Registry.CharRow("erhan", "ERHAN", "Ana Asistan", "Achird", 0xFFFF3B30, "", "", false, false, "Ana Asistan"),
     Registry.CharRow("lina", "LİNA", "Dil Eğitmeni", "Leda", 0xFFB44DFF, "", "", false, false, "Dil Eğitmeni"),
@@ -378,7 +380,8 @@ private fun CharacterTab(admin: Admin) {
     var color by remember { mutableIntStateOf(0) }
     var persona by remember { mutableStateOf("") }
     var expertise by remember { mutableStateOf("") }
-    var access by remember { mutableIntStateOf(1) } // 0 ucretsiz, 1 premium, 2 ozel kodla (yalniz hazirlar icin)
+    var access by remember { mutableIntStateOf(1) } // 0 ucretsiz, 1 premium, 2 ozel kodla (yalniz hazirlar icin), 3 kilitli
+    var fon by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf("") }
     var remote by remember { mutableStateOf<List<Registry.CharRow>>(emptyList()) }
@@ -389,12 +392,13 @@ private fun CharacterTab(admin: Admin) {
     fun load(c: Registry.CharRow) {
         editId = c.id; name = c.name; title = c.title; persona = c.persona; expertise = c.expertise
         voice = VOICES.indexOf(c.voice).coerceAtLeast(0); color = COLORS.indexOf(c.color).let { if (it < 0) 0 else it }
-        access = if (c.exclusive) 2 else if (c.premium) 1 else 0; msg = ""
+        access = if (c.locked) 3 else if (c.exclusive) 2 else if (c.premium) 1 else 0; msg = ""
+        fon = c.fon ?: (c.id in FON_DEFAULT)
     }
     // Liste: hazirlar (yonetici duzenlemeleri uygulanmis) + eklenenler
     val effective = BUILTINS.map { b -> remote.firstOrNull { it.id == b.id }?.let { o -> if (o.status == "removed") b.copy(status = "removed") else b.copy(
         name = o.name.ifBlank { b.name }, title = o.title.ifBlank { b.title }, voice = o.voice.ifBlank { b.voice }, color = if (o.color != 0L) o.color else b.color,
-        persona = o.persona, expertise = o.expertise, premium = o.premium, exclusive = o.exclusive) } ?: b } +
+        persona = o.persona, expertise = o.expertise, premium = o.premium, exclusive = o.exclusive, locked = o.locked, fon = o.fon) } ?: b } +
         remote.filter { r -> BUILTINS.none { it.id == r.id } && r.status == "active" }
     Box2 {
         Text(if (editId == null) "Yeni karakter ekle" else "Düzenle: $name", color = Gold, fontWeight = FontWeight.Bold)
@@ -409,14 +413,23 @@ private fun CharacterTab(admin: Admin) {
         Field(persona, if (isBuiltin) "Kişiliği (boş = varsayılan kalsın)" else "Kişiliği (nasıl konuşur)", { persona = it.take(800) }, lines = 3)
         Field(expertise, if (isBuiltin) "Uzmanlığı (boş = varsayılan kalsın)" else "Uzmanlık alanı", { expertise = it.take(1000) }, lines = 3)
         Text("Erişim", color = Color.White)
-        Chips(if (isBuiltin) listOf("Ücretsiz", "Premium", "Kilitli (özel sınırsız kod)") else listOf("Ücretsiz", "Premium"), access) { access = it }
+        val opts = if (isBuiltin) listOf(0 to "🆓 Ücretsiz", 1 to "👑 Premium", 2 to "💎 Özel (özel sınırsız kod)", 3 to "🔒 Kilitli (kimse kullanamaz)")
+            else listOf(0 to "🆓 Ücretsiz", 1 to "👑 Premium", 3 to "🔒 Kilitli (kimse kullanamaz)")
+        Chips(opts.map { it.second }, opts.indexOfFirst { it.first == access }.coerceAtLeast(0)) { access = opts[it].first }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("🎶 Fon müziği açabilir", color = Color.White)
+                Text("Açıksa bu karakter, Sesler sekmesinden ona verdiğin fon müziklerini çalabilir (DEDE hikâyede otomatik açar).", color = Dim, fontSize = 12.sp)
+            }
+            Switch(fon, { fon = it })
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(enabled = !busy && name.length >= 2 && (isBuiltin || persona.isNotBlank()), onClick = {
                 busy = true; msg = ""
                 scope.launch {
                     runCatching {
                         admin.saveCharacter(Registry.CharRow(editId ?: Registry.idOf(name), name.trim(), title.trim(), VOICES[voice], COLORS[color], persona.trim(), expertise.trim(),
-                            premium = access != 0, exclusive = access == 2, subtitle = title.trim()))
+                            premium = access == 1 || access == 2, exclusive = access == 2, subtitle = title.trim(), locked = access == 3, fon = fon))
                     }.onSuccess { msg = "Kaydedildi ✓"; editId = null; name = ""; title = ""; persona = ""; expertise = ""; reload() }.onFailure { msg = "Hata: " + (it.message ?: "") }
                     busy = false
                 }
@@ -434,7 +447,7 @@ private fun CharacterTab(admin: Admin) {
                 Box(Modifier.size(16.dp).background(Color(c.color), RoundedCornerShape(8.dp)))
                 Text("  ${c.name} · ${c.title}", color = if (hidden) Dim else Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             }
-            Text((if (builtin) "hazır" else "eklenen") + " · ses ${c.voice} · " + when { hidden -> "KALDIRILDI"; c.exclusive -> "kilitli"; c.premium -> "premium"; else -> "ücretsiz" }, color = Dim, fontSize = 12.sp)
+            Text((if (builtin) "hazır" else "eklenen") + " · ses ${c.voice} · " + when { hidden -> "KALDIRILDI"; c.locked -> "🔒 kilitli"; c.exclusive -> "💎 özel"; c.premium -> "👑 premium"; else -> "🆓 ücretsiz" } + if (c.fon ?: (c.id in FON_DEFAULT)) " · 🎶 fon" else "", color = Dim, fontSize = 12.sp)
             Row {
                 if (!hidden) TextButton(onClick = { load(c) }) { Text("Düzenle") }
                 if (hidden) TextButton(onClick = { scope.launch { runCatching { admin.deleteCharacter(c.id) }.onSuccess { msg = "Geri getirildi ✓" }.onFailure { msg = it.message ?: "" }; reload() } }) { Text("Geri getir", color = Gold) }
@@ -599,7 +612,7 @@ private fun SoundManager(admin: Admin, fixedChip: String?) {
     var list by remember { mutableStateOf<List<Registry.SoundRow>>(emptyList()) }
     var msg by remember { mutableStateOf("") }
     var chip by remember { mutableIntStateOf(0) }
-    var kind by remember { mutableIntStateOf(0) } // 0 efekt, 1 giris sesi
+    var kind by remember { mutableIntStateOf(0) } // 0 efekt, 1 giris sesi, 2 fon muzigi
     val moods = listOf("Genel", "Komedi", "Duygusal", "Hüzün", "Sevinç", "Korku", "Heyecan", "Şaşkınlık", "Romantik", "Gerilim", "Alkış", "Geçiş")
     var mood by remember { mutableIntStateOf(0) }
     var label by remember { mutableStateOf("") }
@@ -618,7 +631,7 @@ private fun SoundManager(admin: Admin, fixedChip: String?) {
         scope.launch {
             runCatching {
                 admin.uploadSound(r?.chip ?: chipId, label.ifBlank { r?.label ?: nameGuess.substringBeforeLast('.') }, bytes, nameGuess.substringAfterLast('.', "mp3"),
-                    r?.kind ?: if (kind == 1) "giris" else "efekt", r?.id, r?.mood ?: if (mood == 0) "" else moods[mood].lowercase(java.util.Locale("tr")))
+                    r?.kind ?: when (kind) { 1 -> "giris"; 2 -> "fon"; else -> "efekt" }, r?.id, r?.mood ?: if (mood == 0) "" else moods[mood].lowercase(java.util.Locale("tr")))
             }.onSuccess { msg = if (r != null) "✓ Ses değiştirildi." else "✓ Ses yüklendi; kullanıcılara birkaç dakika içinde iner."; label = ""; replace = null; reload() }
                 .onFailure { msg = it.message ?: "Hata" }
             busy = false
@@ -626,10 +639,11 @@ private fun SoundManager(admin: Admin, fixedChip: String?) {
     }
     Box2 {
         Text(if (fixedChip == null) "🔊 Karakter sesleri" else "🔊 Bu karakterin sesleri", color = Gold, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-        Text("MP3/OGG/WAV (en fazla 1,5 MB). Efekt: karakter konuşurken yerinde çalar. Giriş sesi: karaktere geçilince çalar (her karakterde bir tane; yenisi eskisinin yerine geçer).", color = Dim, fontSize = 13.sp)
+        Text("MP3/OGG/WAV (efekt ve giriş en fazla 1,5 MB, fon 10 MB). Efekt: karakter konuşurken duyguya göre çalar. Giriş sesi: karaktere geçilince çalar (her karakterde bir tane; yenisi eskisinin yerine geçer).", color = Dim, fontSize = 13.sp)
         if (fixedChip == null) { Text("Karakter", color = Color.White); Chips(Crypto.CHIP_NAMES, chip) { chip = it } }
-        Chips(listOf("🎵 Efekt", "🚪 Giriş / geçiş sesi"), kind) { kind = it }
-        if (kind == 0) { Text("Duygu / tür (karakter konuşmanın duygusuna göre seçer)", color = Color.White, fontSize = 13.sp); Chips(moods, mood) { mood = it } }
+        Chips(listOf("🎵 Efekt", "🚪 Giriş / geçiş sesi", "🎶 Fon müziği"), kind) { kind = it }
+        if (kind == 2) Text("Fon müziği (en fazla 10 MB): izin verdiğin karakterler konuşmanın altında kısık sesle çalar; DEDE hikâye anlatırken otomatik açar, bitince kapatır; karakter değişince durur. Karakter Karakter sekmesinde \"Fon müziği açabilir\" açık olmalı.", color = Dim, fontSize = 12.sp)
+        if (kind != 1) { Text("Duygu / tür (karakter konuşmanın duygusuna göre seçer)", color = Color.White, fontSize = 13.sp); Chips(moods, mood) { mood = it } }
         Field(label, "Sesin adı (örn. Davul, Kitap sayfası)", { label = it.take(40) })
         Button(enabled = !busy, onClick = { replace = null; pick.launch(arrayOf("audio/*")) }) { Text(if (busy) "Yükleniyor…" else "Ses dosyası seç ve yükle") }
         if (msg.isNotBlank()) Text(msg, color = if (msg.startsWith("✓")) Color(0xFF6BE38A) else Red)
@@ -638,8 +652,8 @@ private fun SoundManager(admin: Admin, fixedChip: String?) {
     if (shown.isEmpty()) Text("Henüz yüklenmiş ses yok.", color = Dim)
     shown.forEach { snd ->
         Box2 {
-            Text((if (snd.kind == "giris") "🚪 " else "🔊 ") + snd.label, color = Color.White, fontWeight = FontWeight.SemiBold)
-            Text("${Crypto.CHIP_NAMES.getOrElse(Crypto.CHIPS.indexOf(snd.chip)) { "Tüm karakterler" }} · ${if (snd.kind == "giris") "Giriş sesi" else "Efekt"}${if (snd.mood.isNotBlank()) " · " + snd.mood else ""} · ${snd.size / 1024} KB", color = Dim, fontSize = 12.sp)
+            Text((when (snd.kind) { "giris" -> "🚪 "; "fon" -> "🎶 "; else -> "🔊 " }) + snd.label, color = Color.White, fontWeight = FontWeight.SemiBold)
+            Text("${Crypto.CHIP_NAMES.getOrElse(Crypto.CHIPS.indexOf(snd.chip)) { "Tüm karakterler" }} · ${when (snd.kind) { "giris" -> "Giriş sesi"; "fon" -> "Fon müziği"; else -> "Efekt" }}${if (snd.mood.isNotBlank()) " · " + snd.mood else ""} · ${snd.size / 1024} KB", color = Dim, fontSize = 12.sp)
             Row {
                 TextButton(enabled = !busy, onClick = { replace = snd; pick.launch(arrayOf("audio/*")) }) { Text("Değiştir", color = Gold) }
                 TextButton(onClick = { scope.launch { runCatching { admin.deleteSound(snd.id) }.onSuccess { msg = "✓ Silindi."; reload() }.onFailure { msg = it.message ?: "" } } }) { Text("Sil", color = Red) }
@@ -656,11 +670,12 @@ private fun StoreTab(admin: Admin) {
     var note by remember { mutableStateOf("") }
     var pinT by remember { mutableStateOf("") }
     var pinB by remember { mutableStateOf("") }
+    var base by remember { mutableStateOf(Store.DEFAULT) }
     val plans = remember { mutableStateListOf<Store.Plan>() }
     var busy by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
-    fun fill(c: Store.Config) { wa = c.whatsapp; waText = c.waText; note = c.note; pinT = c.pinTitle; pinB = c.pinBody; plans.clear(); plans.addAll(c.plans); loaded = true }
+    fun fill(c: Store.Config) { base = c; wa = c.whatsapp; waText = c.waText; note = c.note; pinT = c.pinTitle; pinB = c.pinBody; plans.clear(); plans.addAll(c.plans); loaded = true }
     LaunchedEffect(Unit) { runCatching { admin.store() }.onSuccess { fill(it) }.onFailure { fill(Store.DEFAULT); msg = "Okunamadı, varsayılanlar gösteriliyor: ${it.message}" } }
     if (!loaded) { Text("Yükleniyor…", color = Dim); return }
     Box2 {
@@ -699,7 +714,7 @@ private fun StoreTab(admin: Admin) {
     Button(enabled = !busy, onClick = {
         busy = true; msg = ""
         scope.launch {
-            runCatching { admin.saveStore(Store.Config(wa, waText, plans.toList(), note, pinT, pinB)) }
+            runCatching { admin.saveStore(base.copy(whatsapp = wa, waText = waText, plans = plans.toList(), note = note, pinTitle = pinT, pinBody = pinB)) }
                 .onSuccess { msg = "Kaydedildi ✓ Kullanıcılara birkaç dakika içinde gider." }.onFailure { msg = it.message ?: "Hata" }
             busy = false
         }
@@ -751,4 +766,39 @@ private fun SettingsTab(admin: Admin) {
         }
     }
     if (msg.isNotBlank()) Text(msg, color = Color.White)
+}
+
+
+@Composable
+private fun SeasonTab(admin: Admin) {
+    val scope = rememberCoroutineScope()
+    var cfg by remember { mutableStateOf<Store.Config?>(null) }
+    var msg by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var mode by remember { mutableIntStateOf(0) }
+    var hats by remember { mutableStateOf(true) }
+    var text by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        runCatching { admin.store() }.onSuccess { c -> cfg = c; mode = Store.SEASONS.indexOfFirst { it.first == c.season }.coerceAtLeast(0); hats = c.hats; text = c.seasonText }
+            .onFailure { msg = it.message ?: "Hata" }
+    }
+    Box2 {
+        Text("🎄 Mevsim ve özel gün modu", color = Gold, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+        Text("EROAİ'de ana sayfa ve tüm ekranlarda efekt gösterir: yılbaşında kar, yılbaşı ışıkları ve karakterlerde Noel Baba şapkası; kışta kar; ilkbaharda çiçek yaprakları; yazda güneş; sonbaharda yapraklar; bayramda hilal ve yıldızlar. \"Kapalı\" seçersen hepsi kaldırılır. Kullanıcılara birkaç dakika içinde gider.", color = Dim, fontSize = 13.sp)
+        Chips(Store.SEASONS.map { it.second }, mode) { mode = it }
+        val m = Store.SEASONS[mode].first
+        if (m == "yilbasi" || m == "auto") Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("🎅 Karakterlerde Noel Baba şapkası", color = Color.White, modifier = Modifier.weight(1f)); Switch(hats, { hats = it })
+        }
+        Field(text, "Üst şerit yazısı (boş = yok), örn. Mutlu yıllar! / Bayramınız kutlu olsun", { text = it.take(80) })
+        Button(enabled = !busy && cfg != null, onClick = {
+            busy = true; msg = ""
+            scope.launch {
+                runCatching { admin.saveStore(admin.store().copy(season = m, hats = hats, seasonText = text)) }
+                    .onSuccess { msg = "✓ Kaydedildi; kullanıcılara birkaç dakika içinde gider." }.onFailure { msg = "Hata: " + (it.message ?: "") }
+                busy = false
+            }
+        }) { Text(if (busy) "Kaydediliyor…" else "Kaydet") }
+        if (msg.isNotBlank()) Text(msg, color = if (msg.startsWith("✓")) Color(0xFF6BE38A) else Red)
+    }
 }

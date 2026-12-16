@@ -160,8 +160,8 @@ class ToolBox(private val app: SariApp) {
             .put(fn("ilerleme_kaydet", "Kullanıcının bu alandaki ilerlemesini tarihli kaydeder (kilo/ölçü, bitirilen konu, dava aşaması, öğrenilen kelime vb.).",
                 mapOf("not" to ("STRING" to "Kısa ilerleme notu"), "olcumler" to ("STRING" to "İsteğe bağlı sayısal ölçümler, örn. kilo=82.5, bel=90")), listOf("not")))
             .put(fn("ilerleme_oku", "Kullanıcının bu karakterdeki ilerleme geçmişini ve aylık karşılaştırmasını getirir."))
-            .put(fn("karakter_degistir", "Kullanıcı açıkça başka bir karaktere/sese geçmek istediğinde (\"Dede'ye geç\", \"LİNA'yı tak\") hemen geçer.",
-                mapOf("karakter" to ("STRING" to "Karakter kimliği: erhan, lina, dede, doktor, diyetisyen, sporcu, ogretmen, avukat, falci, cocuk, teknoloji, uzman")), listOf("karakter")))
+            .put(fn("karakter_degistir", "Kullanıcı başka bir karaktere/sese geçmek istediğinde (\"Dede'ye geç\", \"LİNA'yı tak\") çağır; uygulama önce kullanıcıdan sesli onay ister, sen yalnızca \"X'e geçeyim mi?\" diye sor.",
+                mapOf("karakter" to ("STRING" to "Karakter kimliği: erhan, lina, dede, doktor, diyetisyen, sporcu, ogretmen, avukat, falci, cocuk, teknoloji, uzman, furkan, deli, fm")), listOf("karakter")))
             .put(fn("efekt", "Ses efekti çalar (DELİ karakteri için). Konuşmanın arasına sıraya girer.", mapOf("tur" to ("STRING" to "Efekt türü")), listOf("tur"),
                 mapOf("tur" to DeliSfx.KINDS)))
             .put(fn("radyo", "ERO FM: uygulamanın içinde gerçek internet radyosu çalar. Ruh haline, türe veya kanal adına göre kanal bulur; sesi açar/kısar, durdurur, sonraki kanala geçer, kapatır.",
@@ -179,11 +179,13 @@ class ToolBox(private val app: SariApp) {
                 if (own.isNotEmpty()) put(fn("ozel_ses", "Yöneticinin bu karaktere yüklediği özel sesleri çalar; konuşmanın DUYGUSUNA uygun olanı seç: " + own.joinToString(", ") { "${it.id} (${it.label}${if (it.mood.isNotBlank()) " – " + it.mood else ""})" } + ". Yerinde ve tekrarsız kullan.",
                     mapOf("ses" to ("STRING" to "Ses")), listOf("ses"), mapOf("ses" to own.map { it.id })))
             }
-            .put(fn("muzik", "ERO FM Müzik (Audius müzik ağı): uygulamanın içinde şarkı/sanatçı arayıp çalar ve kontrol eder. Tüm karakterler kullanabilir. Bulunamayan veya çalınamayan parçayı açıkça söyle.",
-                mapOf("islem" to ("STRING" to "İşlem"), "sorgu" to ("STRING" to "Şarkı, sanatçı veya tür")), listOf("islem"),
-                mapOf("islem" to listOf("cal", "duraklat", "devam", "sonraki", "onceki", "kapat", "favori", "ne_caliyor"))))
-            .put(fn("fon_muzigi", "Konuşmanın altına uygulama içinde kısık sesli (varsayılan %10) fon müziği açar/kapatır (ERO FM Müzik). Kendi karakterine ve konuya uygun enstrümantal seç (ör. DEDE: bağlama/ney, falcı: mistik, radyocu: enerjik, spor: motivasyon).",
-                mapOf("islem" to ("STRING" to "ac veya kapat"), "tur" to ("STRING" to "Müzik türü/arama, ör. turkish ney instrumental")), listOf("islem"), mapOf("islem" to listOf("ac", "kapat"))))
+            .apply {
+                val c = app.chips.active.value
+                val fons = com.erhanyaman.sari.data.Sounds.fons(app, c.id)
+                if (com.erhanyaman.sari.live.FonRules.allowed(c) && fons.isNotEmpty()) put(fn("fon_muzigi",
+                    "Yöneticinin sana verdiği fon müziklerinden birini konuşmanın altında kısık sesle açar veya kapatır (yalnızca uygulama içinde). Uygun anda (hikâye, oyun, eğlence, duygulu an) aç; konu bitince kapat. Seçenekler: " + fons.joinToString(", ") { "${it.id} (${it.label}${if (it.mood.isNotBlank()) " – " + it.mood else ""})" },
+                    mapOf("islem" to ("STRING" to "ac veya kapat"), "muzik" to ("STRING" to "İsteğe bağlı: fon kimliği (boşsa uygun olan seçilir)")), listOf("islem"), mapOf("islem" to listOf("ac", "kapat"), "muzik" to fons.map { it.id })))
+            }
             .put(fn("sunucu_devret", "ERO FM: mesaiyi başka bir radyo sunucusuna devreder (gerçekten farklı sesle). Yalnızca ERO FM kullanabilir.",
                 mapOf("sunucu" to ("STRING" to "Sunucu")), listOf("sunucu"), mapOf("sunucu" to listOf("siradaki") + Universe.FM_HOSTS.map { it.id })))
             .put(fn("deli_radyo", "DELİ FM: DJ anonsu yapar, sonra DELİ'nin gömülü müziklerinden türe uygun olanı çalar (şarkı adı verilirse müzik uygulamasında açar).", mapOf("tur" to ("STRING" to "Müzik türü"), "sarki" to ("STRING" to "İsteğe bağlı şarkı/sanatçı adı")), listOf("tur"),
@@ -215,7 +217,19 @@ class ToolBox(private val app: SariApp) {
             .put("talimat", "Özeti kullanıcıya oku ve onay iste. Kullanıcı açıkça evet derse onayla aracını çağır, hayır derse iptal_et.")
     }
 
-    private fun yes(text: String): Boolean {
+    /** Karakter gecisi her zaman sesli onayla: once "X'e geceyim mi?" sorulur, evet denince gecilir. */
+    fun askSwitch(target: com.erhanyaman.sari.live.Chip, question: String?): JSONObject {
+        request("Karakter değiştir", listOf("Yeni karakter" to "${target.name} – ${target.title}")) {
+            app.voice.switchTo(target, question); "${target.name} karakterine geçiliyor."
+        }
+        switchTarget = target.id
+        return JSONObject().put("durum", "onay_bekliyor")
+            .put("talimat", "Kullanıcıya yalnızca kısa bir soru sor: \"${target.name}'e geçeyim mi?\" Başka bir şey söyleme. Evet derse onayla aracını çağır, hayır derse iptal_et.")
+    }
+    @Volatile var switchTarget: String? = null
+    val pendingSwitch get() = _pending.value?.takeIf { it.title == "Karakter değiştir" }
+
+    fun yes(text: String): Boolean {
         val n = TurkishText.normalize(text)
         val w = n.split(' ')
         val keys = setOf("evet", "gonder", "onayla", "onayliyorum", "tamam", "olur", "ara", "yap", "dokun", "bas", "aynen", "tabii", "tabi", "kesinlikle")
@@ -281,30 +295,15 @@ class ToolBox(private val app: SariApp) {
             }
             "sunucu_devret" -> ok(app.voice.handover(a.optString("sunucu")))
             "fon_muzigi" -> if (a.optString("islem") == "kapat") { app.music.stopBackground(); ok("Fon müziği kapatıldı.") } else {
-                val q = a.optString("tur").ifBlank { Universe.fonFor(app.chips.active.value.id) }
-                val t = com.erhanyaman.sari.data.Audius.searchTracks(app, q)?.filter { it.streamable && it.duration > 60 }.orEmpty()
-                if (t.isEmpty()) ok("Uygun fon müziği bulunamadı.") else { app.music.playBackground(t.random(), force = true); ok("Fon müziği açıldı (kısık). Konuşmana devam et.") }
-            }
-            "muzik" -> {
-                val m = app.music
-                when (a.optString("islem")) {
-                    "cal" -> {
-                        val q = a.optString("sorgu")
-                        val list = if (q.isBlank()) com.erhanyaman.sari.data.Audius.trending(app) else com.erhanyaman.sari.data.Audius.searchTracks(app, q)
-                        val ok2 = list?.filter { it.streamable }.orEmpty()
-                        when {
-                            list == null -> ok("Müzik servisine ulaşılamadı (internet bağlantısı?).")
-                            ok2.isEmpty() -> ok("\"$q\" için çalınabilir parça bulunamadı. Kullanıcıya dürüstçe söyle.")
-                            else -> { m.playList(ok2); ok("Çalıyor: ${ok2[0].title} - ${ok2[0].artist} (sırada ${ok2.size - 1} parça daha). Tek kısa cümle söyle ve sus.") }
-                        }
+                val c = app.chips.active.value
+                val fons = com.erhanyaman.sari.data.Sounds.fons(app, c.id)
+                when {
+                    !com.erhanyaman.sari.live.FonRules.allowed(c) -> ok("Bu karakterin fon müziği açma izni yok.")
+                    fons.isEmpty() -> ok("Bu karakter için yüklenmiş fon müziği yok.")
+                    else -> {
+                        val pick = fons.firstOrNull { it.id == a.optString("muzik") } ?: fons.random()
+                        if (app.music.playBackgroundFile(com.erhanyaman.sari.data.Sounds.local(app, pick))) ok("Fon müziği açıldı (kısık): ${pick.label}. Konuşmana devam et.") else ok("Fon müziği çalınamadı.")
                     }
-                    "duraklat" -> { m.player.pause(); ok("Duraklatıldı.") }
-                    "devam" -> { m.player.play(); ok("Devam ediyor.") }
-                    "sonraki" -> { m.next(); ok("Sonraki parça.") }
-                    "onceki" -> { m.prev(); ok("Önceki parça.") }
-                    "kapat" -> { m.stop(); ok("Müzik kapatıldı.") }
-                    "favori" -> m.state.value.track?.let { com.erhanyaman.sari.data.Audius.toggleFav(app, it); ok("Favorilere eklendi/çıkarıldı: ${it.title}") } ?: ok("Çalan parça yok.")
-                    else -> ok(m.state.value.track?.let { "Çalan: ${it.title} - ${it.artist}" } ?: "Şu an müzik çalmıyor.")
                 }
             }
             "ozel_ses" -> com.erhanyaman.sari.data.Sounds.forChip(app, app.chips.active.value.id).firstOrNull { it.id == a.optString("ses") }
@@ -316,12 +315,8 @@ class ToolBox(private val app: SariApp) {
                     "ac" -> {
                         val q = a.optString("kanal").ifBlank { a.optString("ruh_hali") }
                         val res = r.find(q)
-                        if (r.state.value.list.isEmpty() && q.isNotBlank()) {
-                            // Radyoda yoksa ERO FM Muzik'te (Audius) ara
-                            val t = com.erhanyaman.sari.data.Audius.searchTracks(app, q)?.filter { it.streamable }.orEmpty()
-                            if (t.isNotEmpty()) { app.music.playList(t); ok("\"$q\" radyo kanallarında bulunamadı; ERO FM Müzik'te bulup çalıyorum: ${t[0].title} - ${t[0].artist}. Bunu kısaca söyle ve sus.") }
-                            else ok("\"$q\" ne radyo kanallarında ne de ERO FM Müzik'te bulundu. Kullanıcıya dürüstçe söyle.")
-                        } else ok(res + " Kısa, enerjik bir radyocu anonsu yap ve sus; müzik çalarken konuşma.")
+                        if (r.state.value.list.isEmpty() && q.isNotBlank()) ok("\"$q\" radyo kanallarında bulunamadı. Kullanıcıya dürüstçe söyle ve başka bir kanal veya tür öner.")
+                        else ok(res + " Kısa, enerjik bir radyocu anonsu yap ve sus; müzik çalarken konuşma.")
                     }
                     "kapat" -> { r.stop(); ok("Radyo kapatıldı.") }
                     "durdur" -> { r.pause(); ok("Radyo duraklatıldı.") }
@@ -378,8 +373,9 @@ class ToolBox(private val app: SariApp) {
                 when {
                     t == null -> ok("Böyle bir karakter yok.")
                     t.id == app.chips.active.value.id -> ok("Zaten bu karakterdesin.")
+                    t.locked -> ok("${t.name} şu an kilitli (yakında açılacak); kullanıcıya nazikçe söyle.")
                     !app.canUse(t) -> { premiumPrompt.value = t; ok("${t.name} Premium gerektiriyor; kullanıcıya nazikçe söyle.") }
-                    else -> { app.scope.launch { delay(300); app.voice.switchTo(t) }; ok("Geçiliyor. Hiçbir şey söyleme.") }
+                    else -> askSwitch(t, null)
                 }
             }
             "onayla" -> {
@@ -545,16 +541,7 @@ class ToolBox(private val app: SariApp) {
             premiumPrompt.value = target
             return ok("${target.name} Premium üyelik gerektiriyor ve kullanıcının Premium üyeliği yok. Bunu nazikçe söyle; ekranda Premium bilgisi gösterildi. Ücretsiz karakterler: ERHAN, LİNA, DEDE.")
         }
-        val question = lastUserUtterance
-        val doSwitch: suspend () -> String = {
-            app.scope.launch { delay(1600); app.voice.switchTo(target, question) }
-            "${target.name} karakterine geçiliyor."
-        }
-        if (app.settings.switchWithoutAsking) {
-            app.scope.launch { delay(1800); app.voice.switchTo(target, question) }
-            return ok("${target.name} karakterine geçiliyor. Kullanıcıya tek kısa cümleyle veda et (ör. \"Seni ${target.name} ile buluşturuyorum.\").")
-        }
-        return request("Karakter değiştir", listOf("Yeni karakter" to "${target.name} – ${target.title}", "Neden" to why.ifBlank { "Uzmanlık alanı" }), doSwitch)
+        return askSwitch(target, lastUserUtterance)
     }
 
     companion object {
@@ -562,7 +549,7 @@ class ToolBox(private val app: SariApp) {
             "ana_sayfa" to "home", "sohbet" to "chat", "ayarlar" to "settings", "tema" to "theme", "araclar" to "tools", "hava_durumu" to "page:weather",
             "premium" to "page:store", "lisans" to "page:license", "promosyon" to "page:promo", "tam_yetki" to "page:wizard", "cihaz_bilgisi" to "page:device",
             "gecmis" to "page:history", "profil" to "page:profile", "guncelleme" to "page:update", "ses_ayarlari" to "page:sound", "mesajlar_aramalar" to "page:phonelog",
-            "hakkinda" to "page:about", "karakterler" to "profiles", "radyo" to "page:radio", "mac_sonuclari" to "page:matches", "muzik" to "page:music", "yedek" to "page:backup",
+            "hakkinda" to "page:about", "karakterler" to "profiles", "radyo" to "page:radio", "mac_sonuclari" to "page:matches", "yedek" to "page:backup",
         )
         val SETTING_KEYS = listOf("ortam_muzigi", "ortam_ses_seviyesi", "asistan_ses_seviyesi", "ses_efektleri", "efekt_ses_seviyesi", "deli_efektleri", "deli_ekran_efekti",
             "hikaye_fon_muzigi", "hikaye_fon_seviyesi", "gol_sesi", "gol_sesli_duyuru", "hizli_cevap", "otomatik_dinleme", "arka_planda_dinleme", "mesajlari_seslendir", "aramalari_otomatik_cevapla", "acilis_karsilama", "karakter_degisince_selam",

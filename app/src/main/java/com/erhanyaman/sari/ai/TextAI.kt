@@ -47,7 +47,7 @@ class TextAI(private val http: OkHttpClient, private val secure: SecureStore, pr
     private fun rest(p: Provider, e: Throwable) {
         val m = (e.message ?: "").lowercase()
         val minutes = when {
-            m.contains("bakiye") || m.contains("kota") || m.contains("geçersiz") || m.contains("yetkisiz") -> 60L
+            m.contains("geçersiz") || m.contains("yetkisiz") -> 60L
             else -> 3L
         }
         cooldown[p] = System.currentTimeMillis() + minutes * 60_000L
@@ -84,7 +84,7 @@ class TextAI(private val http: OkHttpClient, private val secure: SecureStore, pr
         val m = runCatching { JSONObject(body).getJSONObject("error").optString("message") }.getOrNull().orEmpty()
         return when (code) {
             401, 403 -> "API anahtarı geçersiz veya yetkisiz."
-            429 -> if (m.contains("credit", true) || m.contains("quota", true) || m.contains("billing", true)) "Bu yapay zekâ hesabının bakiyesi/kotası bitti." else "Çok sık istek gönderildi, biraz bekleniyor."
+            429 -> "Şu an cevap veremedim, birazdan tekrar dener misin?"
             in 500..599 -> "Yapay zekâ sunucusu geçici olarak yanıt vermiyor."
             else -> "Yapay zekâ isteği başarısız oldu ($code)."
         }

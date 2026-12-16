@@ -173,7 +173,7 @@ fun ToolsScreen(vm: MainViewModel, nav: Nav) = Screen("Araçlar", nav) {
         Triple(Icons.Outlined.Translate, "Çeviri\n(Çok Dil)", "translate"), Triple(Icons.Outlined.ShoppingCart, "Ürün\nKarşılaştırma", "product"),
         Triple(Icons.Outlined.CameraAlt, "Kamera\nAnalizi", "camera"), Triple(Icons.Outlined.GraphicEq, "Ses Değiştirici\n(Canlı)", "voicefx"),
         Triple(Icons.Outlined.Image, "Görüntü\nOluştur", "image"), Triple(Icons.Outlined.EditNote, "Metin\nOluştur", "text"),
-        Triple(Icons.Outlined.Description, "Dosya Analizi\n(PDF, Office)", "file"), Triple(Icons.Outlined.Public, "Web\nAraştırma", "research"),
+        Triple(Icons.Outlined.Description, "Dosya Analizi\n(PDF, Office)", "file"),
         Triple(Icons.Outlined.PhoneAndroid, "Cihaz Bilgisi\n(Telefon)", "device"),
     ).filter { com.erhanyaman.sari.util.FeatureFlags.toolVisible(it.third) }
     tools.chunked(3).forEach { row ->

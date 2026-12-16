@@ -94,7 +94,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 dao.insertMessage(ChatMessage(role = "sari", text = clean, chipId = chip.id, sources = ans.sources.joinToString("\n") { "${it.title}\t${it.url}" }))
                 if (app.settings.expertRouting) m?.groupValues?.get(1)?.let { id -> app.chips.byId(id)?.takeIf { it.id != chip.id }?.let { suggested = it } }
             } catch (e: Exception) {
-                chatError = e.message ?: "Bilinmeyen hata"
+                chatError = (e.message ?: "").let { m -> if (m.isBlank() || listOf("kota", "quota", "429", "exhausted", "yoğun", "rate").any { m.contains(it, true) }) "Şu an cevap veremedim, birazdan tekrar dener misin?" else m }
             } finally { chatBusy = false; streaming = "" }
         }
     }

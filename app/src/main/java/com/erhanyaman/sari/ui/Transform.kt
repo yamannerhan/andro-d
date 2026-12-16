@@ -56,13 +56,14 @@ fun TransformOverlay(vm: MainViewModel) {
         if (to.id == "deli") kotlinx.coroutines.MainScope().launch {
             // DELİ girisi: giris muzigi, boing ve gercek kahkaha
             if (!app.clips.play("deli_giris", 0.9f)) com.erhanyaman.sari.live.DeliSfx.pcm("korna")?.let { app.sfx.playPcm24(it) }
+            app.voice.introUntil = maxOf(app.voice.introUntil, System.currentTimeMillis() + dur + 400)
             kotlinx.coroutines.delay((dur * 0.55f).toLong()); com.erhanyaman.sari.live.DeliSfx.pcm("boing")?.let { app.sfx.playPcm24(it) }
         }
         if (to.id == "fm") app.clips.play("radyo_acilis")
         // Karakterin kendi giris sesi: yoneticinin yukledigi varsa o, yoksa karaktere ozel sentez ses
         if (to.id != "deli" && to.id != "fm") {
             val custom = com.erhanyaman.sari.data.Sounds.introFor(app, to.id)
-            if (custom == null || !app.clips.playFile(custom)) com.erhanyaman.sari.ui.IntroFx.pcm(to.id)?.let { if (app.settings.sfxOn) app.sfx.playPcm24(it) }
+            if (custom == null || !app.clips.playFile(custom)) com.erhanyaman.sari.ui.IntroFx.pcm(to.id)?.let { if (app.settings.sfxOn) { app.sfx.playPcm24(it); app.voice.introUntil = System.currentTimeMillis() + it.size / 48L + 300 } }
         } else com.erhanyaman.sari.data.Sounds.introFor(app, to.id)?.let { app.clips.playFile(it) }
         t.animateTo(1f, tween(dur, easing = LinearEasing))
         app.voice.transition.value = null

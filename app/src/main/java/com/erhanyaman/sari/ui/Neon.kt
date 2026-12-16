@@ -35,6 +35,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -143,7 +145,9 @@ fun Portrait(chip: Chip, modifier: Modifier, shape: androidx.compose.ui.graphics
         val f = CharacterImages.file(ctx, chip.id)
         if (f.exists()) runCatching { android.graphics.BitmapFactory.decodeFile(f.path)?.asImageBitmap() }.getOrNull() else null
     }
-    Box(modifier.clip(shape).background(Brush.radialGradient(listOf(Color(chip.color).copy(alpha = 0.6f), Color(0xFF0A0506)))), contentAlignment = Alignment.Center) {
+    val season by com.erhanyaman.sari.data.Season.state.collectAsState()
+    Box(modifier.clip(shape).background(Brush.radialGradient(listOf(Color(chip.color).copy(alpha = 0.6f), Color(0xFF0A0506))))
+        .drawWithContent { drawContent(); if (season.hats) santaHat() }, contentAlignment = Alignment.Center) {
         if (custom != null) Image(custom, chip.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
         else if (res != null) Image(painterResource(res), chip.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         else Text(chip.name.take(1), color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Black)

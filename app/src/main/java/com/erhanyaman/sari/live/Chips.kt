@@ -23,7 +23,17 @@ data class Chip(
     val title: String = "",
     /** Yalnizca acikca bu karakter icin uretilmis SINIRSIZ ozel kodla acilir (premium lisans acmaz). */
     val exclusive: Boolean = false,
+    /** Yonetici kilitledi: kimse kullanamaz (yakinda). */
+    val locked: Boolean = false,
+    /** Yoneticinin yukledigi fon muziklerini acabilir mi (null: varsayilan). */
+    val fon: Boolean? = null,
 )
+
+/** Fon muzigi izni: yonetici panelinden karakter bazinda; varsayilan DEDE, DELİ ve YARAMAZ ÇOCUK. */
+object FonRules {
+    val DEFAULT = setOf("dede", "deli", "cocuk")
+    fun allowed(c: Chip) = c.fon ?: (c.id in DEFAULT)
+}
 
 /** Gemini Live API'nin 30 HD sesinden (Chirp 3 HD) secilebilenler: ad, Turkce tarif, cinsiyet. */
 data class VoiceOption(val id: String, val desc: String, val female: Boolean)
@@ -289,6 +299,8 @@ object RemoteChars {
                 persona = str("persona", b.persona), expertise = str("expertise", b.expertise),
                 premium = if (o.has("premium")) o.optBoolean("premium") else b.premium,
                 exclusive = if (o.has("exclusive")) o.optBoolean("exclusive") else b.exclusive,
+                locked = o.optBoolean("locked", false),
+                fon = if (o.has("fon")) o.optBoolean("fon") else null,
             )
         }
         return (builtins + decode(json)).ifEmpty { listOf(ChipDefaults.ERHAN) }
@@ -302,7 +314,8 @@ object RemoteChars {
             Chip(id, ChipRules.normalizeName(o.optString("name", id)), o.optString("voice", "Achird").takeIf { v -> Voices.find(v) != null } ?: "Achird",
                 o.optLong("color", 0xFF7B5CFF), o.optString("persona"), builtin = false, premium = o.optBoolean("premium", true),
                 subtitle = o.optString("subtitle"), expertise = o.optString("expertise"), pitch = o.optDouble("pitch", 1.0).toFloat(), speed = o.optDouble("speed", 1.0).toFloat(),
-                general = o.optBoolean("general", false), title = o.optString("title"), exclusive = o.optBoolean("exclusive", false))
+                general = o.optBoolean("general", false), title = o.optString("title"), exclusive = o.optBoolean("exclusive", false),
+                locked = o.optBoolean("locked", false), fon = if (o.has("fon")) o.optBoolean("fon") else null)
         }.distinctBy { it.id }
     }.getOrDefault(emptyList())
 }

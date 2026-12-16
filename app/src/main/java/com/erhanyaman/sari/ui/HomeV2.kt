@@ -305,7 +305,6 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
                 }
                 // --- Buyuk dalga ---
                 Waveform(if (active) level.coerceAtLeast(0.2f) else 0.35f, neon, Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 40.dp, vertical = 4.dp), bars = 31)
-                MiniMusicBar(app, nav)
                 // --- Cam sohbet karti ---
                 val last = msgs.lastOrNull()
                 val cardText = when {
@@ -344,7 +343,8 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
                             Column(Modifier.width(56.dp).clip(RoundedCornerShape(12.dp)).clickable { quickSwitch = false; vm.selectCharacter(c) }, horizontalAlignment = Alignment.CenterHorizontally) {
                                 Box {
                                     Portrait(c, Modifier.size(46.dp).border(if (sel) 2.dp else 0.8.dp, if (sel) Color(c.color) else Color(0x66FFFFFF), CircleShape))
-                                    if (c.premium && !vm.canUse(c)) Text("👑", fontSize = 11.sp, modifier = Modifier.align(Alignment.TopEnd))
+                                    if (c.locked) Text("🔒", fontSize = 11.sp, modifier = Modifier.align(Alignment.TopEnd))
+                                    else if (c.premium && !vm.canUse(c)) Text(if (c.exclusive) "💎" else "👑", fontSize = 11.sp, modifier = Modifier.align(Alignment.TopEnd))
                                 }
                                 Text(c.name.substringBefore(' '), color = if (sel) Color(c.color) else Color.White, fontSize = 9.5.sp, maxLines = 1)
                             }
