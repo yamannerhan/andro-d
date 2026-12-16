@@ -177,6 +177,10 @@ fun StorePage(vm: MainViewModel, nav: Nav) {
     val cfg = remember(tick) { StoreConfig.parse(app.settings.storeConfig) }
     val premium = remember(tick) { Themes.premium(app) }
     PinnedCampaign(app)
+    val free by com.erhanyaman.sari.license.FreeMode.state.collectAsState()
+    if (free.active()) Text(
+            "🎉 Şu an Premium herkese ücretsiz" + (if (free.until > 0) " — " + java.text.SimpleDateFormat("d MMMM HH:mm", java.util.Locale("tr")).format(java.util.Date(free.until)) + "'e kadar." else "."),
+            color = Color(0xFF6BE38A), fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 6.dp))
     // --- Kahraman alani
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
         .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF3B2A06), Color(0xFF0A1A33), Color(0xFF041127))))

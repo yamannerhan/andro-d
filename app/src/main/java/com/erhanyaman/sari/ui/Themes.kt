@@ -118,7 +118,7 @@ object Themes {
     fun byId(id: String) = ALL.firstOrNull { it.id == id } ?: ALL.first()
     /** Ilk 3 tema herkese acik; digerleri Premium. */
     val FREE_IDS = setOf("klasik_mavi", "mor_enerji", "kirmizi_ates")
-    fun premium(app: com.erhanyaman.sari.SariApp) = com.erhanyaman.sari.premium.PremiumRules.isPremium(app.license.status.value) || app.passes.fullPremium()
+    fun premium(app: com.erhanyaman.sari.SariApp) = com.erhanyaman.sari.license.FreeMode.active || com.erhanyaman.sari.premium.PremiumRules.isPremium(app.license.status.value) || app.passes.fullPremium()
     fun locked(app: com.erhanyaman.sari.SariApp, th: ThemeDef) = th.id !in FREE_IDS && !premium(app)
     /** Premium bittiyse kilitli tema yerine varsayilan. */
     fun current(app: com.erhanyaman.sari.SariApp) = byId(app.settings.themeId).let { if (locked(app, it)) ALL.first() else it }

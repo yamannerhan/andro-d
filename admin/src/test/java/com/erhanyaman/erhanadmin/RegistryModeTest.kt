@@ -39,4 +39,19 @@ class RegistryModeTest {
         assertFalse(m.serbest)
         assertEquals("905369585490", m.whatsapp)
     }
+
+    @Test fun perPlatformModesKeepKeysAndLegacyField() {
+        val before = """{"keys":[{"id":"abc","status":"active","device":"ERH-X"}],"mode":{"serbest":true,"whatsapp":"905369585490"}}"""
+        val until = System.currentTimeMillis() + 2 * 86_400_000L
+        val after = Registry.setModes(before, Registry.Side(true, until), Registry.Side(false), "905369585490")
+        val m = Registry.mode(after)
+        assertTrue(m.pc.active()); assertEquals(until, m.pc.until)
+        assertFalse(m.android.active())
+        assertTrue(m.serbest) // eski PC surumleri icin
+        assertEquals("ERH-X", Registry.keys(after)[0].device)
+        assertFalse(Registry.Side(true, System.currentTimeMillis() - 1).active())
+        // eski yapi: pc alani yoksa eski serbest alani PC icin gecerli, Android lisansli
+        val old = Registry.mode(before)
+        assertTrue(old.pc.active()); assertFalse(old.android.active())
+    }
 }

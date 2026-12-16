@@ -116,6 +116,13 @@ class Admin(context: Context) {
     /** "Serbest mod": acikken PC + mobil HICBIR kullanicidan anahtar istemez (licenses.json "mode" alani,
      * masaustu Go panelindeki ayni ayarla PAYLASILIR). Kapaliyken WhatsApp numarasi anahtar istenince gosterilir. */
     suspend fun mode(): Registry.Mode = withContext(Dispatchers.IO) { Registry.mode(gh.read("licenses.json").text) }
+    suspend fun setModes(pc: Registry.Side, android: Registry.Side, whatsapp: String): String = withContext(Dispatchers.IO) {
+        needGitHub("Serbest modu ayarlamak")
+        if ((!pc.serbest || !android.serbest || pc.until > 0 || android.until > 0) && whatsapp.isBlank())
+            throw IllegalStateException("Lisans istenecekse önce bir WhatsApp numarası gir (lisanssız kullanıcılara gösterilir).")
+        gh.update("licenses.json", "Serbest mod: PC ${if (pc.serbest) "serbest" else "lisanslı"}, Android ${if (android.serbest) "serbest" else "lisanslı"} (mobil panel)") { Registry.setModes(it, pc, android, whatsapp) }
+        "Kaydedildi."
+    }
     suspend fun setMode(serbest: Boolean, whatsapp: String): String = withContext(Dispatchers.IO) {
         needGitHub("Serbest modu ayarlamak")
         if (!serbest && whatsapp.isBlank()) throw IllegalStateException("Serbest modu kapatmadan once bir WhatsApp numarasi gir (lisanssiz kullanicilara gosterilecek).")

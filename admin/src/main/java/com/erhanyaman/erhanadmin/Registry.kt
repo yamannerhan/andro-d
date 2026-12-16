@@ -69,11 +69,25 @@ object Registry {
     /** "Serbest mod": acikken hic kimseden lisans anahtari istenmez (PC ve mobil ayni bu alani okur).
      * Kapaliyken herkesten anahtar istenir ve lisanssiz kullaniciya bu WhatsApp numarasina yonlendiren
      * bir dugme gosterilir. Masaustu Go panelindeki /api/mode_set ile AYNI "mode" alanini kullanir. */
-    data class Mode(val serbest: Boolean, val whatsapp: String)
+    /** Bir platformun serbest modu: serbest acik ve until (ms) 0 ya da gelecekteyse lisans istenmez. */
+    data class Side(val serbest: Boolean, val until: Long = 0L) {
+        fun active(now: Long = System.currentTimeMillis()) = serbest && (until <= 0L || now < until)
+    }
+    data class Mode(val serbest: Boolean, val whatsapp: String, val pc: Side = Side(serbest), val android: Side = Side(false))
 
     fun mode(text: String): Mode {
         val m = obj(text).optJSONObject("mode") ?: return Mode(false, "")
-        return Mode(m.optBoolean("serbest", false), m.optString("whatsapp", ""))
+        val legacy = m.optBoolean("serbest", false)
+        fun side(name: String, def: Side) = m.optJSONObject(name)?.let { Side(it.optBoolean("serbest"), it.optLong("until")) } ?: def
+        return Mode(legacy, m.optString("whatsapp", ""), side("pc", Side(legacy)), side("android", Side(false)))
+    }
+
+    /** PC ve Android serbest modunu AYRI AYRI yazar; eski PC surumleri icin "serbest" = PC ayari. Diger alanlar korunur. */
+    fun setModes(text: String, pc: Side, android: Side, whatsapp: String): String {
+        val o = obj(text)
+        fun j(s: Side) = JSONObject().put("serbest", s.serbest).put("until", s.until)
+        o.put("mode", JSONObject().put("serbest", pc.serbest).put("whatsapp", whatsapp.trim()).put("pc", j(pc)).put("android", j(android)))
+        return pretty(o)
     }
 
     /** "keys" dizisine hic dokunmadan sadece "mode" alanini yazar/degistirir; diger tum alanlar korunur

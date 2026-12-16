@@ -39,7 +39,7 @@ class SariApp : Application() {
     fun canUse(chip: com.erhanyaman.sari.live.Chip): Boolean =
         if (chip.locked) false
         else if (chip.exclusive) passes.allowsExclusive(chip.id)
-        else com.erhanyaman.sari.premium.PremiumRules.canUse(chip, license.status.value) || passes.allows(chip.id)
+        else com.erhanyaman.sari.license.FreeMode.active || com.erhanyaman.sari.premium.PremiumRules.canUse(chip, license.status.value) || passes.allows(chip.id)
     val passes by lazy { com.erhanyaman.sari.license.Passes(secure, http, BuildConfig.LICENSE_REPO) }
     lateinit var logger: Logger; private set
     lateinit var http: OkHttpClient; private set
@@ -89,6 +89,7 @@ class SariApp : Application() {
             settings.storyMusic = true; settings.storyMusicVolume = 0.10f
             settings.raw.edit().putBoolean("mig_050", true).apply()
         }
+        com.erhanyaman.sari.license.FreeMode.init(this)
         license = LicenseManager(secure, http, BuildConfig.LICENSE_REPO)
         license.passes = passes
         license.deviceId = settings.installId

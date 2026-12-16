@@ -44,7 +44,8 @@ class Feed(private val app: SariApp) {
                 runCatching { pollMessages(foreground = true) }
                 val now = System.currentTimeMillis()
                 if (now - lastUpdateCheck > 2 * 60_000L) { lastUpdateCheck = now; runCatching { checkUpdate() } }
-                if (now - lastSync > 5 * 60_000L) { lastSync = now; runCatching { syncCharacters() }; runCatching { syncStore() }; runCatching { Sounds.sync(app) } }
+                if (now - lastSync > 5 * 60_000L) { lastSync = now; runCatching { syncCharacters() }; runCatching { syncStore() }; runCatching { Sounds.sync(app) }
+                    runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.license.fetchRegistry(app.license.repo) } } }
                 delay(45_000)
             }
         }

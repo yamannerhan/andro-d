@@ -270,37 +270,63 @@ private fun CodeTab(admin: Admin) {
     Result(made)
 }
 
-/** Serbest mod: acikken PC + mobil HICBIR kullanicidan anahtar istemez. Kapatirken WhatsApp numarasi zorunlu
- * (lisanssiz kullaniciya o numaraya yonlendiren bir dugme gosterilir). Masaustu Go paneliyle AYNI alani kullanir. */
+/** Serbest mod: PC ve Android icin AYRI AYRI ve gun bazli. Serbestken kimseden lisans istenmez; sure dolunca
+ * ya da "Lisans zorunlu" secilince herkesten anahtar istenir. Masaustu ile ayni licenses.json "mode" alani. */
 @Composable
 private fun FreeModeBox(admin: Admin) {
     var loaded by remember { mutableStateOf(false) }
-    var serbest by remember { mutableStateOf(false) }
+    var pc by remember { mutableStateOf(Registry.Side(false)) }
+    var android by remember { mutableStateOf(Registry.Side(false)) }
     var wa by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
-    fun reload() = scope.launch { runCatching { admin.mode() }.onSuccess { serbest = it.serbest; wa = it.whatsapp; loaded = true }.onFailure { loaded = true } }
-    LaunchedEffect(Unit) { reload() }
+    LaunchedEffect(Unit) {
+        runCatching { admin.mode() }.onSuccess { pc = it.pc; android = it.android; wa = it.whatsapp; loaded = true }.onFailure { loaded = true; msg = it.message ?: "" }
+    }
     Box2 {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("🆓 Kullanım serbest modu", color = Gold, fontWeight = FontWeight.Bold)
-                Text("Açıkken PC ve telefon sürümlerinde hiç kimseden lisans anahtarı istenmez. Kapatırsan herkesten tekrar anahtar istenir ve lisanssız kullanıcıya aşağıdaki WhatsApp numarasına yönlendiren bir düğme gösterilir.", color = Dim, fontSize = 12.sp)
-            }
-            Switch(serbest, { serbest = it })
-        }
-        Field(wa, "WhatsApp numarası (serbest mod kapalıyken gösterilir)", { wa = it.take(20) }, number = true)
+        Text("🆓 Lisans serbest modu", color = Gold, fontWeight = FontWeight.Bold)
+        Text("Serbestken o sürümde kimseden lisans istenmez, herkes sınırsız kullanır. Gün seçersen süre dolunca otomatik olarak lisans istenir. \"Lisans zorunlu\" seçince hemen herkesten anahtar istenir.", color = Dim, fontSize = 12.sp)
+        FreeSide("💻 PC (SARI / EROAİ masaüstü)", pc) { pc = it }
+        FreeSide("📱 Android (EROAİ uygulaması)", android) { android = it }
+        Text("Android'de serbest mod Premium karakterleri ve temaları herkese açar; 💎 Özel ve 🔒 Kilitli karakterler yine kapalı kalır.", color = Dim, fontSize = 12.sp)
+        Field(wa, "WhatsApp numarası (lisans istenince gösterilir)", { wa = it.take(20) }, number = true)
         Button(enabled = !busy && loaded, onClick = {
             busy = true; msg = ""
             scope.launch {
-                runCatching { admin.setMode(serbest, wa) }
+                runCatching { admin.setModes(pc, android, wa) }
                     .onSuccess { msg = "✓ Kaydedildi; birkaç dakika içinde tüm kurulumlara yayılır." }
                     .onFailure { msg = it.message ?: "Hata" }
                 busy = false
             }
         }) { Text(if (busy) "Kaydediliyor…" else "Kaydet") }
         if (msg.isNotBlank()) Text(msg, color = if (msg.startsWith("✓")) Color(0xFF6BE38A) else Red)
+    }
+}
+
+@Composable
+private fun FreeSide(title: String, side: Registry.Side, onChange: (Registry.Side) -> Unit) {
+    val day = 86_400_000L
+    val opts = listOf(-1 to "🔒 Lisans zorunlu", 0 to "♾ Süresiz serbest", 1 to "1 gün", 2 to "2 gün", 3 to "3 gün", 7 to "7 gün", 30 to "30 gün")
+    var custom by remember { mutableStateOf("") }
+    val fmt = remember { java.text.SimpleDateFormat("d MMMM HH:mm", java.util.Locale("tr")) }
+    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).background(Color(0x22008CFF), RoundedCornerShape(14.dp)).padding(10.dp)) {
+        Text(title, color = Color.White, fontWeight = FontWeight.Bold)
+        Text(when {
+            side.active() && side.until > 0 -> "Şu an: serbest — ${fmt.format(java.util.Date(side.until))}'e kadar, sonra lisans istenir"
+            side.active() -> "Şu an: serbest (süresiz)"
+            side.serbest -> "Şu an: süre doldu — lisans isteniyor"
+            else -> "Şu an: lisans zorunlu"
+        }, color = if (side.active()) Color(0xFF6BE38A) else RealGold, fontSize = 12.sp)
+        val sel = when { !side.serbest -> 0; side.until <= 0 -> 1; else -> -1 }
+        Chips(opts.map { it.second }, sel) { k ->
+            val d = opts[k].first
+            onChange(when (d) { -1 -> Registry.Side(false); 0 -> Registry.Side(true, 0); else -> Registry.Side(true, System.currentTimeMillis() + d * day) })
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { Field(custom, "Özel gün sayısı", { custom = it.filter(Char::isDigit).take(3) }, number = true) }
+            TextButton(onClick = { custom.toIntOrNull()?.takeIf { it > 0 }?.let { onChange(Registry.Side(true, System.currentTimeMillis() + it * day)) } }) { Text("Uygula", color = Gold) }
+        }
     }
 }
 

@@ -33,7 +33,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun canUse(c: Chip) = app.canUse(c)
-    val isPremium: Boolean get() = PremiumRules.isPremium(app.license.status.value) || app.passes.fullPremium()
+    val isPremium: Boolean get() = com.erhanyaman.sari.license.FreeMode.active || PremiumRules.isPremium(app.license.status.value) || app.passes.fullPremium()
 
     /** Karakter sec (gerekirse takma animasyonu). Premium kilitliyse Premium kartini acar ve false doner. */
     /** Ilk secimde gosterilecek karakter formu (null = yok). */

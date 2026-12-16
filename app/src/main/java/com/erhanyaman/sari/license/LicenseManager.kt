@@ -36,7 +36,9 @@ class LicenseManager(
             resp.use { r ->
                 if (r.code == 200) {
                     return try {
-                        val keys = JSONObject(r.body?.string() ?: "{}").optJSONArray("keys")
+                        val body = r.body?.string() ?: "{}"
+                        FreeMode.update(body)
+                        val keys = JSONObject(body).optJSONArray("keys")
                         val m = HashMap<String, String>()
                         if (keys != null) for (i in 0 until keys.length()) {
                             val k = keys.getJSONObject(i)
