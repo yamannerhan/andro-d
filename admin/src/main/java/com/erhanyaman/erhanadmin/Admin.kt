@@ -113,6 +113,16 @@ class Admin(context: Context) {
         Issued(System.currentTimeMillis(), "Promosyon", base.key, base.id, base.label, c).also { remember(it) }
     }
 
+    /** "Serbest mod": acikken PC + mobil HICBIR kullanicidan anahtar istemez (licenses.json "mode" alani,
+     * masaustu Go panelindeki ayni ayarla PAYLASILIR). Kapaliyken WhatsApp numarasi anahtar istenince gosterilir. */
+    suspend fun mode(): Registry.Mode = withContext(Dispatchers.IO) { Registry.mode(gh.read("licenses.json").text) }
+    suspend fun setMode(serbest: Boolean, whatsapp: String): String = withContext(Dispatchers.IO) {
+        needGitHub("Serbest modu ayarlamak")
+        if (!serbest && whatsapp.isBlank()) throw IllegalStateException("Serbest modu kapatmadan once bir WhatsApp numarasi gir (lisanssiz kullanicilara gosterilecek).")
+        gh.update("licenses.json", if (serbest) "Serbest mod ac (mobil panel)" else "Serbest mod kapat (mobil panel)") { Registry.setMode(it, serbest, whatsapp) }
+        "Kaydedildi."
+    }
+
     suspend fun revoke(id: String) = withContext(Dispatchers.IO) { gh.update("licenses.json", "İptal: $id") { Registry.setStatus(it, id, "revoked") } }
     suspend fun reactivate(id: String) = withContext(Dispatchers.IO) { gh.update("licenses.json", "Yeniden etkin: $id") { Registry.setStatus(it, id, "active") } }
     suspend fun disablePromo(code: String) = withContext(Dispatchers.IO) { gh.update("promos.json", "Promosyon kapat") { Registry.setPromoStatus(it, code, "disabled") } }

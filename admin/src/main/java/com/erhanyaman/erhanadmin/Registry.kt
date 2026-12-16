@@ -66,6 +66,24 @@ object Registry {
         o.put("sounds", keep); return pretty(o)
     }
 
+    /** "Serbest mod": acikken hic kimseden lisans anahtari istenmez (PC ve mobil ayni bu alani okur).
+     * Kapaliyken herkesten anahtar istenir ve lisanssiz kullaniciya bu WhatsApp numarasina yonlendiren
+     * bir dugme gosterilir. Masaustu Go panelindeki /api/mode_set ile AYNI "mode" alanini kullanir. */
+    data class Mode(val serbest: Boolean, val whatsapp: String)
+
+    fun mode(text: String): Mode {
+        val m = obj(text).optJSONObject("mode") ?: return Mode(false, "")
+        return Mode(m.optBoolean("serbest", false), m.optString("whatsapp", ""))
+    }
+
+    /** "keys" dizisine hic dokunmadan sadece "mode" alanini yazar/degistirir; diger tum alanlar korunur
+     * (JSONObject read-modify-write olarak calistigi icin bilinmeyen alanlar da kaybolmaz). */
+    fun setMode(text: String, serbest: Boolean, whatsapp: String): String {
+        val o = obj(text)
+        o.put("mode", JSONObject().put("serbest", serbest).put("whatsapp", whatsapp.trim()))
+        return pretty(o)
+    }
+
     data class KeyRow(val id: String, val plan: String, val note: String, val status: String, val created: String, val type: String, val chip: String, val device: String = "", val owner: String = "")
 
     fun keys(text: String): List<KeyRow> {

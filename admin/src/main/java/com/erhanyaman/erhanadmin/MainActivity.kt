@@ -213,6 +213,7 @@ private fun CodeTab(admin: Admin) {
     var made by remember { mutableStateOf<Admin.Issued?>(null) }
     val scope = rememberCoroutineScope()
     val unitWord = listOf("", "saat", "gün", "hafta", "ay", "yıl")
+    FreeModeBox(admin)
     Box2 {
         Text("Ne üretilsin?", color = Gold, fontWeight = FontWeight.Bold)
         Chips(listOf("Promosyon kodu", "Lisans anahtarı", "Masaüstü seri (SARI)"), kind) { kind = it; made = null; msg = "" }
@@ -267,6 +268,40 @@ private fun CodeTab(admin: Admin) {
         if (msg.isNotBlank()) Text("Hata: $msg", color = Red)
     }
     Result(made)
+}
+
+/** Serbest mod: acikken PC + mobil HICBIR kullanicidan anahtar istemez. Kapatirken WhatsApp numarasi zorunlu
+ * (lisanssiz kullaniciya o numaraya yonlendiren bir dugme gosterilir). Masaustu Go paneliyle AYNI alani kullanir. */
+@Composable
+private fun FreeModeBox(admin: Admin) {
+    var loaded by remember { mutableStateOf(false) }
+    var serbest by remember { mutableStateOf(false) }
+    var wa by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var msg by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    fun reload() = scope.launch { runCatching { admin.mode() }.onSuccess { serbest = it.serbest; wa = it.whatsapp; loaded = true }.onFailure { loaded = true } }
+    LaunchedEffect(Unit) { reload() }
+    Box2 {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("🆓 Kullanım serbest modu", color = Gold, fontWeight = FontWeight.Bold)
+                Text("Açıkken PC ve telefon sürümlerinde hiç kimseden lisans anahtarı istenmez. Kapatırsan herkesten tekrar anahtar istenir ve lisanssız kullanıcıya aşağıdaki WhatsApp numarasına yönlendiren bir düğme gösterilir.", color = Dim, fontSize = 12.sp)
+            }
+            Switch(serbest, { serbest = it })
+        }
+        Field(wa, "WhatsApp numarası (serbest mod kapalıyken gösterilir)", { wa = it.take(20) }, number = true)
+        Button(enabled = !busy && loaded, onClick = {
+            busy = true; msg = ""
+            scope.launch {
+                runCatching { admin.setMode(serbest, wa) }
+                    .onSuccess { msg = "✓ Kaydedildi; birkaç dakika içinde tüm kurulumlara yayılır." }
+                    .onFailure { msg = it.message ?: "Hata" }
+                busy = false
+            }
+        }) { Text(if (busy) "Kaydediliyor…" else "Kaydet") }
+        if (msg.isNotBlank()) Text(msg, color = if (msg.startsWith("✓")) Color(0xFF6BE38A) else Red)
+    }
 }
 
 @Composable
