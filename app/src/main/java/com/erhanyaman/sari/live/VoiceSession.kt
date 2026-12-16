@@ -617,7 +617,7 @@ class VoiceSession(private val app: SariApp) {
     private fun duplicateTool(name: String, args: JSONObject, id: String): Boolean {
         if (id.isNotBlank() && !seenToolIds.add(id)) return true
         if (seenToolIds.size > 200) seenToolIds.clear()
-        if (name == "ses_degistir" || name == "onayla" || name == "iptal_et" || storyJob != null) return false
+        if (name in setOf("ses_degistir", "onayla", "iptal_et", "radyo", "fon_muzigi") || storyJob != null) return false
         val key = name + args.toString()
         val now = System.currentTimeMillis()
         recentTools.entries.removeAll { now - it.value > 10_000 }
