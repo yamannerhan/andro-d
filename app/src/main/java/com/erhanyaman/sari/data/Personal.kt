@@ -59,6 +59,11 @@ object Personal {
             Field("jokes", "Sevdiğin şaka türü", Kind.CHOICE, options = listOf("Fıkra", "Absürt", "Kelime oyunu", "Taklit", "Hepsi")),
             Field("sfx", "Ses efektleri", Kind.CHOICE, options = listOf("Bol bol!", "Arada bir", "Hiç")),
         )),
+        Form("dayi", "Tanışalım Bakalım", "Hayırdır birader, kimsin sen? Anlat bakalım, tanıyalım seni!", listOf(
+            Field("nick", "Sana nasıl lakap takayım?", Kind.TEXT, hint = "Örn. Yeğen, Birader, Şampiyon"),
+            Field("tease", "Laf sokma dozu", Kind.CHOICE, options = listOf("Bol bol", "Arada bir", "Hafif")),
+            Field("sfx", "Geğirme ve kahkaha efektleri", Kind.CHOICE, options = listOf("Bol bol!", "Arada bir", "Hiç")),
+        )),
         Form("fm", "Müzik Zevkin", "Sana en sevdiğin frekansı bulayım! Müzik zevkini biraz anlat.", listOf(
             Field("genres", "Sevdiğin türler", Kind.MULTILINE, hint = "Örn. Türkçe pop, arabesk, rock, türkü"),
             Field("artists", "Sevdiğin sanatçılar", Kind.MULTILINE, required = false),
