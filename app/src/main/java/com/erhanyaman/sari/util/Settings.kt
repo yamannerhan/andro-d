@@ -63,7 +63,8 @@ class Settings(context: Context) {
     /** Tek canli model. Varsayilan: ucretsiz katmanda RPM/RPD siniri gorunmeyen native-audio "latest" takma adi. */
     var liveModel: String get() = s("live_model", DEFAULT_LIVE_MODEL); set(v) = setS("live_model", v)
     var assistantVolume: Float get() = f("asst_vol", 1f); set(v) = setF("asst_vol", v)
-    var backgroundListen: Boolean get() = b("bg_listen", true); set(v) = setB("bg_listen", v)
+    // Varsayilan KAPALI: uygulamadan cikinca/kapatinca dinleme biter, uygulama arka planda kendi kendine calismaz
+    var backgroundListen: Boolean get() = b("bg_listen2", false); set(v) = setB("bg_listen2", v)
     var notifTranscript: Boolean get() = b("notif_tr", true); set(v) = setB("notif_tr", v)
     var sfxOn: Boolean get() = b("sfx", true); set(v) = setB("sfx", v)
     var sfxVolume: Float get() = f("sfx_vol", 0.2f); set(v) = setF("sfx_vol", v)
@@ -121,6 +122,8 @@ class Settings(context: Context) {
     var autoListen: Boolean get() = b("auto_listen", true); set(v) = setB("auto_listen", v)
     // Net algilama: varsayilan ham ses (PC surumu gibi); yapay yukseltme ve gurultu kapisi kelime uclarini kesiyordu
     var micGain: Float get() = p.getFloat("mic_gain3", 1.0f); set(v) { p.edit().putFloat("mic_gain3", v).apply(); bump() }
+    /** Karakter gecis / giris seslerinin seviyesi (0..1). */
+    var introVolume: Float get() = p.getFloat("intro_volume", 1f); set(v) { p.edit().putFloat("intro_volume", v).apply(); bump() }
     var noiseGate: Boolean get() = b("noise_gate2", false); set(v) = setB("noise_gate2", v)
     var startupGreeting: Boolean get() = b("startup_greet", true); set(v) = setB("startup_greet", v)
     var greetOnSwitch: Boolean get() = b("greet_switch", true); set(v) = setB("greet_switch", v)

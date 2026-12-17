@@ -55,16 +55,16 @@ fun TransformOverlay(vm: MainViewModel) {
         app.sfx.transform(from, to, dur)
         if (to.id == "deli") kotlinx.coroutines.MainScope().launch {
             // DELİ girisi: giris muzigi, boing ve gercek kahkaha
-            if (!app.clips.play("deli_giris", 0.9f)) com.erhanyaman.sari.live.DeliSfx.pcm("korna")?.let { app.sfx.playPcm24(it) }
+            if (!app.clips.play("deli_giris", 0.9f * app.settings.introVolume)) com.erhanyaman.sari.live.DeliSfx.pcm("korna")?.let { app.sfx.playPcm24(it, app.settings.introVolume) }
             app.voice.introUntil = maxOf(app.voice.introUntil, System.currentTimeMillis() + dur + 400)
-            kotlinx.coroutines.delay((dur * 0.55f).toLong()); com.erhanyaman.sari.live.DeliSfx.pcm("boing")?.let { app.sfx.playPcm24(it) }
+            kotlinx.coroutines.delay((dur * 0.55f).toLong()); com.erhanyaman.sari.live.DeliSfx.pcm("boing")?.let { app.sfx.playPcm24(it, app.settings.introVolume) }
         }
-        if (to.id == "fm") app.clips.play("radyo_acilis")
+        if (to.id == "fm") app.clips.play("radyo_acilis", app.settings.introVolume)
         // Karakterin kendi giris sesi: yoneticinin yukledigi varsa o, yoksa karaktere ozel sentez ses
         if (to.id != "deli" && to.id != "fm") {
             val custom = com.erhanyaman.sari.data.Sounds.introFor(app, to.id)
-            if (custom == null || !app.clips.playFile(custom)) com.erhanyaman.sari.ui.IntroFx.pcm(to.id)?.let { if (app.settings.sfxOn) { app.sfx.playPcm24(it); app.voice.introUntil = System.currentTimeMillis() + it.size / 48L + 300 } }
-        } else com.erhanyaman.sari.data.Sounds.introFor(app, to.id)?.let { app.clips.playFile(it) }
+            if (custom == null || !app.clips.playFile(custom, volume = app.settings.introVolume)) com.erhanyaman.sari.ui.IntroFx.pcm(to.id)?.let { if (app.settings.sfxOn) { app.sfx.playPcm24(it, app.settings.introVolume); app.voice.introUntil = System.currentTimeMillis() + it.size / 48L + 300 } }
+        } else com.erhanyaman.sari.data.Sounds.introFor(app, to.id)?.let { app.clips.playFile(it, volume = app.settings.introVolume) }
         t.animateTo(1f, tween(dur, easing = LinearEasing))
         app.voice.transition.value = null
     }

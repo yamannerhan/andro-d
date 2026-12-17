@@ -83,13 +83,9 @@ class ToolBox(private val app: SariApp) {
         }
     }
 
-    /** Uygulama ici sayfayi acar; uygulama arka plandaysa one getirir. */
+    /** Uygulama ici sayfayi acar. Uygulama arka plandaysa KENDILIGINDEN one getirilmez (kullanici acinca o sayfa gorunur). */
     fun openPage(route: String) {
         navRequest.value = route
-        if (!app.inForeground) runCatching {
-            app.startActivity(android.content.Intent(app, com.erhanyaman.sari.MainActivity::class.java)
-                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
-        }
     }
 
     private val dao = app.db.dao()

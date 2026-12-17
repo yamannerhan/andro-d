@@ -275,6 +275,16 @@ fun SoundPage(vm: MainViewModel) {
         SwitchLine("Arka plan gürültü engelleyici", remember(tick) { s.noiseGate }) { s.noiseGate = it }
         Hint("Yalnızca çok gürültülü ortamda aç. Kapalıyken sesin işlenmeden gider ve sözlerin daha doğru anlaşılır.")
     }
+    SectionLabel("Karakter geçiş sesleri")
+    Panel {
+        Text("Geçiş / giriş sesi seviyesi", color = Color.White)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            val iv = remember(tick) { s.introVolume }
+            GoldSlider(iv, { s.introVolume = it }, Modifier.weight(1f).padding(horizontal = 10.dp), 0f..1f)
+            Text("%${(iv * 100).toInt()}", color = TextDim, fontFamily = FontFamily.Monospace, fontSize = 18.sp)
+        }
+        Hint("Karakter değiştirirken çalan geçiş efektleri ve giriş sesleri. %0 yaparsan sessiz geçer.")
+    }
     SectionLabel("Fon müziği")
     Panel {
         SwitchLine("Hikâyede fon müziği", remember(tick) { s.storyMusic }) { s.storyMusic = it; if (!it) vm.app.music.stopBackground() }

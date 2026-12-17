@@ -143,7 +143,8 @@ class VoiceSession(private val app: SariApp) {
     private val mic = Mic { buf, n, rms ->
         if (!client.setupDone) return@Mic
         // Yari-cift yonlu: asistan hoparlorden konusurken (ve hemen ardindaki yanki kuyrugunda) mikrofon gonderilmez
-        var muted = System.currentTimeMillis() > bargeOpenUntil && (((speakerMute || narrating) && player.audible) || (narrating && speakerMute) || app.clips.busy)
+        var muted = System.currentTimeMillis() > bargeOpenUntil && (((speakerMute || narrating) && player.audible) || (narrating && speakerMute) || app.clips.busy ||
+            (storyJob != null && storyTurn?.isCompleted == false))
         if (muted && !narrating && storyJob == null && !app.clips.busy && speakerMute && player.audible) {
             if (rms > 0.35f) { bargeCount++; bargeBuf.addLast(buf.copyOf(n)); while (bargeBuf.size > 8) bargeBuf.removeFirst() } else { bargeCount = 0; bargeBuf.clear() }
             if (bargeCount >= 4) {
@@ -449,6 +450,12 @@ class VoiceSession(private val app: SariApp) {
                     speakerMute = true
                     lastReplyEnd = System.currentTimeMillis()
                     client.send(LiveProtocol.text(oneShotMsg))
+                } else if (storyJob != null && storyTurn?.isCompleted == false && storyPartText != null) {
+                    // Hikaye sirasinda baglanti yenilendi: yarim kalan parca yeniden istenir
+                    resumeNarration = false
+                    app.logger.log("canli", "Bağlantı yenilendi, hikâye kaldığı yerden sürüyor.")
+                    client.send(LiveProtocol.text(if (storyFreeMode) Narration.CONTINUE else storyPartText!!))
+                    setState(LiveState.THINKING)
                 } else if (resumeNarration) {
                     resumeNarration = false
                     client.send(LiveProtocol.text(Narration.CONTINUE))
@@ -529,7 +536,16 @@ class VoiceSession(private val app: SariApp) {
                 if (gate != false && !discardTurn) showLive(false, asstBuf.toString())
             }
             LiveProtocol.Event.Interrupted -> {
-                storyTurn?.let { if (!it.isCompleted) { app.logger.log("canli", "Hikâye parçası kesildi, sıradakine geçiliyor."); it.complete(Unit); commitAssistant(); return } }
+                storyTurn?.let { t ->
+                    if (!t.isCompleted) {
+                        if (storyFreeMode) {
+                            // Serbest anlatimda kesinti: hikaye bitmesin, kaldigi yerden devam etsin
+                            app.logger.log("canli", "Hikâye kesildi, kaldığı yerden sürdürülüyor."); commitAssistant()
+                            client.send(LiveProtocol.text(Narration.CONTINUE)); return
+                        }
+                        app.logger.log("canli", "Hikâye parçası kesildi, sıradakine geçiliyor."); storySaid = asstBuf.toString(); t.complete(Unit); commitAssistant(); return
+                    }
+                }
                 if (speakerMute && player.audible && !narrating) {
                     // Hoparlorde mikrofon zaten kapaliyken gelen kesinti yankidir: calan cumle kesilmesin
                     app.logger.log("canli", "Yankı kaynaklı kesinti yok sayıldı."); commitAssistant(); return
@@ -549,7 +565,7 @@ class VoiceSession(private val app: SariApp) {
             LiveProtocol.Event.TurnComplete -> {
                 discardTurn = false
                 storyTurnStart?.let { if (!it.isCompleted) { it.complete(Unit); commitUser(); asstBuf.clear(); return } }
-                storyTurn?.let { if (!it.isCompleted) { it.complete(Unit); commitAssistant(); return } }
+                storyTurn?.let { if (!it.isCompleted) { storySaid = asstBuf.toString(); it.complete(Unit); commitAssistant(); return } }
                 if (introChip != null) {
                     asstBuf.clear(); userBuf.clear()
                     app.scope.launch { while (player.playing || player.pending) delay(200); delay(400); if (introChip != null) stop(sound = false) }
@@ -680,9 +696,17 @@ class VoiceSession(private val app: SariApp) {
                     // Metin gelmedi: DEDE hikayeyi dogrudan sesli anlatir (fon acik kalir, bitince kapanir)
                     app.logger.log("canli", "Hikâye metni gelmedi; DEDE doğrudan anlatıyor.")
                     if (!fonOn) Story.ambience("sakin")?.let { app.ambience.play(it) }
+                    storyFreeMode = true
                     speakTurn("[Sistem: Şimdi hikâyeye HEMEN başla. Kullanıcıya daha önce anlatmadığın, uzun (en az 5 dakika), başı-ortası-sonu olan eksiksiz bir hikâye anlat" +
                         (if (told.isNotEmpty()) " (şunları anlatma: ${told.takeLast(15).joinToString(", ")})" else "") +
                         "; karakterleri sesinle canlandır, sonunda kısa bir ders ver. Araya soru sorma, hikâyeyi bölme.]")
+                    // Hikaye bitis cumlesi gelmeden durduysa kaldigi yerden devam ettir (en fazla 8 kez)
+                    var more = 0
+                    while (wanted && more < 8 && (Narration.unfinished(storySaid) || Narration.wantsContinue(storySaid))) {
+                        more++; app.logger.log("canli", "Hikâye yarıda kaldı, devam ettiriliyor ($more).")
+                        speakTurn(Narration.CONTINUE)
+                    }
+                    storyFreeMode = false
                     delay(1500); app.music.stopBackground(); app.ambience.stop()
                     return@launch
                 }
@@ -700,19 +724,31 @@ class VoiceSession(private val app: SariApp) {
             } catch (e: kotlinx.coroutines.CancellationException) { app.music.stopBackground(); throw e
             } catch (e: Exception) { app.logger.log("canli", "Hikâye hatası: ${e.message}")
             } finally {
-                storyTurn = null; storyTurnStart = null; narrating = false
+                storyTurn = null; storyTurnStart = null; narrating = false; storyFreeMode = false; storyPartText = null
                 if (storyJob === kotlin.coroutines.coroutineContext[Job]) storyJob = null
                 lastReplyEnd = System.currentTimeMillis()
             }
         }
     }
 
-    /** Metni seslendirt ve bu turun bitmesini bekle. */
+    /** Hikaye parcasi: baglanti kopup yenilenirse ayni parca yeniden gonderilir (hikaye yarida kalmaz). */
+    @Volatile private var storyPartText: String? = null
+    @Volatile private var storySaid = ""
+    @Volatile private var storyFreeMode = false
+
+    /** Metni seslendirt ve bu turun bitmesini bekle; cevap hic gelmezse bir kez daha dener. */
     private suspend fun speakTurn(text: String) {
-        val d = kotlinx.coroutines.CompletableDeferred<Unit>(); storyTurn = d
-        client.send(LiveProtocol.text(text)); setState(LiveState.THINKING)
-        kotlinx.coroutines.withTimeoutOrNull(120_000) { d.await() }
-        storyTurn = null
+        repeat(2) { attempt ->
+            val d = kotlinx.coroutines.CompletableDeferred<Unit>(); storyTurn = d; storySaid = ""
+            storyPartText = text
+            if (client.setupDone) client.send(LiveProtocol.text(text))
+            setState(LiveState.THINKING)
+            val done = kotlinx.coroutines.withTimeoutOrNull(if (attempt == 0) 75_000 else 60_000) { d.await() } != null
+            storyTurn = null
+            if (done || !wanted) { storyPartText = null; return }
+            app.logger.log("canli", "Hikâye parçası cevapsız kaldı, yeniden isteniyor.")
+        }
+        storyPartText = null
     }
 
     /** Konusma bitti ama sunucu sira vermiyorsa (ortam gurultusu): ses akisini kapatip cevabi hemen baslat. */

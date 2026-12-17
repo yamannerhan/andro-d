@@ -79,6 +79,17 @@ class MainActivity : ComponentActivity() {
         if (resumeOnReturn) { resumeOnReturn = false; startVoice() }
     }
 
+    override fun onDestroy() {
+        // Kullanici uygulamayi kapattiysa (geri tusu / son uygulamalardan kaydirma) her sey durur; kendiliginden yeniden acilmaz
+        if (isFinishing && !isChangingConfigurations) {
+            resumeOnReturn = false
+            runCatching { app.voice.stop(sound = false) }
+            runCatching { app.music.stopBackground() }
+            runCatching { app.ambience.stop() }
+        }
+        super.onDestroy()
+    }
+
     override fun onStop() {
         super.onStop()
         app.inForeground = false

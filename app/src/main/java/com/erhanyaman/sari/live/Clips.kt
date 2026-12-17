@@ -64,7 +64,7 @@ class Clips(private val app: SariApp) {
 
     /** Yoneticinin yukledigi ozel sesi (dosya) calar. */
     @Synchronized
-    fun playFile(f: java.io.File, onDone: (() -> Unit)? = null): Boolean {
+    fun playFile(f: java.io.File, onDone: (() -> Unit)? = null, volume: Float = 1f): Boolean {
         if (!f.exists()) return false
         stop()
         val p = runCatching {
@@ -75,6 +75,7 @@ class Clips(private val app: SariApp) {
         }.getOrNull() ?: return false
         busyUntil = System.currentTimeMillis() + p.duration + 400
         p.setOnCompletionListener { synchronized(this) { if (mp === it) { mp = null; busyUntil = System.currentTimeMillis() + 250 } }; it.release(); onDone?.invoke() }
+        p.setVolume(volume.coerceIn(0f, 1f), volume.coerceIn(0f, 1f))
         p.start(); mp = p
         app.voice.effect.value = "ozel" to System.currentTimeMillis()
         return true
