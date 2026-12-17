@@ -111,7 +111,6 @@ fun NeonDrawer(vm: MainViewModel, nav: Nav, activity: com.erhanyaman.sari.MainAc
                 }
                 cats.forEachIndexed { i, c -> CategoryCard(c, open == i) { open = if (open == i) -1 else i } }
                 NeonDivider(Modifier.padding(vertical = 4.dp))
-                CompactRow(Icons.Outlined.Storefront, "Mağaza · Kostüm & Elmas", NCyan, NCyan) { go("page:shop") }
                 CompactRow(Icons.Outlined.WorkspacePremium, "Premium Satın Al", NGold, NGold) { go("page:store") }
                 CompactRow(Icons.Outlined.CardGiftcard, "Promosyon Kodu") { go("page:promo") }
                 CompactRow(Icons.Outlined.BookmarkBorder, "Hatırlatıcı") { go("page:auto") }
