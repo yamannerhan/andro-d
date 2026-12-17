@@ -58,6 +58,7 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk out/SARI-AI-MOBILE-PRO-1.0.$VERSION_CODE-debug.apk
           if [ "${{ steps.sign.outputs.signed }}" = "true" ]; then
             cp app/build/outputs/apk/release/app-release.apk out/SARI-AI-MOBILE-PRO-1.0.$VERSION_CODE.apk
+            cp admin/build/outputs/apk/release/admin-release.apk out/ERHAN-AI-YONETICI-1.0.$VERSION_CODE.apk
           else
             cp app/build/outputs/apk/release/app-release-unsigned.apk out/SARI-AI-MOBILE-PRO-1.0.$VERSION_CODE-unsigned.apk
             cp admin/build/outputs/apk/release/admin-release-unsigned.apk out/ERHAN-AI-YONETICI-1.0.$VERSION_CODE-unsigned.apk
@@ -119,4 +120,5 @@ jobs:
           gh release create "v1.0.$VERSION_CODE" \
             out/SARI-AI-MOBILE-PRO-1.0.$VERSION_CODE.apk \
             out/SARI-AI-MOBILE-PRO-1.0.$VERSION_CODE-debug.apk \
+            out/ERHAN-AI-YONETICI-1.0.$VERSION_CODE.apk \
             --title "SARI AI MOBILE PRO 1.0.$VERSION_CODE" --notes-file notes.txt --latest
