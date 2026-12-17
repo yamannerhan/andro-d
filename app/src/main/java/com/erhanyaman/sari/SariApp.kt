@@ -113,6 +113,10 @@ class SariApp : Application() {
         com.erhanyaman.sari.data.Weather.schedule(this)
         com.erhanyaman.sari.data.Matches.schedule(this)
         com.erhanyaman.sari.data.Matches.start(this)
+        com.erhanyaman.sari.shop.Shop.init(this)
+        com.erhanyaman.sari.shop.Level.init(this)
+        // Uygulamada gecirilen sure: dakikada 2 XP (gunde en fazla 240)
+        scope.launch { while (true) { kotlinx.coroutines.delay(60_000); if (inForeground) com.erhanyaman.sari.shop.Level.add(this@SariApp, 2, "süre", "time", 240) } }
         com.erhanyaman.sari.data.Season.load(this)
         // Karakter degisince fon muzigi otomatik durur
         scope.launch {

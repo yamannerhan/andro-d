@@ -251,13 +251,7 @@ fun SoundPage(vm: MainViewModel) {
     val tick by s.changes.collectAsState()
     SectionLabel("Asistanın sesi")
     Panel {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.AutoMirrored.Outlined.VolumeOff, null, tint = TextDim)
-            val v = remember(tick) { s.assistantVolume }
-            GoldSlider(v, { s.assistantVolume = it; vm.app.voice.refreshVolume() }, Modifier.weight(1f).padding(horizontal = 10.dp))
-            Text("%${(v * 100).toInt()}", color = TextDim, fontFamily = FontFamily.Monospace, fontSize = 18.sp)
-        }
-        Hint("Asistan konuşurken araya girmek yalnızca kulaklıkta olur; hoparlörde o konuşurken mikrofon dinlemez.")
+        Hint("Ses seviyesini telefonun ses tuşlarıyla (medya sesi) ayarlarsın; uygulamanın ayrı bir ses ayarı yok. Asistan konuşurken araya girmek yalnızca kulaklıkta olur; hoparlörde o konuşurken mikrofon dinlemez.")
     }
     SectionLabel("Dinleme")
     Panel {

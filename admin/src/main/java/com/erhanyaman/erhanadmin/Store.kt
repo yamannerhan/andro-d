@@ -43,15 +43,15 @@ object Store {
     // ---- Ozel gun acilis muzigi (config.json "opening") ----
     data class Occasion(val id: String, val name: String, val from: String, val to: String, val music: String, val on: Boolean = true)
     val OCCASIONS = listOf(
-        Occasion("noel", "Noel", "12-24", "12-26", "builtin:noel"),
-        Occasion("yilbasi", "Yılbaşı", "12-27", "01-02", "builtin:yilbasi"),
-        Occasion("ramazan27", "Ramazan Bayramı 2027", "2027-03-08", "2027-03-11", "builtin:bayram"),
-        Occasion("kurban27", "Kurban Bayramı 2027", "2027-05-15", "2027-05-19", "builtin:bayram"),
-        Occasion("23nisan", "23 Nisan Ulusal Egemenlik ve Çocuk Bayramı", "04-23", "04-23", "builtin:cocuk"),
-        Occasion("19mayis", "19 Mayıs Gençlik ve Spor Bayramı", "05-19", "05-19", "builtin:milli"),
-        Occasion("30agustos", "30 Ağustos Zafer Bayramı", "08-30", "08-30", "builtin:milli"),
-        Occasion("29ekim", "29 Ekim Cumhuriyet Bayramı", "10-28", "10-29", "builtin:milli"),
-        Occasion("sevgililer", "Sevgililer Günü", "02-14", "02-14", "builtin:sevgi"),
+        Occasion("noel", "Noel", "", "", "builtin:noel", false),
+        Occasion("yilbasi", "Yılbaşı", "", "", "builtin:yilbasi", true),
+        Occasion("ramazan", "Ramazan Bayramı", "", "", "builtin:bayram", false),
+        Occasion("kurban", "Kurban Bayramı", "", "", "builtin:bayram", false),
+        Occasion("23nisan", "23 Nisan Ulusal Egemenlik ve Çocuk Bayramı", "", "", "builtin:cocuk", false),
+        Occasion("19mayis", "19 Mayıs Gençlik ve Spor Bayramı", "", "", "builtin:milli", false),
+        Occasion("30agustos", "30 Ağustos Zafer Bayramı", "", "", "builtin:milli", false),
+        Occasion("29ekim", "29 Ekim Cumhuriyet Bayramı", "", "", "builtin:milli", false),
+        Occasion("sevgililer", "Sevgililer Günü", "", "", "builtin:sevgi", false),
     )
     val BUILTIN_MUSIC = listOf("builtin:noel" to "Noel çanları", "builtin:yilbasi" to "Yılbaşı", "builtin:bayram" to "Bayram (davul-zil)",
         "builtin:milli" to "Milli bayram marşı", "builtin:cocuk" to "Çocuk bayramı", "builtin:sevgi" to "Sevgi melodisi")
@@ -87,4 +87,22 @@ object Store {
                 put(JSONObject().put("id", p.id.ifBlank { "p$i" }).put("name", p.name.trim()).put("price", p.price.trim()).put("desc", p.desc.trim()))
             }
         }).toString(2) + "\n"
+}
+
+
+/** wallet.json: {"devices": {"<CIHAZ>": {"granted": 500}}} — uygulama bakiyeyi granted - harcanan olarak hesaplar. */
+object Wallets {
+    fun parse(text: String): Map<String, Int> = runCatching {
+        val d = JSONObject(text.ifBlank { "{}" }).optJSONObject("devices") ?: return emptyMap()
+        d.keys().asSequence().associate { it.uppercase() to (d.optJSONObject(it)?.optInt("granted") ?: 0) }
+    }.getOrDefault(emptyMap())
+    fun add(text: String, device: String, delta: Int): String {
+        val o = runCatching { JSONObject(text.ifBlank { "{}" }) }.getOrDefault(JSONObject())
+        val d = o.optJSONObject("devices") ?: JSONObject().also { o.put("devices", it) }
+        val key = d.keys().asSequence().firstOrNull { it.equals(device, true) } ?: device.uppercase()
+        val e = d.optJSONObject(key) ?: JSONObject()
+        e.put("granted", (e.optInt("granted") + delta).coerceAtLeast(0)).put("updated", System.currentTimeMillis())
+        d.put(key, e)
+        return o.toString(2) + "\n"
+    }
 }

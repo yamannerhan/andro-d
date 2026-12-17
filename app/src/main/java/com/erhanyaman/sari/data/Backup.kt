@@ -35,7 +35,9 @@ object Backup {
         val music = Audius.downloaded(app)
         ZipOutputStream(out).use { z ->
             z.putNextEntry(ZipEntry("eroai-beyin.json"))
-            z.write(JSONObject().put("v", 1).put("time", System.currentTimeMillis()).put("prefs", prefs).put("notes", notes).put("messages", msgs).toString().toByteArray())
+            val shopP = app.getSharedPreferences("shop", 0); val lvlP = app.getSharedPreferences("level", 0)
+            val shop = JSONObject().put("local", shopP.getString("local", "[]")).put("equip", shopP.getString("equip", "{}")).put("bonus", shopP.getInt("bonus", 0)).put("xp", lvlP.getInt("xp", 0))
+            z.write(JSONObject().put("v", 1).put("time", System.currentTimeMillis()).put("prefs", prefs).put("notes", notes).put("messages", msgs).put("shop", shop).toString().toByteArray())
             z.closeEntry()
             music.forEach { t ->
                 val f = Audius.localFile(app, t)
@@ -57,6 +59,12 @@ object Backup {
             }
         }
         val j = json ?: return@withContext "Bu dosya EROAİ beyin yedeği değil."
+        // Magaza esyalari, takilanlar, seviye: yeni telefona tasinir (yoneticinin yukledigi elmaslar cihaz kimligine baglidir)
+        j.optJSONObject("shop")?.let { sh ->
+            app.getSharedPreferences("shop", 0).edit().putString("local", sh.optString("local", "[]")).putString("equip", sh.optString("equip", "{}")).putInt("bonus", sh.optInt("bonus")).apply()
+            app.getSharedPreferences("level", 0).edit().putInt("xp", sh.optInt("xp")).apply()
+            withContext(Dispatchers.Main) { com.erhanyaman.sari.shop.Shop.init(app); com.erhanyaman.sari.shop.Level.init(app) }
+        }
         val ed = app.settings.raw.edit()
         j.optJSONObject("prefs")?.let { p ->
             p.keys().forEach { k ->

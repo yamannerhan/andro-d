@@ -59,6 +59,13 @@ fun TransformOverlay(vm: MainViewModel) {
             app.voice.introUntil = maxOf(app.voice.introUntil, System.currentTimeMillis() + dur + 400)
             kotlinx.coroutines.delay((dur * 0.55f).toLong()); com.erhanyaman.sari.live.DeliSfx.pcm("boing")?.let { app.sfx.playPcm24(it, app.settings.introVolume) }
         }
+        // Magazadan alinan giris sesi takiliysa karakterin varsayilan girisinin yerine o calar
+        val bought = com.erhanyaman.sari.shop.Shop.equippedOf(to.id, com.erhanyaman.sari.shop.Shop.Kind.SES)?.let { com.erhanyaman.sari.shop.Shop.item(it) }
+            ?.let { com.erhanyaman.sari.shop.Costumes.entrySound(it.look) }
+        if (bought != null && app.settings.sfxOn) {
+            app.sfx.playPcm24(bought, app.settings.introVolume); app.voice.introUntil = System.currentTimeMillis() + bought.size / 48L + 300
+            t.animateTo(1f, tween(dur, easing = LinearEasing)); app.voice.transition.value = null; return@LaunchedEffect
+        }
         if (to.id == "fm") app.clips.play("radyo_acilis", app.settings.introVolume)
         // Karakterin kendi giris sesi: yoneticinin yukledigi varsa o, yoksa karaktere ozel sentez ses
         if (to.id != "deli" && to.id != "fm") {

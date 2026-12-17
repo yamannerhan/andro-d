@@ -109,6 +109,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -279,7 +280,11 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { HomeTicker(vm, nav, neon) }
                 SeasonBanner()
                 // --- Karakter + HUD halkasi ---
-                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                val shopEq by com.erhanyaman.sari.shop.Shop.equipped.collectAsState()
+                val bgItem = shopEq[chip.id]?.get(com.erhanyaman.sari.shop.Shop.Kind.ARKA)?.let { com.erhanyaman.sari.shop.Shop.item(it) }
+                val bgT = if (bgItem != null) rememberInfiniteTransition(label = "bg").animateFloat(0f, 1f, infiniteRepeatable(tween(9000, easing = LinearEasing)), label = "bgt").value else 0f
+                Box(Modifier.fillMaxWidth().weight(1f).then(if (bgItem != null) Modifier.padding(horizontal = 8.dp).clip(RoundedCornerShape(28.dp))
+                    .drawBehind { with(com.erhanyaman.sari.shop.Costumes) { background(bgItem.look, bgT, Color(chip.color)) } } else Modifier), contentAlignment = Alignment.Center) {
                     val d = minOf(screenW * 0.95f, 420.dp)
                     if (app.settings.hudRing) HudRing(spin, neon, if (speaking) level else 0f, Modifier.size(d))
                     val anim = Modifier.graphicsLayer {

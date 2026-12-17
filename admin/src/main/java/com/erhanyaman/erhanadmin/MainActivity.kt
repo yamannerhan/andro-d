@@ -601,6 +601,8 @@ private fun DevicesTab(admin: Admin) {
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
     var uses by remember { mutableStateOf<List<Push.Use>?>(null) }
+    var wallets by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    LaunchedEffect(Unit) { runCatching { admin.wallets() }.onSuccess { wallets = it } }
     var tick by remember { mutableIntStateOf(0) }
     var msg by remember { mutableStateOf("") }
     LaunchedEffect(tick) { uses = runCatching { admin.usage() }.getOrDefault(emptyList()) }
@@ -629,6 +631,7 @@ private fun DevicesTab(admin: Admin) {
                 Text(if (open) "▲" else "▼", color = Gold)
             }
             if (d.codes.isNotEmpty()) Text("Kodlar: " + d.codes.joinToString(", ") { it.label }, color = RealGold, fontSize = 12.sp)
+            Text("💎 Yüklenen: ${wallets[d.id] ?: 0}" + (if (d.elmas >= 0) " · telefondaki bakiye ${d.elmas} · harcanan ${d.spent}" else "") + (if (d.level > 0) " · Seviye ${d.level}" else ""), color = Gold, fontSize = 12.sp)
             if (open) {
                 var name by remember(d.id) { mutableStateOf(d.label) }
                 Field(name, "Kişinin adı", { name = it.take(40) })
@@ -642,6 +645,24 @@ private fun DevicesTab(admin: Admin) {
                 Button(enabled = title.isNotBlank(), onClick = {
                     scope.launch { runCatching { admin.sendMessage(title, body, "", 0, d.id) }.onSuccess { msg = "✓ Bildirim gönderildi."; title = ""; body = "" }.onFailure { msg = it.message ?: "Hata" } }
                 }) { Text("Gönder") }
+                HorizontalDivider(color = Blue.copy(alpha = 0.3f))
+                Text("💎 Elmas cüzdanı", color = Gold, fontWeight = FontWeight.SemiBold)
+                Text("Yüklediğin elmas birkaç dakika içinde bu telefonun cüzdanına geçer ve telefona bildirim gider. Silmek için eksi ile düş.", color = Dim, fontSize = 12.sp)
+                var amt by remember(d.id) { mutableStateOf("100") }
+                var wBusy by remember(d.id) { mutableStateOf(false) }
+                Field(amt, "Elmas miktarı", { amt = it.filter(Char::isDigit).take(6) }, number = true)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(1 to "➕ Elmas yükle", -1 to "➖ Elmas sil").forEach { (sign, label) ->
+                        Button(enabled = !wBusy && (amt.toIntOrNull() ?: 0) > 0, colors = ButtonDefaults.buttonColors(containerColor = if (sign > 0) Blue else Red), onClick = {
+                            wBusy = true
+                            scope.launch {
+                                runCatching { admin.addDiamonds(d.id, sign * (amt.toIntOrNull() ?: 0)) }
+                                    .onSuccess { now -> msg = "✓ ${d.label.ifBlank { d.id }}: yüklenen toplam $now 💎"; wallets = wallets + (d.id to now) }.onFailure { msg = it.message ?: "Hata" }
+                                wBusy = false
+                            }
+                        }) { Text(label) }
+                    }
+                }
                 HorizontalDivider(color = Blue.copy(alpha = 0.3f))
                 Text("Doğrudan lisans etkinleştir", color = RealGold, fontWeight = FontWeight.SemiBold)
                 Text("Lisans üretilir, bu cihaza bağlanır ve telefona anında gönderilip kendiliğinden etkinleşir.", color = Dim, fontSize = 12.sp)
@@ -900,7 +921,7 @@ private fun OpeningBox(admin: Admin) {
     }
     Box2 {
         Text("🎉 Özel gün açılış müziği", color = Gold, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-        Text("O gün EROAİ açılırken kısa bir müzik çalar. Tarih: her yıl için AA-GG (12-24), tek yıl için YYYY-AA-GG (2027-03-09). Kendi müziğini Sesler sekmesinden \"🎉 Açılış müziği\" olarak yükleyip burada seçebilirsin.", color = Dim, fontSize = 12.sp)
+        Text("Tarih yok: hangisini AKTİF yaparsan EROAİ açılırken o çalar (birden fazla aktifse listede üstteki). Kendi müziğini Sesler sekmesinden \"🎉 Açılış müziği\" olarak yükleyip burada seçebilirsin.", color = Dim, fontSize = 12.sp)
         Row(verticalAlignment = Alignment.CenterVertically) { Text("Açılış müzikleri açık", color = Color.White, modifier = Modifier.weight(1f)); Switch(on, { on = it }) }
         val choices = Store.BUILTIN_MUSIC + uploads
         items.forEachIndexed { i, it ->
@@ -909,16 +930,13 @@ private fun OpeningBox(admin: Admin) {
                     Box(Modifier.weight(1f)) { Field(it.name, "Özel gün adı", { v -> items[i] = items[i].copy(name = v.take(60)) }) }
                     Switch(it.on, { v -> items[i] = items[i].copy(on = v) })
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.weight(1f)) { Field(it.from, "Başlangıç", { v -> items[i] = items[i].copy(from = v.take(10)) }) }
-                    Box(Modifier.weight(1f)) { Field(it.to, "Bitiş", { v -> items[i] = items[i].copy(to = v.take(10)) }) }
-                }
+                Text(if (it.on) "● AKTİF — açılışta çalar" else "○ Kapalı", color = if (it.on) Color(0xFF6BE38A) else Dim, fontSize = 12.sp)
                 Chips(choices.map { c -> c.second }, choices.indexOfFirst { c -> c.first == it.music }) { k -> items[i] = items[i].copy(music = choices[k].first) }
                 TextButton(onClick = { items.removeAt(i) }) { Text("Sil", color = Red) }
             }
         }
         Row {
-            TextButton(onClick = { items.add(Store.Occasion("o" + System.currentTimeMillis() % 100000, "Yeni özel gün", "01-01", "01-01", "builtin:bayram")) }) { Text("+ Özel gün ekle", color = Gold) }
+            TextButton(onClick = { items.add(Store.Occasion("o" + System.currentTimeMillis() % 100000, "Yeni özel gün", "", "", "builtin:bayram", false)) }) { Text("+ Özel gün ekle", color = Gold) }
             TextButton(onClick = { items.clear(); items.addAll(Store.OCCASIONS) }) { Text("Varsayılanlara dön", color = Dim) }
         }
         Button(enabled = loaded && !busy, onClick = {

@@ -109,6 +109,7 @@ fun ErhanAiApp(activity: MainActivity) {
             }
             TransformOverlay(vm)
             SeasonOverlay(app.settings.highQuality)
+            LevelUpOverlay()
         }
         ConfirmDialog(vm)
         CharacterFormDialog(vm)

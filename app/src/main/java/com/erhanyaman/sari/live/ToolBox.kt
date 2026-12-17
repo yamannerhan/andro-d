@@ -53,7 +53,10 @@ class ToolBox(private val app: SariApp) {
         return when (key) {
             "ortam_muzigi" -> bool({ s.ambienceOn = it; app.ambience.refresh(); if (it) app.ambience.playForChip(app.chips.active.value.id) }, "Ortam müziği")
             "ortam_ses_seviyesi" -> lvl({ s.ambienceVolume = it * 0.5f; app.ambience.refresh() }, "Ortam müziği sesi")
-            "asistan_ses_seviyesi" -> lvl({ s.assistantVolume = it.coerceAtLeast(0.1f) }, "Konuşma sesi")
+            "asistan_ses_seviyesi" -> lvl({ v -> runCatching {
+                val am = app.getSystemService(android.media.AudioManager::class.java)
+                am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, (am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC) * v).toInt(), android.media.AudioManager.FLAG_SHOW_UI)
+            } }, "Telefonun ses seviyesi")
             "ses_efektleri" -> bool({ s.sfxOn = it }, "Ses efektleri")
             "efekt_ses_seviyesi" -> lvl({ s.sfxVolume = it }, "Efekt sesi")
             "deli_efektleri" -> bool({ s.deliSfx = it }, "DELİ efektleri")

@@ -20,4 +20,11 @@ class OpeningTest {
         assertEquals(2, back.items.size); assertEquals("builtin:noel", back.items[0].music)
         assertTrue(Store.validDate("12-24")); assertTrue(Store.validDate("2027-03-09")); assertFalse(Store.validDate("24 Aralık"))
     }
+
+    @Test fun walletAddAndRemove() {
+        var t = Wallets.add("", "erh-ab12", 500)
+        t = Wallets.add(t, "ERH-AB12", -200)
+        assertEquals(300, Wallets.parse(t)["ERH-AB12"])
+        assertEquals(0, Wallets.parse(Wallets.add(t, "ERH-AB12", -1000))["ERH-AB12"])
+    }
 }

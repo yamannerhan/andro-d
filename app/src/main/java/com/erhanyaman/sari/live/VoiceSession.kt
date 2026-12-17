@@ -71,7 +71,7 @@ class VoiceSession(private val app: SariApp) {
 
     fun setSound(on: Boolean) {
         _soundOn.value = on
-        player.volume = if (on) app.settings.assistantVolume else 0f
+        player.volume = if (on) 1f else 0f
         app.sfx.tick()
     }
 
@@ -118,7 +118,7 @@ class VoiceSession(private val app: SariApp) {
         runCatching {
             if (on && focusReq == null) {
                 val r = android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-                    .setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_ASSISTANT).setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build()).build()
+                    .setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_UNKNOWN).setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build()).build()
                 audioManager.requestAudioFocus(r); focusReq = r
             } else if (!on) focusReq?.let { audioManager.abandonAudioFocusRequest(it); focusReq = null }
         }
@@ -348,7 +348,7 @@ class VoiceSession(private val app: SariApp) {
             val tools = if (r != null) relayTools() else app.tools.declarations().let { if (asyncTools) LiveProtocol.markAsync(it) else it }
             val setup = LiveProtocol.setup(currentModel, chip.voice, system, if (introChip != null) null else tools, resumeHandle,
                 searchEnabled && r == null && introChip == null, vad = vadEnabled)
-            player.volume = if (_soundOn.value) app.settings.assistantVolume else 0f
+            player.volume = if (_soundOn.value) 1f else 0f
             voiceStyle = "normal"; player.setVoiceParams(chip.pitch * app.settings.voicePitchAdj, chip.speed * app.settings.voiceSpeedAdj)
             player.start()
             client.connect(key, setup)
@@ -641,6 +641,14 @@ class VoiceSession(private val app: SariApp) {
     }
 
     /** Gecis/giris sesi bitene kadar bekler, sonra karakter konusur. */
+    /** Seviye atlayinca karakter kendi tarziyla tebrik eder (sesli konusma aciksa). */
+    fun announceLevel(level: Int) {
+        if (!wanted || !client.setupDone || storyJob != null || introChip != null) return
+        app.scope.launch {
+            delay(800)
+            client.send(LiveProtocol.text("[Sistem: Kullanıcı az önce SEVİYE $level'e yükseldi ve ${level * 10} elmas ödül kazandı! Kendi tarzınla TEK coşkulu cümleyle tebrik et.]"))
+        }
+    }
     @Volatile var introUntil = 0L
     @Volatile private var greeting = false
     @Volatile private var quietUntil = 0L
@@ -795,6 +803,7 @@ class VoiceSession(private val app: SariApp) {
 
     private fun commitUser() {
         val t = Spelling.display(userBuf.toString().trim())
+        if (t.length > 3) com.erhanyaman.sari.shop.Level.add(app, 3, "sohbet", "talk", 150)
         val cid = currentChip().id
         val lineId = liveLineId
         if (t.isNotEmpty()) app.scope.launch(Dispatchers.IO) {
@@ -859,7 +868,7 @@ class VoiceSession(private val app: SariApp) {
         }
     }
 
-    fun refreshVolume() { player.volume = if (_soundOn.value) app.settings.assistantVolume else 0f }
+    fun refreshVolume() { player.volume = if (_soundOn.value) 1f else 0f }
 
     /** Ses degistirici: ton/hiz anlik uygulanir. */
     fun refreshVoiceParams() {

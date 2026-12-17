@@ -17,17 +17,17 @@ import kotlin.math.sin
 object Occasions {
     data class Item(val id: String, val name: String, val from: String, val to: String, val music: String, val on: Boolean = true)
 
-    /** Varsayilanlar: yonetici hic ayar yapmadiysa bunlar gecerli. Dini bayram tarihleri Diyanet 2027 takvimi. */
+    /** Varsayilanlar: yonetici hic ayar yapmadiysa bunlar gecerli (simdilik Yilbasi aktif). */
     val DEFAULTS = listOf(
-        Item("noel", "Noel", "12-24", "12-26", "builtin:noel"),
-        Item("yilbasi", "Yılbaşı", "12-27", "01-02", "builtin:yilbasi"),
-        Item("ramazan27", "Ramazan Bayramı 2027", "2027-03-08", "2027-03-11", "builtin:bayram"),
-        Item("kurban27", "Kurban Bayramı 2027", "2027-05-15", "2027-05-19", "builtin:bayram"),
-        Item("23nisan", "23 Nisan Ulusal Egemenlik ve Çocuk Bayramı", "04-23", "04-23", "builtin:cocuk"),
-        Item("19mayis", "19 Mayıs Gençlik ve Spor Bayramı", "05-19", "05-19", "builtin:milli"),
-        Item("30agustos", "30 Ağustos Zafer Bayramı", "08-30", "08-30", "builtin:milli"),
-        Item("29ekim", "29 Ekim Cumhuriyet Bayramı", "10-28", "10-29", "builtin:milli"),
-        Item("sevgililer", "Sevgililer Günü", "02-14", "02-14", "builtin:sevgi"),
+        Item("noel", "Noel", "", "", "builtin:noel", on = false),
+        Item("yilbasi", "Yılbaşı", "", "", "builtin:yilbasi", on = true),
+        Item("ramazan", "Ramazan Bayramı", "", "", "builtin:bayram", on = false),
+        Item("kurban", "Kurban Bayramı", "", "", "builtin:bayram", on = false),
+        Item("23nisan", "23 Nisan Ulusal Egemenlik ve Çocuk Bayramı", "", "", "builtin:cocuk", on = false),
+        Item("19mayis", "19 Mayıs Gençlik ve Spor Bayramı", "", "", "builtin:milli", on = false),
+        Item("30agustos", "30 Ağustos Zafer Bayramı", "", "", "builtin:milli", on = false),
+        Item("29ekim", "29 Ekim Cumhuriyet Bayramı", "", "", "builtin:milli", on = false),
+        Item("sevgililer", "Sevgililer Günü", "", "", "builtin:sevgi", on = false),
     )
     val BUILTINS = listOf("noel" to "Noel çanları", "yilbasi" to "Yılbaşı", "bayram" to "Bayram (davul-zil)", "milli" to "Milli bayram marşı (özgün)",
         "cocuk" to "Çocuk bayramı neşesi", "sevgi" to "Sevgi melodisi")
@@ -43,11 +43,11 @@ object Occasions {
         Config(o.optBoolean("on", true), if (o.has("items")) items else DEFAULTS)
     }.getOrDefault(Config(true, DEFAULTS))
 
-    /** Bugune denk gelen etkin ozel gun. */
+    /** Yoneticinin AKTIF yaptigi ozel gun (tarih yok: hangisi aktifse o calar). Eski kayitlarda tarih varsa yalnizca o tarihte. */
     fun today(cfg: Config, cal: Calendar = Calendar.getInstance()): Item? {
         if (!cfg.on) return null
         val y = cal.get(Calendar.YEAR); val md = (cal.get(Calendar.MONTH) + 1) * 100 + cal.get(Calendar.DAY_OF_MONTH)
-        return cfg.items.firstOrNull { it.on && inRange(it.from, it.to, y, md) }
+        return cfg.items.firstOrNull { it.on && (it.from.isBlank() || inRange(it.from, it.to, y, md)) }
     }
 
     fun inRange(from: String, to: String, y: Int, md: Int): Boolean {

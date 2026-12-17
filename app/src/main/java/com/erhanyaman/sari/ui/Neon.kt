@@ -138,7 +138,7 @@ fun portraitRes(id: String): Int? = when (id) {
 
 /** Karakter portresi (ozel karakterlerde bas harf). */
 @Composable
-fun Portrait(chip: Chip, modifier: Modifier, shape: androidx.compose.ui.graphics.Shape = CircleShape) {
+fun Portrait(chip: Chip, modifier: Modifier, shape: androidx.compose.ui.graphics.Shape = CircleShape, withCostume: Boolean = true) {
     val res = portraitRes(chip.id)
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val custom = androidx.compose.runtime.remember(chip.id, CharacterImages.version) {
@@ -146,8 +146,17 @@ fun Portrait(chip: Chip, modifier: Modifier, shape: androidx.compose.ui.graphics
         if (f.exists()) runCatching { android.graphics.BitmapFactory.decodeFile(f.path)?.asImageBitmap() }.getOrNull() else null
     }
     val season by com.erhanyaman.sari.data.Season.state.collectAsState()
+    val eq by com.erhanyaman.sari.shop.Shop.equipped.collectAsState()
+    val costume = if (withCostume) eq[chip.id]?.get(com.erhanyaman.sari.shop.Shop.Kind.KOSTUM)?.let { com.erhanyaman.sari.shop.Shop.item(it) } else null
+    val ct = if (costume != null) androidx.compose.animation.core.rememberInfiniteTransition(label = "cos").animateFloat(0f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(6000, easing = androidx.compose.animation.core.LinearEasing)), label = "ct").value else 0f
     Box(modifier.clip(shape).background(Brush.radialGradient(listOf(Color(chip.color).copy(alpha = 0.6f), Color(0xFF0A0506))))
-        .drawWithContent { drawContent(); if (season.hats) santaHat() }, contentAlignment = Alignment.Center) {
+        .drawWithContent {
+            drawContent()
+            // Magazadan alinan kostum varsa o takilir; yoksa yilbasi sapkasi
+            if (costume != null) with(com.erhanyaman.sari.shop.Costumes) { costume(costume.look, ct, Color(chip.color)) }
+            else if (season.hats) santaHat()
+        }, contentAlignment = Alignment.Center) {
         if (custom != null) Image(custom, chip.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
         else if (res != null) Image(painterResource(res), chip.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         else Text(chip.name.take(1), color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Black)

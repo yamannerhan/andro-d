@@ -186,8 +186,7 @@ class Admin(context: Context) {
     suspend fun opening(): Store.Opening = withContext(Dispatchers.IO) { Store.parseOpening(gh.read("config.json").text) }
     suspend fun saveOpening(op: Store.Opening) = withContext(Dispatchers.IO) {
         needGitHub("Açılış müziklerini yayınlamak")
-        op.items.forEach { require(Store.validDate(it.from) && Store.validDate(it.to)) { "${it.name}: tarih AA-GG ya da YYYY-AA-GG olmalı (örn. 12-24)." } }
-        gh.update("config.json", "Özel gün açılış müzikleri") { Store.merge(it, JSONObject().put("opening", Store.openingJson(op)).toString()) }
+        gh.update("config.json", "Özel gün açılış müzikleri") { Store.merge(it, JSONObject().put("opening", Store.openingJson(op.copy(items = op.items.map { o -> o.copy(from = "", to = "") }))).toString()) }
     }
 
     /** Kullanim kayitlari: ntfy'den yenileri alinir ve cihazda kalici tutulur (12 saatten eski kayitlar kaybolmasin). */
@@ -205,7 +204,7 @@ class Admin(context: Context) {
 
     // ---- Cihazlar: her kod tek cihaza baglanir, cihaza isim verilir, cihaza ozel bildirim ve dogrudan lisans
     data class Device(val id: String, val brand: String, val model: String, val name: String, val android: String, val app: String, val lastSeen: Long,
-                      val label: String, val codes: List<Push.Use>, val premium: Boolean)
+                      val label: String, val codes: List<Push.Use>, val premium: Boolean, val elmas: Int = -1, val spent: Int = -1, val level: Int = -1)
 
     fun deviceNames(): MutableMap<String, String> = runCatching {
         val o = JSONObject(secure.get("dev_names") ?: "{}"); o.keys().asSequence().associateWith { o.getString(it) }.toMutableMap()
@@ -220,7 +219,8 @@ class Admin(context: Context) {
         return uses.filter { it.device.isNotBlank() }.groupBy { it.device.uppercase() }.map { (id, l) ->
             val info = l.firstOrNull { it.model.isNotBlank() } ?: l.first()
             Device(id, info.brand, info.model, info.name, info.android, info.app, l.maxOf { it.time }, names[id].orEmpty(),
-                l.filter { it.kind != "cihaz" && it.id.isNotBlank() }.distinctBy { it.id }, l.maxByOrNull { it.time }?.premium == true)
+                l.filter { it.kind != "cihaz" && it.kind != "satin_al" && it.id.isNotBlank() }.distinctBy { it.id }, l.maxByOrNull { it.time }?.premium == true,
+                l.filter { it.elmas >= 0 }.maxByOrNull { it.time }?.elmas ?: -1, l.filter { it.spent >= 0 }.maxByOrNull { it.time }?.spent ?: -1, l.filter { it.level >= 0 }.maxByOrNull { it.time }?.level ?: -1)
         }.sortedByDescending { it.lastSeen }
     }
 
@@ -250,6 +250,15 @@ class Admin(context: Context) {
     }
 
     // ---- Karakterlere ozel ses efektleri (sounds.json + sounds/ klasoru)
+    /** Elmas cuzdanlari (wallet.json): cihaz kimligi -> yoneticinin yukledigi toplam elmas. */
+    suspend fun wallets(): Map<String, Int> = withContext(Dispatchers.IO) { Wallets.parse(gh.read("wallet.json").text) }
+    suspend fun addDiamonds(device: String, delta: Int): Int = withContext(Dispatchers.IO) {
+        needGitHub("Elmas yüklemek")
+        var now = 0
+        gh.update("wallet.json", "Elmas: $device ${if (delta >= 0) "+" else ""}$delta") { Wallets.add(it, device, delta).also { t -> now = Wallets.parse(t)[device.uppercase()] ?: 0 } }
+        if (delta != 0) runCatching { sendMessage(if (delta > 0) "💎 $delta elmas yüklendi!" else "💎 Cüzdan güncellendi", if (delta > 0) "Cüzdanına $delta elmas eklendi. Mağaza'da kostüm, arka plan ve sandıkları keşfet!" else "Cüzdanından ${-delta} elmas düşüldü.", "", 0, device) }
+        now
+    }
     suspend fun sounds(): List<Registry.SoundRow> = withContext(Dispatchers.IO) { Registry.sounds(gh.read("sounds.json").text) }
     suspend fun uploadSound(chip: String, label: String, bytes: ByteArray, ext: String, kind: String = "efekt", replaceId: String? = null, mood: String = ""): String = withContext(Dispatchers.IO) {
         needGitHub("Ses yüklemek")

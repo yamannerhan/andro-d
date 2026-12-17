@@ -31,10 +31,13 @@ object Push {
 
     const val USAGE_TOPIC = "erhanai-act-5e1c0b7d93a2f4"
     data class Use(val kind: String, val id: String, val label: String, val device: String, val time: Long,
-                   val brand: String = "", val model: String = "", val name: String = "", val android: String = "", val app: String = "", val premium: Boolean = false) {
+                   val brand: String = "", val model: String = "", val name: String = "", val android: String = "", val app: String = "", val premium: Boolean = false,
+                   val elmas: Int = -1, val spent: Int = -1, val level: Int = -1) {
         fun toJson() = JSONObject().put("k", kind).put("i", id).put("l", label).put("d", device).put("t", time).put("b", brand).put("m", model).put("n", name).put("a", android).put("v", app).put("p", premium)
+            .put("e", elmas).put("sp", spent).put("lv", level)
         companion object {
-            fun fromJson(o: JSONObject) = Use(o.optString("k"), o.optString("i"), o.optString("l"), o.optString("d"), o.optLong("t"), o.optString("b"), o.optString("m"), o.optString("n"), o.optString("a"), o.optString("v"), o.optBoolean("p"))
+            fun fromJson(o: JSONObject) = Use(o.optString("k"), o.optString("i"), o.optString("l"), o.optString("d"), o.optLong("t"), o.optString("b"), o.optString("m"), o.optString("n"), o.optString("a"), o.optString("v"), o.optBoolean("p"),
+                o.optInt("e", -1), o.optInt("sp", -1), o.optInt("lv", -1))
         }
     }
 
@@ -48,7 +51,8 @@ object Push {
                     val o = JSONObject(line); if (o.optString("event") != "message") return@runCatching null
                     val m = JSONObject(o.getString("message"))
                     Use(m.optString("kind"), m.optString("id"), m.optString("label"), m.optString("device"), m.optLong("time"),
-                        m.optString("brand"), m.optString("model"), m.optString("name"), m.optString("android"), m.optString("app"), m.optBoolean("premium"))
+                        m.optString("brand"), m.optString("model"), m.optString("name"), m.optString("android"), m.optString("app"), m.optBoolean("premium"),
+                        m.optInt("elmas", -1), m.optInt("spent", -1), m.optInt("level", -1))
                 }.getOrNull()
             }
         }

@@ -16,14 +16,10 @@ class OccasionsTest {
     private fun cal(y: Int, m: Int, d: Int) = Calendar.getInstance().apply { set(y, m - 1, d) }
     private val def = Occasions.Config(true, Occasions.DEFAULTS)
 
-    @Test fun defaultsMatchDates() {
-        assertEquals("noel", Occasions.today(def, cal(2026, 12, 25))?.id)
-        assertEquals("yilbasi", Occasions.today(def, cal(2027, 1, 1))?.id)
-        assertEquals("ramazan27", Occasions.today(def, cal(2027, 3, 9))?.id)
-        assertEquals("kurban27", Occasions.today(def, cal(2027, 5, 16))?.id)
-        assertEquals("23nisan", Occasions.today(def, cal(2027, 4, 23))?.id)
-        assertNull(Occasions.today(def, cal(2026, 12, 17)))
-        assertNull(Occasions.today(def, cal(2028, 3, 9)))       // yil belirtilen bayram baska yil calmaz
+    @Test fun activeOneWithoutDates() {
+        assertEquals("yilbasi", Occasions.today(def, cal(2026, 12, 17))?.id)   // varsayilan: Yilbasi aktif
+        val c = Occasions.parse("""{"opening":{"on":true,"items":[{"id":"noel","name":"Noel","from":"","to":"","music":"builtin:noel","on":false},{"id":"23nisan","name":"23 Nisan","from":"","to":"","music":"builtin:cocuk","on":true}]}}""")
+        assertEquals("23nisan", Occasions.today(c, cal(2026, 12, 17))?.id)
         assertNull(Occasions.today(Occasions.Config(false, Occasions.DEFAULTS), cal(2026, 12, 25)))
     }
 

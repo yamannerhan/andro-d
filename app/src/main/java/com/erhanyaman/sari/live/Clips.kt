@@ -51,7 +51,7 @@ class Clips(private val app: SariApp) {
         val c = byId(id) ?: return false
         stop()
         val p = runCatching {
-            MediaPlayer.create(app, c.res, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+            MediaPlayer.create(app, c.res, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_UNKNOWN)
                 .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build(), 0)
         }.getOrNull() ?: return false
         p.setVolume(volume, volume)
@@ -69,7 +69,7 @@ class Clips(private val app: SariApp) {
         stop()
         val p = runCatching {
             MediaPlayer().apply {
-                setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_UNKNOWN).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
                 setDataSource(f.absolutePath); prepare()
             }
         }.getOrNull() ?: return false

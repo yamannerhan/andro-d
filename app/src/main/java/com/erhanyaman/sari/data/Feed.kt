@@ -45,7 +45,8 @@ class Feed(private val app: SariApp) {
                 val now = System.currentTimeMillis()
                 if (now - lastUpdateCheck > 2 * 60_000L) { lastUpdateCheck = now; runCatching { checkUpdate() } }
                 if (now - lastSync > 5 * 60_000L) { lastSync = now; runCatching { syncCharacters() }; runCatching { syncStore() }; runCatching { Sounds.sync(app) }
-                    runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.license.fetchRegistry(app.license.repo) } } }
+                    runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.license.fetchRegistry(app.license.repo) } }
+                    runCatching { com.erhanyaman.sari.shop.Shop.sync(app) } }
                 delay(45_000)
             }
         }

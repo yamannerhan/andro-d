@@ -19,7 +19,7 @@ class Sfx(private val ctx: Context, private val settings: Settings) {
     private var humTrack: AudioTrack? = null
     private var thinkTrack: AudioTrack? = null
 
-    private fun attrs() = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+    private fun attrs() = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_UNKNOWN)
         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
 
     private fun fmt() = AudioFormat.Builder().setSampleRate(rate).setEncoding(AudioFormat.ENCODING_PCM_16BIT)

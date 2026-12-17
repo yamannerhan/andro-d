@@ -31,6 +31,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Ses tuslari her zaman medya sesini (asistan, efektler, fon, radyo) ayarlar
+        volumeControlStream = android.media.AudioManager.STREAM_MUSIC
         app.tools.moveToBack = { runOnUiThread { moveTaskToBack(true) } }
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED

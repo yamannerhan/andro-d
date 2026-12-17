@@ -22,7 +22,9 @@ object Usage {
         val body = JSONObject().put("kind", kind).put("id", id).put("label", label).put("device", app.settings.installId).put("time", System.currentTimeMillis())
             .put("brand", runCatching { app.phone.brand() }.getOrDefault(android.os.Build.MANUFACTURER)).put("model", android.os.Build.MODEL)
             .put("name", runCatching { app.phone.marketName() }.getOrDefault("")).put("android", android.os.Build.VERSION.RELEASE)
-            .put("app", com.erhanyaman.sari.BuildConfig.VERSION_NAME).put("premium", app.license.isValid).toString()
+            .put("app", com.erhanyaman.sari.BuildConfig.VERSION_NAME).put("premium", app.license.isValid)
+            .put("elmas", com.erhanyaman.sari.shop.Shop.wallet.value.balance).put("spent", com.erhanyaman.sari.shop.Shop.wallet.value.spent)
+            .put("level", com.erhanyaman.sari.shop.Level.level).toString()
         Thread {
             runCatching {
                 app.http.newCall(Request.Builder().url("${PushCodec.SERVER}/$TOPIC").post(body.toRequestBody("text/plain; charset=utf-8".toMediaType())).build()).execute().close()
