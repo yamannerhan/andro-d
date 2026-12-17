@@ -30,7 +30,7 @@ class V14Test {
         ChipDefaults.ALL.forEach { c ->
             val f = Personal.FORMS[c.id]
             assertTrue("form yok: ${c.id}", f != null)
-            assertEquals("hitap", f!!.fields.first().key)
+            if (c.id != "dayi") assertEquals("hitap", f!!.fields.first().key) // DAYI herkese "Gardaş" der, hitap sormaz
         }
     }
 
