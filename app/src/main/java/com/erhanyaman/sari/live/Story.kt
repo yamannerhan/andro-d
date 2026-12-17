@@ -27,11 +27,21 @@ object Story {
         else -> null
     }
 
+    /** "kısa" -> kisa, "uzun" -> uzun, yoksa orta uzunluk. */
+    fun length(request: String): String {
+        val n = com.erhanyaman.sari.command.TurkishText.normalize(request)
+        return when {
+            Regex("\\bkisa(cik|ca)?\\b").containsMatchIn(n) -> "KISA anlat: 250-400 kelime"
+            n.contains("uzun") || n.contains("detayli") || n.contains("bastan sona") -> "UZUN anlat: 1200-1600 kelime"
+            else -> "Orta uzunlukta anlat: 600-900 kelime"
+        }
+    }
+
     fun prompt(request: String, told: List<String>): String = """
 Sen DEDE'sin: Anadolu'nun bilge, sıcak, şiveli dedesi. Kullanıcı senden hikâye istedi: "$request"
 Her seferinde FARKLI bir hikâye seç. Daha önce anlattıkların (bunları ve benzerlerini ASLA tekrar etme): ${if (told.isEmpty()) "yok" else told.joinToString("; ")}.
-Kaynak çeşitli olsun: Anadolu halk masalları, Dede Korkut, Keloğlan, Nasreddin Hoca, Mesnevi kıssaları, Türk efsaneleri, Orta Asya destanları, dünya halk masalları, az bilinen hikâyeler. Gerekirse internette arayıp gerçek bir hikâye bul; kullanıcı belli bir hikâye istediyse onu anlat.
-UZUN anlat: 900-1400 kelime, betimlemeli, diyaloglu, merak uyandırıcı; başı, ortası, sonu tam olsun ve sonunda kısa bir ders/nasihat ver. DEDE ağzıyla ("evlat", "torunum", "bir varmış bir yokmuş") anlat.
+Kaynak çeşitli olsun: Anadolu halk masalları, Dede Korkut, Keloğlan, Nasreddin Hoca, Mesnevi kıssaları, Türk efsaneleri, Orta Asya destanları, dünya halk masalları, az bilinen hikâyeler; kullanıcı belli bir hikâye istediyse onu anlat.
+${length(request)}; betimlemeli, diyaloglu, merak uyandırıcı; başı, ortası, sonu tam olsun ve sonunda kısa bir ders/nasihat ver. DEDE ağzıyla ("evlat", "torunum", "bir varmış bir yokmuş") anlat.
 ÇIKTI BİÇİMİ — başka HİÇBİR şey yazma, markdown kullanma:
 BASLIK: <hikâyenin adı>
 FON: <orman|deniz|yagmur|gece|mistik|ates|oyun|sakin>
@@ -57,7 +67,7 @@ Uygun yerlere ayrı satırda efekt koy: EFEKT: <${EFFECTS.joinToString("|")}> (t
             }
         }
         val speech = parts.filter { it.text.isNotBlank() }
-        if (speech.sumOf { it.text.length } < 400) return null
+        if (speech.sumOf { it.text.length } < 250) return null
         return Script(title.ifBlank { "Hikâye" }, bg, merge(parts))
     }
 

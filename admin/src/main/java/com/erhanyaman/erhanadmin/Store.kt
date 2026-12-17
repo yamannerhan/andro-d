@@ -32,6 +32,41 @@ object Store {
             o.optJSONObject("season")?.optString("color")?.ifBlank { null } ?: "#FFFFFF", o.optJSONObject("season")?.optInt("size", 15) ?: 15)
     }.getOrDefault(DEFAULT)
 
+    /** config.json'da bu panelin bilmedigi alanlari (acilis muzigi vb.) korur. */
+    fun merge(old: String, new: String): String = runCatching {
+        val o = if (old.isBlank()) JSONObject() else JSONObject(old)
+        val n = JSONObject(new)
+        n.keys().forEach { o.put(it, n.get(it)) }
+        o.toString(2) + "\n"
+    }.getOrDefault(new)
+
+    // ---- Ozel gun acilis muzigi (config.json "opening") ----
+    data class Occasion(val id: String, val name: String, val from: String, val to: String, val music: String, val on: Boolean = true)
+    val OCCASIONS = listOf(
+        Occasion("noel", "Noel", "12-24", "12-26", "builtin:noel"),
+        Occasion("yilbasi", "Yılbaşı", "12-27", "01-02", "builtin:yilbasi"),
+        Occasion("ramazan27", "Ramazan Bayramı 2027", "2027-03-08", "2027-03-11", "builtin:bayram"),
+        Occasion("kurban27", "Kurban Bayramı 2027", "2027-05-15", "2027-05-19", "builtin:bayram"),
+        Occasion("23nisan", "23 Nisan Ulusal Egemenlik ve Çocuk Bayramı", "04-23", "04-23", "builtin:cocuk"),
+        Occasion("19mayis", "19 Mayıs Gençlik ve Spor Bayramı", "05-19", "05-19", "builtin:milli"),
+        Occasion("30agustos", "30 Ağustos Zafer Bayramı", "08-30", "08-30", "builtin:milli"),
+        Occasion("29ekim", "29 Ekim Cumhuriyet Bayramı", "10-28", "10-29", "builtin:milli"),
+        Occasion("sevgililer", "Sevgililer Günü", "02-14", "02-14", "builtin:sevgi"),
+    )
+    val BUILTIN_MUSIC = listOf("builtin:noel" to "Noel çanları", "builtin:yilbasi" to "Yılbaşı", "builtin:bayram" to "Bayram (davul-zil)",
+        "builtin:milli" to "Milli bayram marşı", "builtin:cocuk" to "Çocuk bayramı", "builtin:sevgi" to "Sevgi melodisi")
+    data class Opening(val on: Boolean, val items: List<Occasion>)
+    fun parseOpening(text: String): Opening = runCatching {
+        val o = JSONObject(text.ifBlank { "{}" }).optJSONObject("opening") ?: return Opening(true, OCCASIONS)
+        val a = o.optJSONArray("items") ?: JSONArray()
+        Opening(o.optBoolean("on", true), (0 until a.length()).map { a.getJSONObject(it) }.map {
+            Occasion(it.optString("id"), it.optString("name"), it.optString("from"), it.optString("to"), it.optString("music", "builtin:bayram"), it.optBoolean("on", true)) })
+    }.getOrDefault(Opening(true, OCCASIONS))
+    fun openingJson(op: Opening): JSONObject = JSONObject().put("on", op.on).put("items", JSONArray().apply {
+        op.items.filter { it.name.isNotBlank() }.forEach { put(JSONObject().put("id", it.id).put("name", it.name.trim()).put("from", it.from.trim()).put("to", it.to.trim()).put("music", it.music).put("on", it.on)) }
+    })
+    fun validDate(s: String) = Regex("^(\\d{4}-)?\\d{2}-\\d{2}$").matches(s.trim())
+
     /** Numara: yalnizca rakamlar, ulke koduyla (0532… -> 90532…). Bos = WhatsApp dugmesi gizlenir. */
     fun cleanNumber(raw: String): String {
         val d = raw.filter { it.isDigit() }

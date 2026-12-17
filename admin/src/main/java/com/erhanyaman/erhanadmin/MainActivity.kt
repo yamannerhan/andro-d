@@ -673,7 +673,7 @@ private fun SoundManager(admin: Admin, fixedChip: String?) {
     var list by remember { mutableStateOf<List<Registry.SoundRow>>(emptyList()) }
     var msg by remember { mutableStateOf("") }
     var chip by remember { mutableIntStateOf(0) }
-    var kind by remember { mutableIntStateOf(0) } // 0 efekt, 1 giris sesi, 2 fon muzigi
+    var kind by remember { mutableIntStateOf(0) } // 0 efekt, 1 giris sesi, 2 fon muzigi, 3 acilis muzigi
     val moods = listOf("Genel", "Komedi", "Duygusal", "Hüzün", "Sevinç", "Korku", "Heyecan", "Şaşkınlık", "Romantik", "Gerilim", "Alkış", "Geçiş")
     var mood by remember { mutableIntStateOf(0) }
     var label by remember { mutableStateOf("") }
@@ -692,7 +692,7 @@ private fun SoundManager(admin: Admin, fixedChip: String?) {
         scope.launch {
             runCatching {
                 admin.uploadSound(r?.chip ?: chipId, label.ifBlank { r?.label ?: nameGuess.substringBeforeLast('.') }, bytes, nameGuess.substringAfterLast('.', "mp3"),
-                    r?.kind ?: when (kind) { 1 -> "giris"; 2 -> "fon"; else -> "efekt" }, r?.id, r?.mood ?: if (mood == 0) "" else moods[mood].lowercase(java.util.Locale("tr")))
+                    r?.kind ?: when (kind) { 1 -> "giris"; 2 -> "fon"; 3 -> "acilis"; else -> "efekt" }, r?.id, r?.mood ?: if (mood == 0) "" else moods[mood].lowercase(java.util.Locale("tr")))
             }.onSuccess { msg = if (r != null) "✓ Ses değiştirildi." else "✓ Ses yüklendi; kullanıcılara birkaç dakika içinde iner."; label = ""; replace = null; reload() }
                 .onFailure { msg = it.message ?: "Hata" }
             busy = false
@@ -702,7 +702,8 @@ private fun SoundManager(admin: Admin, fixedChip: String?) {
         Text(if (fixedChip == null) "🔊 Karakter sesleri" else "🔊 Bu karakterin sesleri", color = Gold, fontWeight = FontWeight.Bold, fontSize = 17.sp)
         Text("MP3/OGG/WAV (efekt ve giriş en fazla 1,5 MB, fon 10 MB). Efekt: karakter konuşurken duyguya göre çalar. Giriş sesi: karaktere geçilince çalar (her karakterde bir tane; yenisi eskisinin yerine geçer).", color = Dim, fontSize = 13.sp)
         if (fixedChip == null) { Text("Karakter", color = Color.White); Chips(Crypto.CHIP_NAMES, chip) { chip = it } }
-        Chips(listOf("🎵 Efekt", "🚪 Giriş / geçiş sesi", "🎶 Fon müziği"), kind) { kind = it }
+        Chips(if (fixedChip == null) listOf("🎵 Efekt", "🚪 Giriş / geçiş sesi", "🎶 Fon müziği", "🎉 Açılış müziği") else listOf("🎵 Efekt", "🚪 Giriş / geçiş sesi", "🎶 Fon müziği"), kind) { kind = it }
+        if (kind == 3) Text("Özel gün açılış müziği (kısa tut, 5-15 sn). Yükledikten sonra 🎄 Mod sekmesinde hangi özel günde çalacağını seç.", color = Dim, fontSize = 12.sp)
         if (kind == 2) Text("Fon müziği (en fazla 10 MB): izin verdiğin karakterler konuşmanın altında kısık sesle çalar; DEDE hikâye anlatırken otomatik açar, bitince kapatır; karakter değişince durur. Karakter Karakter sekmesinde \"Fon müziği açabilir\" açık olmalı.", color = Dim, fontSize = 12.sp)
         if (kind != 1) { Text("Duygu / tür (karakter konuşmanın duygusuna göre seçer)", color = Color.White, fontSize = 13.sp); Chips(moods, mood) { mood = it } }
         Field(label, "Sesin adı (örn. Davul, Kitap sayfası)", { label = it.take(40) })
@@ -713,8 +714,8 @@ private fun SoundManager(admin: Admin, fixedChip: String?) {
     if (shown.isEmpty()) Text("Henüz yüklenmiş ses yok.", color = Dim)
     shown.forEach { snd ->
         Box2 {
-            Text((when (snd.kind) { "giris" -> "🚪 "; "fon" -> "🎶 "; else -> "🔊 " }) + snd.label, color = Color.White, fontWeight = FontWeight.SemiBold)
-            Text("${Crypto.CHIP_NAMES.getOrElse(Crypto.CHIPS.indexOf(snd.chip)) { "Tüm karakterler" }} · ${when (snd.kind) { "giris" -> "Giriş sesi"; "fon" -> "Fon müziği"; else -> "Efekt" }}${if (snd.mood.isNotBlank()) " · " + snd.mood else ""} · ${snd.size / 1024} KB", color = Dim, fontSize = 12.sp)
+            Text((when (snd.kind) { "giris" -> "🚪 "; "fon" -> "🎶 "; "acilis" -> "🎉 "; else -> "🔊 " }) + snd.label, color = Color.White, fontWeight = FontWeight.SemiBold)
+            Text("${Crypto.CHIP_NAMES.getOrElse(Crypto.CHIPS.indexOf(snd.chip)) { "Tüm karakterler" }} · ${when (snd.kind) { "giris" -> "Giriş sesi"; "fon" -> "Fon müziği"; "acilis" -> "Açılış müziği"; else -> "Efekt" }}${if (snd.mood.isNotBlank()) " · " + snd.mood else ""} · ${snd.size / 1024} KB", color = Dim, fontSize = 12.sp)
             Row {
                 TextButton(enabled = !busy, onClick = { replace = snd; pick.launch(arrayOf("audio/*")) }) { Text("Değiştir", color = Gold) }
                 TextButton(onClick = { scope.launch { runCatching { admin.deleteSound(snd.id) }.onSuccess { msg = "✓ Silindi."; reload() }.onFailure { msg = it.message ?: "" } } }) { Text("Sil", color = Red) }
@@ -873,6 +874,57 @@ private fun SeasonTab(admin: Admin) {
             busy = true; msg = ""
             scope.launch {
                 runCatching { admin.saveStore(admin.store().copy(season = m, hats = hats, seasonText = text, seasonColor = palette[color].first, seasonSize = size.toInt())) }
+                    .onSuccess { msg = "✓ Kaydedildi; kullanıcılara birkaç dakika içinde gider." }.onFailure { msg = "Hata: " + (it.message ?: "") }
+                busy = false
+            }
+        }) { Text(if (busy) "Kaydediliyor…" else "Kaydet") }
+        if (msg.isNotBlank()) Text(msg, color = if (msg.startsWith("✓")) Color(0xFF6BE38A) else Red)
+    }
+    OpeningBox(admin)
+}
+
+
+/** Ozel gun acilis muzigi: hangi gunde, hangi muzik (yerlesik ya da yuklenen) uygulama acilirken calsin. */
+@Composable
+private fun OpeningBox(admin: Admin) {
+    val scope = rememberCoroutineScope()
+    var on by remember { mutableStateOf(true) }
+    val items = remember { mutableStateListOf<Store.Occasion>() }
+    var uploads by remember { mutableStateOf(listOf<Pair<String, String>>()) }
+    var loaded by remember { mutableStateOf(false) }
+    var msg by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        runCatching { admin.opening() }.onSuccess { on = it.on; items.clear(); items.addAll(it.items); loaded = true }.onFailure { msg = it.message ?: "Hata" }
+        runCatching { admin.sounds() }.onSuccess { l -> uploads = l.filter { it.kind == "acilis" }.map { it.id to ("Yüklenen: " + it.label) } }
+    }
+    Box2 {
+        Text("🎉 Özel gün açılış müziği", color = Gold, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+        Text("O gün EROAİ açılırken kısa bir müzik çalar. Tarih: her yıl için AA-GG (12-24), tek yıl için YYYY-AA-GG (2027-03-09). Kendi müziğini Sesler sekmesinden \"🎉 Açılış müziği\" olarak yükleyip burada seçebilirsin.", color = Dim, fontSize = 12.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) { Text("Açılış müzikleri açık", color = Color.White, modifier = Modifier.weight(1f)); Switch(on, { on = it }) }
+        val choices = Store.BUILTIN_MUSIC + uploads
+        items.forEachIndexed { i, it ->
+            Column(Modifier.fillMaxWidth().padding(vertical = 5.dp).background(Color(0x22008CFF), RoundedCornerShape(14.dp)).padding(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { Field(it.name, "Özel gün adı", { v -> items[i] = items[i].copy(name = v.take(60)) }) }
+                    Switch(it.on, { v -> items[i] = items[i].copy(on = v) })
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.weight(1f)) { Field(it.from, "Başlangıç", { v -> items[i] = items[i].copy(from = v.take(10)) }) }
+                    Box(Modifier.weight(1f)) { Field(it.to, "Bitiş", { v -> items[i] = items[i].copy(to = v.take(10)) }) }
+                }
+                Chips(choices.map { c -> c.second }, choices.indexOfFirst { c -> c.first == it.music }) { k -> items[i] = items[i].copy(music = choices[k].first) }
+                TextButton(onClick = { items.removeAt(i) }) { Text("Sil", color = Red) }
+            }
+        }
+        Row {
+            TextButton(onClick = { items.add(Store.Occasion("o" + System.currentTimeMillis() % 100000, "Yeni özel gün", "01-01", "01-01", "builtin:bayram")) }) { Text("+ Özel gün ekle", color = Gold) }
+            TextButton(onClick = { items.clear(); items.addAll(Store.OCCASIONS) }) { Text("Varsayılanlara dön", color = Dim) }
+        }
+        Button(enabled = loaded && !busy, onClick = {
+            busy = true; msg = ""
+            scope.launch {
+                runCatching { admin.saveOpening(Store.Opening(on, items.toList())) }
                     .onSuccess { msg = "✓ Kaydedildi; kullanıcılara birkaç dakika içinde gider." }.onFailure { msg = "Hata: " + (it.message ?: "") }
                 busy = false
             }

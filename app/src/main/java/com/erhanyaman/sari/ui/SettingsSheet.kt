@@ -284,6 +284,8 @@ fun SoundPage(vm: MainViewModel) {
             Text("%${(iv * 100).toInt()}", color = TextDim, fontFamily = FontFamily.Monospace, fontSize = 18.sp)
         }
         Hint("Karakter değiştirirken çalan geçiş efektleri ve giriş sesleri. %0 yaparsan sessiz geçer.")
+        SwitchLine("Özel günlerde açılış müziği", remember(tick) { s.openingMusic }) { s.openingMusic = it }
+        Hint("Noel, yılbaşı, bayramlar, 23 Nisan gibi günlerde uygulama açılırken kısa bir müzik çalar (seviyesi yukarıdaki ayara uyar).")
     }
     SectionLabel("Fon müziği")
     Panel {

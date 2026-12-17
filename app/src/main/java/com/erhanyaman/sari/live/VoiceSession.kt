@@ -466,14 +466,15 @@ class VoiceSession(private val app: SariApp) {
                     client.send(LiveProtocol.text("[Sistem: Uygulama yeni açıldı. Tek kısa cümleyle \"Eroeyay hazır\" de (EROAİ böyle okunur), kendini adınla tanıt ve kullanıcıyı selamla. Sonra dinlemeye geç.]"))
                     setState(LiveState.THINKING)
                 } else if (hostIntro != null) {
-                    val t = hostIntro!!; hostIntro = null
+                    val t = hostIntro!!; hostIntro = null; greeting = true
                     lastReplyEnd = System.currentTimeMillis()
                     afterIntro { client.send(LiveProtocol.text(t)) }
                     setState(LiveState.THINKING)
                 } else if (greetOnConnect) {
                     greetOnConnect = false
                     lastReplyEnd = System.currentTimeMillis()
-                    afterIntro { client.send(LiveProtocol.text("[Sistem: Kullanıcı seni yeni taktı. Kendi tarzınla tek kısa cümleyle selamla ve nasıl yardım edebileceğini söyle.]")) }
+                    greeting = true
+                    afterIntro { client.send(LiveProtocol.text("[Sistem: Kullanıcı seni yeni taktı. Kendi tarzınla TEK kısa cümleyle selamla ve nasıl yardım edebileceğini söyle. Bu selamda hiçbir araç çağırma, ses efekti çalma; yalnızca bir kez selamla.]")) }
                     setState(LiveState.THINKING)
                 } else handoff?.let { q ->
                     handoff = null
@@ -484,7 +485,7 @@ class VoiceSession(private val app: SariApp) {
             }
             is LiveProtocol.Event.InputText -> {
                 if (introChip != null) return
-                discardTurn = false
+                discardTurn = false; quietUntil = 0L
                 if (asstBuf.isNotEmpty()) commitAssistant()
                 userBuf.append(e.text)
                 // Calan medya icin aninda komut (durdur/devam/sonraki)
@@ -509,10 +510,12 @@ class VoiceSession(private val app: SariApp) {
                     else if (!app.canUse(target)) { app.tools.premiumPrompt.value = target }
                     else app.tools.askSwitch(target, null)
                 }
-                if (Narration.isRequest(userBuf.toString())) {
+                // DEDE: hikayeyi (kisa/uzun) metin modeli hizlica yazar, sohbete duser, uygulama karakter sesleriyle parca parca okutur
+                if (app.chips.active.value.id == "dede" && storyJob == null && introChip == null && Narration.isStory(userBuf.toString())) {
                     narrating = true; continuations = 0; app.ambience.storyHint(userBuf.toString())
-                    // DEDE: hikayeyi metin modeli yazar, uygulama karakter sesleriyle parca parca okutur
-                    if (app.chips.active.value.id == "dede" && storyJob == null && introChip == null) { discardTurn = true; player.flush(); startStory() }
+                    discardTurn = true; player.flush(); startStory()
+                } else if (Narration.isRequest(userBuf.toString())) {
+                    narrating = true; continuations = 0; app.ambience.storyHint(userBuf.toString())
                 }
                 app.tools.lastUserUtterance = userBuf.toString()
                 app.tools.lastUserUtteranceAt = System.currentTimeMillis()
@@ -523,6 +526,7 @@ class VoiceSession(private val app: SariApp) {
                 thinkJob?.cancel(); endJob?.cancel(); lastModelAt = System.currentTimeMillis()
                 if (userBuf.isNotEmpty()) commitUser()
                 if (discardTurn) return
+                if (System.currentTimeMillis() < quietUntil && storyJob == null) return
                 if (gate == false) return
                 if (!gateAllows()) { if (gate == null) held += e.pcm; return }
                 if (_state.value != LiveState.SPEAKING) { setState(LiveState.SPEAKING); app.sfx.tick(); duckOthers(true) }
@@ -530,6 +534,7 @@ class VoiceSession(private val app: SariApp) {
             }
             is LiveProtocol.Event.OutputText -> {
                 endJob?.cancel(); lastModelAt = System.currentTimeMillis()
+                if (System.currentTimeMillis() < quietUntil && storyJob == null) return
                 if (userBuf.isNotEmpty()) commitUser()
                 asstBuf.append(e.text)
                 if (narrating && asstBuf.length in 40..400) app.ambience.storyHint(asstBuf.toString())
@@ -564,6 +569,8 @@ class VoiceSession(private val app: SariApp) {
             }
             LiveProtocol.Event.TurnComplete -> {
                 discardTurn = false
+                // Selamdan sonra kullanici konusmadan gelen ikinci selam/ek cevap duyulmaz (DELİ'nin iki kez selamlamasi)
+                if (greeting) { greeting = false; quietUntil = System.currentTimeMillis() + 6000 }
                 storyTurnStart?.let { if (!it.isCompleted) { it.complete(Unit); commitUser(); asstBuf.clear(); return } }
                 storyTurn?.let { if (!it.isCompleted) { storySaid = asstBuf.toString(); it.complete(Unit); commitAssistant(); return } }
                 if (introChip != null) {
@@ -635,6 +642,8 @@ class VoiceSession(private val app: SariApp) {
 
     /** Gecis/giris sesi bitene kadar bekler, sonra karakter konusur. */
     @Volatile var introUntil = 0L
+    @Volatile private var greeting = false
+    @Volatile private var quietUntil = 0L
     private fun afterIntro(block: () -> Unit) {
         val since = lastSwitchAt
         app.scope.launch {
@@ -680,9 +689,9 @@ class VoiceSession(private val app: SariApp) {
                 // Hikaye metni en fazla ~20 sn beklenir (aramali 12 sn, aramasiz 10 sn); gelmezse DEDE hikayeyi kendisi anlatir.
                 // Boylece fon acilip hikaye baslamadan beklenen "takilma" olmaz.
                 val gen = app.scope.async(Dispatchers.IO) {
+                    // Hizli: internet aramasi yok, tek istek; uzun hikayede bile ~10-25 sn
                     val turn = listOf(com.erhanyaman.sari.ai.GeminiClient.Turn("user", "Hikâyeyi yaz."))
-                    kotlinx.coroutines.withTimeoutOrNull(12_000) { runCatching { app.gemini.generate(Story.prompt(request, told.takeLast(40)), turn, useSearch = true, temperature = 1.0).text }.getOrNull() }
-                        ?: kotlinx.coroutines.withTimeoutOrNull(10_000) { runCatching { app.gemini.generate(Story.prompt(request, told.takeLast(40)), turn, temperature = 1.0).text }.getOrNull() }
+                    kotlinx.coroutines.withTimeoutOrNull(30_000) { runCatching { app.gemini.generate(Story.prompt(request, told.takeLast(40)), turn, temperature = 1.0).text }.getOrNull() }
                 }
                 narrating = true
                 // Fon muzigi hikayenin basinda hemen acilir (yoneticinin bu karaktere verdigi fonlar; varsayilan %10)
@@ -711,6 +720,11 @@ class VoiceSession(private val app: SariApp) {
                     return@launch
                 }
                 app.settings.raw.edit().putString("told_stories", (told + script.title).takeLast(60).joinToString("|")).apply()
+                // Hikayenin tamami once sohbete yazilir, sonra DEDE okur (okunan parcalar tekrar kaydedilmez)
+                val full = "📖 " + script.title + "\n\n" + script.parts.filter { it.text.isNotBlank() }.joinToString("\n") { if (it.voice == "anlatici") it.text else "— " + it.text }
+                app.scope.launch(Dispatchers.IO) { app.db.dao().insertMessage(ChatMessage(role = "sari", text = full, chipId = currentChip().id)) }
+                _lines.value = (_lines.value + Line(false, full)).takeLast(40)
+                storyReading = true
                 if (!fonOn) Story.ambience(script.bg)?.let { app.ambience.play(it) }
                 app.logger.log("canli", "Hikâye: ${script.title} (${script.parts.size} parça, fon ${script.bg})")
                 for (p in script.parts) {
@@ -724,7 +738,7 @@ class VoiceSession(private val app: SariApp) {
             } catch (e: kotlinx.coroutines.CancellationException) { app.music.stopBackground(); throw e
             } catch (e: Exception) { app.logger.log("canli", "Hikâye hatası: ${e.message}")
             } finally {
-                storyTurn = null; storyTurnStart = null; narrating = false; storyFreeMode = false; storyPartText = null
+                storyTurn = null; storyTurnStart = null; narrating = false; storyFreeMode = false; storyPartText = null; storyReading = false
                 if (storyJob === kotlin.coroutines.coroutineContext[Job]) storyJob = null
                 lastReplyEnd = System.currentTimeMillis()
             }
@@ -796,7 +810,9 @@ class VoiceSession(private val app: SariApp) {
         userBuf.clear(); liveLineId = 0L
     }
 
+    @Volatile private var storyReading = false
     private fun commitAssistant() {
+        if (storyReading) { asstBuf.clear(); liveLineId = 0L; return } // hikaye metni zaten sohbette
         val t = Spelling.display(asstBuf.toString().trim())
         val cid = currentChip().id
         if (t.isNotEmpty() && gate != false) app.scope.launch(Dispatchers.IO) { app.db.dao().insertMessage(ChatMessage(role = "sari", text = t, chipId = cid)) }

@@ -123,6 +123,8 @@ class Settings(context: Context) {
     // Net algilama: varsayilan ham ses (PC surumu gibi); yapay yukseltme ve gurultu kapisi kelime uclarini kesiyordu
     var micGain: Float get() = p.getFloat("mic_gain3", 1.0f); set(v) { p.edit().putFloat("mic_gain3", v).apply(); bump() }
     /** Karakter gecis / giris seslerinin seviyesi (0..1). */
+    /** Ozel gunlerde uygulama acilirken kisa muzik. */
+    var openingMusic: Boolean get() = b("opening_music", true); set(v) = setB("opening_music", v)
     var introVolume: Float get() = p.getFloat("intro_volume", 1f); set(v) { p.edit().putFloat("intro_volume", v).apply(); bump() }
     var noiseGate: Boolean get() = b("noise_gate2", false); set(v) = setB("noise_gate2", v)
     var startupGreeting: Boolean get() = b("startup_greet", true); set(v) = setB("startup_greet", v)

@@ -181,7 +181,13 @@ class Admin(context: Context) {
     suspend fun store(): Store.Config = withContext(Dispatchers.IO) { Store.parse(gh.read("config.json").text) }
     suspend fun saveStore(c: Store.Config) = withContext(Dispatchers.IO) {
         needGitHub("Mağaza ayarlarını yayınlamak")
-        gh.update("config.json", "Mağaza ve WhatsApp ayarları") { Store.toJson(c) }
+        gh.update("config.json", "Mağaza ve WhatsApp ayarları") { Store.merge(it, Store.toJson(c)) }
+    }
+    suspend fun opening(): Store.Opening = withContext(Dispatchers.IO) { Store.parseOpening(gh.read("config.json").text) }
+    suspend fun saveOpening(op: Store.Opening) = withContext(Dispatchers.IO) {
+        needGitHub("Açılış müziklerini yayınlamak")
+        op.items.forEach { require(Store.validDate(it.from) && Store.validDate(it.to)) { "${it.name}: tarih AA-GG ya da YYYY-AA-GG olmalı (örn. 12-24)." } }
+        gh.update("config.json", "Özel gün açılış müzikleri") { Store.merge(it, JSONObject().put("opening", Store.openingJson(op)).toString()) }
     }
 
     /** Kullanim kayitlari: ntfy'den yenileri alinir ve cihazda kalici tutulur (12 saatten eski kayitlar kaybolmasin). */

@@ -11,6 +11,13 @@ object Narration {
 
     private val STORY = listOf("hikaye", "masal", "kissa", "destan", "fikra", "efsane", "roman")
 
+    /** DEDE hikaye istegi (kisa/uzun fark etmez): "hikaye/masal anlat". */
+    fun isStory(text: String): Boolean {
+        val n = TurkishText.normalize(text)
+        val tell = Regex("\\b(anlat\\w*|oku|okur musun|okuyabilir misin)\\b").containsMatchIn(n)
+        return tell && STORY.any { n.contains(it) }
+    }
+
     /** Yalnizca acik uzun anlatim istegi: "... hikaye/masal anlat", "uzun anlat", "detayli anlat". */
     fun isRequest(text: String): Boolean {
         val n = TurkishText.normalize(text)
