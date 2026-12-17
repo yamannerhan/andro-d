@@ -85,6 +85,11 @@ class Settings(context: Context) {
     var expertRouting: Boolean get() = b("routing", true); set(v) = setB("routing", v)
     var switchWithoutAsking: Boolean get() = b("switch_noask", false); set(v) = setB("switch_noask", v)
     var accent: Long get() = p.getLong("accent2", 0xFF38BDF8); set(v) { p.edit().putLong("accent2", v).apply(); bump() }
+    /** Karaktere ozel ses tonu ve hiz carpani (1 = karakterin varsayilani). */
+    fun chipPitch(id: String) = f("cp_$id", 1f)
+    fun chipSpeed(id: String) = f("cs_$id", 1f)
+    fun setChipPitch(id: String, v: Float) = setF("cp_$id", v)
+    fun setChipSpeed(id: String, v: Float) = setF("cs_$id", v)
     var voicePitchAdj: Float get() = f("pitch_adj", 1f); set(v) = setF("pitch_adj", v)
     var voiceSpeedAdj: Float get() = f("speed_adj", 1f); set(v) = setF("speed_adj", v)
     var shareTrackersWithAi: Boolean get() = b("share_trackers", false); set(v) = setB("share_trackers", v)

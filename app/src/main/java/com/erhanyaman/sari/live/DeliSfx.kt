@@ -11,7 +11,7 @@ import kotlin.math.sin
  */
 object DeliSfx {
     val KINDS = listOf("korna", "tren", "kahkaha", "aglama", "islik", "boing", "sasirma", "robot", "uzayli", "fren", "davul",
-        "kikirdama", "kayak", "korku", "ciglik", "kosma", "oturma", "gegirme", "alkis", "horlama", "oksuruk", "kapi", "zil", "patlama", "sihir", "radyo")
+        "kikirdama", "kayak", "korku", "ciglik", "kosma", "oturma", "gegirme", "alkis", "horlama", "oksuruk", "kapi", "zil", "patlama", "sihir", "radyo", "osurma")
     private const val R = 24000
     private val cache = HashMap<String, ByteArray>()
 
@@ -39,7 +39,7 @@ object DeliSfx {
     private fun synth(k: String): FloatArray {
         val len = when (k) { "korna" -> 0.9; "tren" -> 1.8; "kahkaha" -> 1.6; "aglama" -> 1.7; "islik" -> 1.1; "boing" -> 0.8; "sasirma" -> 0.6
             "robot" -> 1.2; "uzayli" -> 1.4; "fren" -> 1.1; "kikirdama" -> 1.2; "kayak" -> 1.0; "korku" -> 2.0; "ciglik" -> 1.1; "kosma" -> 1.6
-            "oturma" -> 0.7; "gegirme" -> 0.9; "alkis" -> 2.0; "horlama" -> 2.4; "oksuruk" -> 0.9; "kapi" -> 1.4; "zil" -> 1.2; "patlama" -> 1.4; "sihir" -> 1.2; "radyo" -> 1.6; else -> 1.0 }
+            "oturma" -> 0.7; "gegirme" -> 0.9; "alkis" -> 2.0; "horlama" -> 2.4; "oksuruk" -> 0.9; "kapi" -> 1.4; "zil" -> 1.2; "patlama" -> 1.4; "sihir" -> 1.2; "radyo" -> 1.6; "osurma" -> 1.1; else -> 1.0 }
         val n = (len * R).toInt()
         val out = FloatArray(n)
         var ph = 0.0; var ph2 = 0.0
@@ -95,6 +95,10 @@ object DeliSfx {
                 "oturma" -> { val d = t - 0.05; v = if (d > 0) sin(2 * PI * 70 * d) * exp(-d * 9) + noise() * exp(-d * 25) * 0.5 else 0.0 }
                 "gegirme" -> { val f = 95.0 - 25 * t / len + 12 * sin(2 * PI * 23 * t); ph += 2 * PI * f / R
                     v = ((ph / (2 * PI)) % 1.0 * 2 - 1) * (0.7 + 0.3 * noise()) * e }
+                "osurma" -> { // titresimli, inen perdeli komik "pırt"
+                    val f = 120.0 - 50 * t / len + 25 * sin(2 * PI * 31 * t) + 15 * sin(2 * PI * 7 * t); ph += 2 * PI * f / R
+                    lp = lp * 0.7f + noise() * 0.3f
+                    v = (((ph / (2 * PI)) % 1.0 * 2 - 1) * 0.6 + lp * 0.8) * (if (t < 0.03) t / 0.03 else 1.0) * (1 - t / len).coerceAtLeast(0.0) * e }
                 "alkis" -> { var c = 0.0; for (j in 0 until 6) { val p = (t * (5.3 + j * 0.7) + j * 0.17) % 1.0; c += noise() * exp(-p * 40) }; v = c * 0.4 * e }
                 "horlama" -> { val br = (t / 1.2) % 1.0; lp = lp * 0.8f + noise() * 0.2f
                     v = (lp * 3 + sin(2 * PI * 70 * t) * 0.4) * sin(PI * br).coerceAtLeast(0.0) * (if (br < 0.6) 1.0 else 0.2) * e }

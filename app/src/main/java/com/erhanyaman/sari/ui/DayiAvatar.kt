@@ -136,23 +136,25 @@ private fun DrawScope.drawRig(p: Map<String, ImageBitmap>, t: Float, level: Floa
             val g = (t * 0.85f).toInt() // konusurken jest degistirme ritmi
             // Acilar: pozitif = disari/yukari (omuz), dirsekte negatif = on kol iceri kivrilir
             val (lA, lF, lHand) = when {
-                mood == DayiMood.KIZGIN -> Triple(12f, -25f, "handfist")
-                mood == DayiMood.SASKIN -> Triple(40f, 20f, "handopen")              // eller iki yana acilir
-                mood == DayiMood.GULME -> Triple(-8f, -55f, "handopen")              // karnini tutar
-                speaking && g % 3 == 1 -> Triple(25f, -40f, "handopen")
+                mood == DayiMood.KIZGIN -> Triple(10f, -20f, "handfist")              // eli belinde
+                mood == DayiMood.SASKIN -> Triple(18f, 10f, "handopen")              // eller iki yana
+                mood == DayiMood.GULME -> Triple(-5f, -40f, "handopen")              // karnini tutar
+                speaking && g % 3 == 1 -> Triple(20f, -35f, "handopen")
                 else -> Triple(3f + sin(t * 1.3f) * 3f, 0f, "handopen")
             }
             val (rA, rF, rHand) = when {
-                mood == DayiMood.KIZGIN -> Triple(25f, -70f + sin(t * 14f) * 12f, "handpoint") // parmak sallar
-                mood == DayiMood.SASKIN -> Triple(40f, 20f, "handopen")
-                mood == DayiMood.GULME -> Triple(-8f, -55f, "handfist")
-                speaking && g % 3 != 2 -> Triple(20f + sin(t * 5f) * 6f, -50f + sin(t * 6f) * 15f, "handpoint")
+                mood == DayiMood.KIZGIN -> Triple(30f, -45f + sin(t * 14f) * 10f, "handpoint") // parmak sallar
+                mood == DayiMood.SASKIN -> Triple(18f, 10f, "handopen")
+                mood == DayiMood.GULME -> Triple(-5f, -40f, "handfist")
+                speaking && g % 3 != 2 -> Triple(18f + sin(t * 5f) * 5f, -45f + sin(t * 6f) * 12f, "handpoint")
                 else -> Triple(3f + sin(t * 1.3f) * 3f, 0f, "handfist")
             }
+            img(p["torso"], cx, 470f)
+            // On kol + el govdenin onunde, kol ust parcasi (yen) en ustte: dirsek eklemi yenin icinde kalir, ayrik gorunmez
             arm(p, cx - 150f, 372f, lA, lF, lHand, left = true)
             arm(p, cx + 150f, 372f, rA, rF, rHand, left = false)
-            img(p["torso"], cx, 470f)
-            img(p["sleevel"], cx - 150f, 420f); img(p["sleever"], cx + 150f, 420f)
+            sleeve(p, cx - 150f, 372f, lA, left = true)
+            sleeve(p, cx + 150f, 372f, rA, left = false)
 
             // --- Bas (konusurken sallanir, saskinken geri ceker)
             val tilt = sin(t * 1.1f) * 3f + (if (speaking) sin(t * 4.3f) * 4f * talk else 0f) + (if (mood == DayiMood.KIZGIN) sin(t * 9f) * 3f else 0f)
@@ -188,6 +190,12 @@ private fun DrawScope.face(p: Map<String, ImageBitmap>, cx: Float, mood: Int, mo
         else -> { img(p["eyel_acik"], hx + 105, hy + 162); img(p["eyer_acik"], hx + 200, hy + 162) }
     }
     img(p[mouth], hx + 165, hy + 242, 0.92f)
+}
+
+/** Kol ust parcasi (yen) omuzla birlikte doner. */
+private fun DrawScope.sleeve(p: Map<String, ImageBitmap>, sx: Float, sy: Float, shoulder: Float, left: Boolean) {
+    val sgn = if (left) -1f else 1f
+    rotate(shoulder * sgn * -1f, Offset(sx, sy)) { img(p[if (left) "sleevel" else "sleever"], sx, sy + 48f) }
 }
 
 /** Omuzdan donen kol: kol ust parcasi omuzda, on kol dirsekte, el bilekte. Aci derece. */

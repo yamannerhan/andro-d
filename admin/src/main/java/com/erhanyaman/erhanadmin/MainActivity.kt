@@ -696,7 +696,7 @@ private fun SoundManager(admin: Admin, fixedChip: String?) {
     var msg by remember { mutableStateOf("") }
     var chip by remember { mutableIntStateOf(0) }
     var kind by remember { mutableIntStateOf(0) } // 0 efekt, 1 giris sesi, 2 fon muzigi, 3 acilis muzigi
-    val moods = listOf("Genel", "Komedi", "Duygusal", "Hüzün", "Sevinç", "Korku", "Heyecan", "Şaşkınlık", "Romantik", "Gerilim", "Alkış", "Geçiş")
+    val moods = listOf("Genel", "Gülme", "Ağlama", "Laf sokma", "Kızgın", "Geğirme", "Osurma", "Selam", "Komedi", "Duygusal", "Hüzün", "Sevinç", "Korku", "Heyecan", "Şaşkınlık", "Romantik", "Gerilim", "Alkış", "Geçiş")
     var mood by remember { mutableIntStateOf(0) }
     var label by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }

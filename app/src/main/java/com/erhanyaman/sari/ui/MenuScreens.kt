@@ -1,6 +1,7 @@
 package com.erhanyaman.sari.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -398,5 +399,27 @@ fun VoiceTuning(vm: MainViewModel) {
         Body("Hız: ${"%.2f".format(sp)}×")
         GoldSlider(sp, { s.voiceSpeedAdj = it }, Modifier.fillMaxWidth(), 0.75f..1.3f)
         Hint("Her karakterin kendi sesi ve tonu vardır (DEDE daha kalın ve yavaş, YARAMAZ daha ince). Buradaki ayar hepsine çarpan olarak uygulanır; yeni konuşmada etkin olur.")
+    }
+    SectionLabel("Karaktere özel ses tonu")
+    Panel {
+        val chips by vm.app.chips.chips.collectAsState()
+        var sel by remember { androidx.compose.runtime.mutableStateOf(vm.app.chips.active.value.id) }
+        Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            chips.forEach { c ->
+                Text(c.name, color = if (c.id == sel) Color.Black else Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(if (c.id == sel) Color(c.color) else Color(0x22FFFFFF)).clickable { sel = c.id }.padding(horizontal = 10.dp, vertical = 6.dp))
+            }
+        }
+        val cp = remember(tick, sel) { s.chipPitch(sel) }
+        val cs = remember(tick, sel) { s.chipSpeed(sel) }
+        Body("Ton (kalın ◀ ▶ ince): ${"%.2f".format(cp)}×")
+        GoldSlider(cp, { s.setChipPitch(sel, it) }, Modifier.fillMaxWidth(), 0.7f..1.4f)
+        Body("Hız: ${"%.2f".format(cs)}×")
+        GoldSlider(cs, { s.setChipSpeed(sel, it) }, Modifier.fillMaxWidth(), 0.75f..1.3f)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            androidx.compose.material3.Button(onClick = { chips.firstOrNull { it.id == sel }?.let { vm.app.voice.previewVoice(it) } }) { Text("▶ Önizle") }
+            androidx.compose.material3.TextButton(onClick = { s.setChipPitch(sel, 1f); s.setChipSpeed(sel, 1f) }) { Text("Sıfırla") }
+        }
+        Hint("Yalnızca seçtiğin karaktere uygulanır. Önizle'ye basınca karakter kendi sesiyle kısa bir cümle söyler.")
     }
 }

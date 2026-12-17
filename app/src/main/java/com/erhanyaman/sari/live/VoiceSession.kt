@@ -188,6 +188,13 @@ class VoiceSession(private val app: SariApp) {
 
     /** Premium karakterin tanitimini dinlet (uyelik gerekmez): kendini tanitir, sonra oturum kapanir. */
     fun startIntro(chip: Chip) = oneShot(chip, null, "Kendini tanıt.")
+    /** Ses tonu onizleme: secilen karakter kendi sesiyle tek kisa cumle soyler (acik konusmada aninda uygulanir). */
+    fun previewVoice(chip: Chip) {
+        if (active && client.setupDone && currentChip().id == chip.id) {
+            player.setVoiceParams(chip.pitch * app.settings.voicePitchAdj * app.settings.chipPitch(chip.id), chip.speed * app.settings.voiceSpeedAdj * app.settings.chipSpeed(chip.id))
+            app.scope.launch { client.send(LiveProtocol.text("[Sistem: Ses denemesi: kendi tarzınla tek kısa cümle söyle.]")) }
+        } else oneShot(chip, null, "Ses denemesi: kendi tarzınla tek kısa cümle söyle.")
+    }
 
     /** Tek seferlik konusma (tanitim, karsilama, duyuru): mikrofon acilmaz, konusma bitince kapanir. */
     fun oneShot(chip: Chip, system: String?, message: String) {
@@ -220,7 +227,7 @@ class VoiceSession(private val app: SariApp) {
         val m = Universe.VOICE_STYLES[style] ?: return false
         voiceStyle = style
         val c = app.chips.active.value
-        player.enqueueParams(c.pitch * app.settings.voicePitchAdj * m.first, c.speed * app.settings.voiceSpeedAdj * m.second)
+        player.enqueueParams(c.pitch * app.settings.voicePitchAdj * app.settings.chipPitch(c.id) * m.first, c.speed * app.settings.voiceSpeedAdj * app.settings.chipSpeed(c.id) * m.second)
         return true
     }
 
@@ -349,7 +356,7 @@ class VoiceSession(private val app: SariApp) {
             val setup = LiveProtocol.setup(currentModel, chip.voice, system, if (introChip != null) null else tools, resumeHandle,
                 searchEnabled && r == null && introChip == null, vad = vadEnabled)
             player.volume = if (_soundOn.value) 1f else 0f
-            voiceStyle = "normal"; player.setVoiceParams(chip.pitch * app.settings.voicePitchAdj, chip.speed * app.settings.voiceSpeedAdj)
+            voiceStyle = "normal"; player.setVoiceParams(chip.pitch * app.settings.voicePitchAdj * app.settings.chipPitch(chip.id), chip.speed * app.settings.voiceSpeedAdj * app.settings.chipSpeed(chip.id))
             player.start()
             client.connect(key, setup)
         }
@@ -395,7 +402,7 @@ class VoiceSession(private val app: SariApp) {
             appendLine("EKRAN VE AYAR: \"Bu ekranda ne var\" denirse ekrana_bak ile oku, kısaca ne olduğunu anlat ve kullanıcıya ne yapabileceğini söyleyerek yönlendir. \"Şuna tıkla\" denirse dokun (görünmüyorsa bul_ve_ac). EROAİ'nin kendi ayarları için uygulama_ayari, sayfaları için sayfa_ac; hava için hava_durumu; \"telefonu kilitle\" için ekrani_kilitle; \"kilidi aç\" için kilidi_ac kullan.")
             appendLine(Universe.deliAwareness(chip.id))
             Universe.voiceActing(chip.id)?.let { appendLine(it) }
-            if (chip.id == "dayi" && app.settings.deliSfx) appendLine("EFEKT: DAYI olarak arada bir (her cevapta değil) uygun anda 'efekt' aracıyla gegirme, kahkaha, sasirma veya horlama sesi çal; aynı sesi art arda kullanma.")
+            if (chip.id == "dayi" && app.settings.deliSfx) appendLine("EFEKT: DAYI olarak arada bir (her cevapta değil) uygun anda 'efekt' aracıyla gegirme, osurma, kahkaha, sasirma veya horlama sesi çal (osurmayı çok seyrek ve komik anda); aynı sesi art arda kullanma.")
             if (chip.id == "deli" && app.settings.deliSfx) appendLine("EFEKT SIKLIĞI: DELİ olarak HER cevabında en az bir ses kullan (efekt veya deli_ses), komik anlarda iki üç tane; araçlar arka planda çalışır, konuşmanı durdurma. Aynı sesi art arda kullanma.")
             if (FonRules.allowed(chip) && com.erhanyaman.sari.data.Sounds.fons(app, chip.id).isNotEmpty()) appendLine("FON MÜZİĞİ: Hikâye, oyun, eğlence veya duygulu anlarda fon_muzigi ile yöneticinin sana verdiği fonlardan uygun olanı kısık sesle aç; konu bitince ya da kullanıcı isteyince kapat.")
             appendLine("KARAKTER GEÇİŞİ: Kullanıcı başka karaktere geçmek isterse karakter_degistir'i çağır ve yalnızca \"X'e geçeyim mi?\" diye sor; kullanıcı evet demeden geçiş olmaz.")
@@ -877,7 +884,7 @@ class VoiceSession(private val app: SariApp) {
     /** Ses degistirici: ton/hiz anlik uygulanir. */
     fun refreshVoiceParams() {
         val c = currentChip()
-        voiceStyle = "normal"; player.setVoiceParams(c.pitch * app.settings.voicePitchAdj, c.speed * app.settings.voiceSpeedAdj)
+        voiceStyle = "normal"; player.setVoiceParams(c.pitch * app.settings.voicePitchAdj * app.settings.chipPitch(c.id), c.speed * app.settings.voiceSpeedAdj * app.settings.chipSpeed(c.id))
     }
 
     // ------------------------------------------------------------------ kapanma / yeniden baglanma
