@@ -26,6 +26,6 @@ class DeviceBindTest {
         s = Registry.removeSound(s, "y_davul_1"); assertEquals(0, Registry.sounds(s).size)
         val signed = org.json.JSONObject(Push.sign(ByteArray(32), "i", 1, "t", "b", "", "DEV1", "SARI-K"))
         assertEquals("SARI-K", signed.getString("key"))
-        assertEquals("fm", Crypto.CHIPS.last())
+        assertEquals("dayi", Crypto.CHIPS.last())
     }
 }
