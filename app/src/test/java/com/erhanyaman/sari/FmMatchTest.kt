@@ -39,7 +39,7 @@ class FmMatchTest {
     }
 
     @Test fun fmCharacter() {
-        val fm = ChipDefaults.ALL.last()
+        val fm = ChipDefaults.FM
         assertEquals("fm", fm.id); assertFalse(fm.exclusive)
     }
 }
@@ -82,7 +82,7 @@ class Release39Test {
         assertTrue(com.erhanyaman.sari.data.PushCodec.canonical(o).endsWith("\nkey:SARI-XYZ"))
         val old = org.json.JSONObject().put("id", "a").put("time", 1).put("title", "t").put("body", "b").put("chip", "").put("to", "")
         assertEquals("a\n1\nt\nb\n\n", com.erhanyaman.sari.data.PushCodec.canonical(old))
-        assertEquals("fm", com.erhanyaman.sari.license.PassCodec.CHIPS.last())
+        assertEquals("dayi", com.erhanyaman.sari.license.PassCodec.CHIPS.last())
     }
 }
 

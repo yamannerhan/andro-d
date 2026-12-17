@@ -395,6 +395,7 @@ class VoiceSession(private val app: SariApp) {
             appendLine("EKRAN VE AYAR: \"Bu ekranda ne var\" denirse ekrana_bak ile oku, kısaca ne olduğunu anlat ve kullanıcıya ne yapabileceğini söyleyerek yönlendir. \"Şuna tıkla\" denirse dokun (görünmüyorsa bul_ve_ac). EROAİ'nin kendi ayarları için uygulama_ayari, sayfaları için sayfa_ac; hava için hava_durumu; \"telefonu kilitle\" için ekrani_kilitle; \"kilidi aç\" için kilidi_ac kullan.")
             appendLine(Universe.deliAwareness(chip.id))
             Universe.voiceActing(chip.id)?.let { appendLine(it) }
+            if (chip.id == "dayi" && app.settings.deliSfx) appendLine("EFEKT: DAYI olarak arada bir (her cevapta değil) uygun anda 'efekt' aracıyla gegirme, kahkaha, sasirma veya horlama sesi çal; aynı sesi art arda kullanma.")
             if (chip.id == "deli" && app.settings.deliSfx) appendLine("EFEKT SIKLIĞI: DELİ olarak HER cevabında en az bir ses kullan (efekt veya deli_ses), komik anlarda iki üç tane; araçlar arka planda çalışır, konuşmanı durdurma. Aynı sesi art arda kullanma.")
             if (FonRules.allowed(chip) && com.erhanyaman.sari.data.Sounds.fons(app, chip.id).isNotEmpty()) appendLine("FON MÜZİĞİ: Hikâye, oyun, eğlence veya duygulu anlarda fon_muzigi ile yöneticinin sana verdiği fonlardan uygun olanı kısık sesle aç; konu bitince ya da kullanıcı isteyince kapat.")
             appendLine("KARAKTER GEÇİŞİ: Kullanıcı başka karaktere geçmek isterse karakter_degistir'i çağır ve yalnızca \"X'e geçeyim mi?\" diye sor; kullanıcı evet demeden geçiş olmaz.")
@@ -537,6 +538,7 @@ class VoiceSession(private val app: SariApp) {
                 if (System.currentTimeMillis() < quietUntil && storyJob == null) return
                 if (userBuf.isNotEmpty()) commitUser()
                 asstBuf.append(e.text)
+                spoken.value = asstBuf.toString()
                 if (narrating && asstBuf.length in 40..400) app.ambience.storyHint(asstBuf.toString())
                 if (gate != false && !discardTurn) showLive(false, asstBuf.toString())
             }
@@ -649,6 +651,8 @@ class VoiceSession(private val app: SariApp) {
             client.send(LiveProtocol.text("[Sistem: Kullanıcı az önce SEVİYE $level'e yükseldi ve ${level * 10} elmas ödül kazandı! Kendi tarzınla TEK coşkulu cümleyle tebrik et.]"))
         }
     }
+    /** Karakterin su an soyledigi cevabin yazisi (DAYI'nin agiz ve mimikleri icin). */
+    val spoken = kotlinx.coroutines.flow.MutableStateFlow("")
     @Volatile var introUntil = 0L
     @Volatile private var greeting = false
     @Volatile private var quietUntil = 0L

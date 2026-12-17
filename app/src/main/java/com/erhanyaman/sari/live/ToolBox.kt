@@ -160,7 +160,7 @@ class ToolBox(private val app: SariApp) {
                 mapOf("not" to ("STRING" to "Kısa ilerleme notu"), "olcumler" to ("STRING" to "İsteğe bağlı sayısal ölçümler, örn. kilo=82.5, bel=90")), listOf("not")))
             .put(fn("ilerleme_oku", "Kullanıcının bu karakterdeki ilerleme geçmişini ve aylık karşılaştırmasını getirir."))
             .put(fn("karakter_degistir", "Kullanıcı başka bir karaktere/sese geçmek istediğinde (\"Dede'ye geç\", \"LİNA'yı tak\") çağır; uygulama önce kullanıcıdan sesli onay ister, sen yalnızca \"X'e geçeyim mi?\" diye sor.",
-                mapOf("karakter" to ("STRING" to "Karakter kimliği: erhan, lina, dede, doktor, diyetisyen, sporcu, ogretmen, avukat, falci, cocuk, teknoloji, uzman, furkan, deli, fm")), listOf("karakter")))
+                mapOf("karakter" to ("STRING" to "Karakter kimliği: erhan, lina, dede, doktor, diyetisyen, sporcu, ogretmen, avukat, falci, cocuk, teknoloji, uzman, furkan, deli, fm, dayi")), listOf("karakter")))
             .put(fn("efekt", "Ses efekti çalar (DELİ karakteri için). Konuşmanın arasına sıraya girer.", mapOf("tur" to ("STRING" to "Efekt türü")), listOf("tur"),
                 mapOf("tur" to DeliSfx.KINDS)))
             .put(fn("radyo", "ERO FM: uygulamanın içinde gerçek internet radyosu çalar. Ruh haline, türe veya kanal adına göre kanal bulur; sesi açar/kısar, durdurur, sonraki kanala geçer, kapatır.",

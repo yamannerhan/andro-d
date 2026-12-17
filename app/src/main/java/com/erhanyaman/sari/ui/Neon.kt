@@ -133,6 +133,7 @@ fun portraitRes(id: String): Int? = when (id) {
     "furkan" -> R.drawable.emblem_furkan
     "deli" -> R.drawable.emblem_deli
     "fm" -> R.drawable.emblem_fm
+    "dayi" -> R.drawable.emblem_dayi
     else -> null
 }
 

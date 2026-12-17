@@ -13,8 +13,8 @@ import java.security.SecureRandom
  */
 object Crypto {
     val PLANS = linkedMapOf("gunluk" to 1, "haftalik" to 2, "yillik" to 3, "sinirsiz" to 4)
-    val CHIPS = listOf("*", "erhan", "lina", "dede", "doktor", "diyetisyen", "sporcu", "ogretmen", "avukat", "falci", "cocuk", "teknoloji", "uzman", "furkan", "deli", "fm")
-    val CHIP_NAMES = listOf("Tüm karakterler", "ERHAN", "LİNA", "DEDE", "DOKTOR", "DİYETİSYEN", "SPORCU", "ÖĞRETMEN", "AVUKAT", "FALCI", "YARAMAZ ÇOCUK", "TEKNOLOJİ", "UZMAN", "FURKAN", "DELİ", "ERO FM")
+    val CHIPS = listOf("*", "erhan", "lina", "dede", "doktor", "diyetisyen", "sporcu", "ogretmen", "avukat", "falci", "cocuk", "teknoloji", "uzman", "furkan", "deli", "fm", "dayi")
+    val CHIP_NAMES = listOf("Tüm karakterler", "ERHAN", "LİNA", "DEDE", "DOKTOR", "DİYETİSYEN", "SPORCU", "ÖĞRETMEN", "AVUKAT", "FALCI", "YARAMAZ ÇOCUK", "TEKNOLOJİ", "UZMAN", "FURKAN", "DELİ", "ERO FM", "DAYI")
     val UNITS = linkedMapOf(1 to "Saatlik", 2 to "Günlük", 3 to "Haftalık", 4 to "Aylık", 5 to "Yıllık", 6 to "Sınırsız")
     private val rnd = SecureRandom()
 
