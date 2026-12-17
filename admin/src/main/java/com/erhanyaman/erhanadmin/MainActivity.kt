@@ -122,7 +122,8 @@ private fun UpdateBanner() {
     val scope = rememberCoroutineScope()
     val prefs = remember { ctx.getSharedPreferences("admin_update", android.content.Context.MODE_PRIVATE) }
     var skipped by remember { mutableIntStateOf(prefs.getInt("skip", 0)) }
-    LaunchedEffect(Unit) { rel = runCatching { up.latest() }.getOrNull() }
+    // Acilista ve sonra her 2 dakikada bir yeni surum kontrolu (uygulama acik kalsa da guncelleme gorunur)
+    LaunchedEffect(Unit) { while (true) { runCatching { up.latest() }.getOrNull()?.let { rel = it }; kotlinx.coroutines.delay(120_000) } }
     val r = rel ?: return
     if (r.versionCode <= skipped && state.isBlank()) {
         Text("Yeni sürüm ${r.version} hazır · Güncellemek için dokun", color = Dim, fontSize = 12.sp,

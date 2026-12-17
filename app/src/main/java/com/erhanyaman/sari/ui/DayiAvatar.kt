@@ -198,14 +198,18 @@ private fun DrawScope.sleeve(p: Map<String, ImageBitmap>, sx: Float, sy: Float, 
     rotate(shoulder * sgn * -1f, Offset(sx, sy)) { img(p[if (left) "sleevel" else "sleever"], sx, sy + 48f) }
 }
 
-/** Omuzdan donen kol: kol ust parcasi omuzda, on kol dirsekte, el bilekte. Aci derece. */
+/** Omuzdan donen kol: on kolun ust ucu (manset) yenin agzina girer, el bilekten on kolun altina takilir; hepsi tek parca doner. */
 private fun DrawScope.arm(p: Map<String, ImageBitmap>, sx: Float, sy: Float, shoulder: Float, elbow: Float, hand: String, left: Boolean) {
     val sgn = if (left) -1f else 1f
     rotate(shoulder * sgn * -1f, Offset(sx, sy)) {
-        val ex = sx + sgn * 18f; val ey = sy + 110f
+        val ex = sx + sgn * 12f; val ey = sy + 92f // dirsek: yenin agzinda
         rotate(elbow * sgn * -1f, Offset(ex, ey)) {
-            img(p[if (left) "forel" else "forer"], ex, ey + 38f)
-            img(p[hand], ex + sgn * 10f, ey + 108f, if (hand == "handopen") 0.9f else 1f)
+            val (ox, oy) = when (hand) { "handopen" -> -8f to 116f; "handfist" -> 0f to 112f; else -> 14f to 112f }
+            val hx = ex + sgn * ox; val hy = ey + oy
+            val turn = if (hand != "handpoint") 180f else 0f // bilek yukarida, parmaklar asagi
+            val flip = (!left && hand != "handpoint") || (left && hand == "handpoint")
+            rotate(turn, Offset(hx, hy)) { scale(if (flip) -1f else 1f, 1f, Offset(hx, hy)) { img(p[hand], hx, hy, if (hand == "handopen") 0.9f else 1f) } }
+            img(p[if (left) "forel" else "forer"], ex, ey + 36f) // bilegi orter
         }
     }
 }

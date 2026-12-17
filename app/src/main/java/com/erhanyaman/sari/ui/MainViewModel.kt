@@ -54,7 +54,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             viewModelScope.launch { kotlinx.coroutines.delay(1100); if (app.chips.active.value.id == c.id && !app.voice.active) app.voice.greet(c) }
         }
         // Ilk secimde karakterin kisisellestirme formu
-        if (com.erhanyaman.sari.data.Personal.FORMS.containsKey(c.id) && !com.erhanyaman.sari.data.Personal.formAsked(app, c.id)) pendingForm = c.id
+        if (com.erhanyaman.sari.data.Personal.FORMS.containsKey(c.id) && c.id != "dayi" && !com.erhanyaman.sari.data.Personal.formAsked(app, c.id)) pendingForm = c.id
         return true
     }
 

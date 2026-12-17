@@ -108,7 +108,12 @@ class VoiceSession(private val app: SariApp) {
     /** Baska bir uygulama muzik/video caliyor mu (asistanin kendi sesi ve ortam sesi haric)? */
     /** Baska bir uygulamada muzik/video caliyor mu (EROAİ'nin kendi fon, radyo ve muzigi sayilmaz). */
     fun externalMediaPlaying(): Boolean = runCatching {
-        val all = audioManager.activePlaybackConfigurations.count { val u = it.audioAttributes.usage; u == android.media.AudioAttributes.USAGE_MEDIA || u == android.media.AudioAttributes.USAGE_GAME }
+        // Yalnizca GERCEKTEN calan (state:started) medya oynaticilari sayilir; duraklatilmis/bosta bekleyenler (arka plandaki YouTube vb.) sayilmaz.
+        // Durum okunamazsa medya caliyor sayilmaz: aksi halde cevap yazilir ama sesi calinmaz.
+        val all = audioManager.activePlaybackConfigurations.count {
+            val u = it.audioAttributes.usage
+            (u == android.media.AudioAttributes.USAGE_MEDIA || u == android.media.AudioAttributes.USAGE_GAME) && it.toString().contains("state:started")
+        }
         val own = (if (app.music.backgroundPlaying) 1 else 0) + (if (app.radio.state.value.playing) 1 else 0) + (if (app.music.state.value.playing) 1 else 0)
         all > own
     }.getOrDefault(false)
@@ -183,6 +188,7 @@ class VoiceSession(private val app: SariApp) {
             _error.value = "${chip.name} Premium üyelik gerektiriyor. Ücretsiz karakterler: ERHAN, LİNA, DEDE."
             setState(LiveState.ERROR); return
         }
+        app.scope.launch { runCatching { com.erhanyaman.sari.data.Sounds.sync(app) } } // yoneticinin yeni yukledigi sesler hemen insin
         startInternal()
     }
 
@@ -232,6 +238,32 @@ class VoiceSession(private val app: SariApp) {
     }
 
     /** DELİ ses efekti: konusma kuyruguna eklenir (konusmayi kesmez, cakismaz). Oturum yoksa ayri calar. */
+    private var cueScanned = 0
+    private var lastCueAt = 0L
+    private val recentCues = ArrayDeque<String>()
+
+    /** DAYI (ve DELİ) konusurken metindeki kahkaha/aglama/laf sokma ipucunda duyguya uygun sesi kendiliginden calar. */
+    private fun cueCheck() {
+        val c = app.chips.active.value
+        if (c.id != "dayi" || !app.settings.deliSfx || storyJob != null) return
+        if (asstBuf.length < cueScanned) cueScanned = 0
+        val from = maxOf(0, cueScanned - 12)
+        val seg = asstBuf.substring(from)
+        cueScanned = asstBuf.length
+        val now = System.currentTimeMillis()
+        if (now - lastCueAt < 9000 || app.clips.busy) return
+        val cue = Cues.find(seg) ?: return
+        val own = com.erhanyaman.sari.data.Sounds.forChip(app, c.id)
+        val item = Cues.pick(cue, own, { it.mood }, { it.label }, recentCues.toSet(), { it.id })
+        val played = if (item != null) app.clips.playFile(com.erhanyaman.sari.data.Sounds.local(app, item), volume = 0.9f)
+            else cue.synth.isNotBlank() && playEffect(cue.synth)
+        if (played) {
+            lastCueAt = now
+            item?.let { recentCues.addLast(it.id); while (recentCues.size > 3) recentCues.removeFirst() }
+            app.logger.log("canli", "Duygu efekti: ${item?.label ?: cue.synth}")
+        }
+    }
+
     fun playEffect(kind: String): Boolean {
         val pcm = DeliSfx.pcm(kind) ?: return false
         effect.value = kind to System.currentTimeMillis()
@@ -395,6 +427,8 @@ class VoiceSession(private val app: SariApp) {
             .joinToString("\n") { "- ${it.id} (${it.name}, ${it.title}${if (it.premium) ", Premium" else ""}): ${it.expertise.take(140)}" }
         return buildString {
             appendLine("Adın ${chip.name}. ${chip.title}. EROAİ uygulamasındaki karakterlerden birisin; uygulamayı ERHAN YAMAN tasarladı. Kullanıcıya \"$user\" diye hitap et.")
+            if (chip.id == "dayi") appendLine("DAYI KURALI: Herkese \"Gardaş\" de; hitap ya da isim SORMA; \"efendim\", \"buyurun\", \"rica ederim\" gibi kibar kelimeler ASLA kullanma; kaba saba, dobra mahalle ağzıyla konuş (küfür yok).")
+            appendLine("DEVAM SORMA: \"Devam edeyim mi?\", \"Devam etmemi ister misin?\", \"Anlatmaya devam edeyim mi?\" gibi sorular ASLA sorma; anlatılacak bir şey varsa doğrudan devam et.")
             if (personal.isNotBlank()) appendLine(personal)
             appendLine("Kişiliğin: ${chip.persona}")
             appendLine(Universe.NAME_RULE)
@@ -525,6 +559,7 @@ class VoiceSession(private val app: SariApp) {
                 } else if (Narration.isRequest(userBuf.toString())) {
                     narrating = true; continuations = 0; app.ambience.storyHint(userBuf.toString())
                 }
+                if (!narrating) continuations = 0
                 app.tools.lastUserUtterance = userBuf.toString()
                 app.tools.lastUserUtteranceAt = System.currentTimeMillis()
                 showLive(true, userBuf.toString())
@@ -546,6 +581,7 @@ class VoiceSession(private val app: SariApp) {
                 if (userBuf.isNotEmpty()) commitUser()
                 asstBuf.append(e.text)
                 spoken.value = asstBuf.toString()
+                cueCheck()
                 if (narrating && asstBuf.length in 40..400) app.ambience.storyHint(asstBuf.toString())
                 if (gate != false && !discardTurn) showLive(false, asstBuf.toString())
             }
@@ -602,6 +638,12 @@ class VoiceSession(private val app: SariApp) {
                     }
                     narrating = false
                 }
+                if (Narration.asksContinue(said) && continuations < 15) {
+                    continuations++; narrating = true
+                    app.logger.log("canli", "\"Devam edeyim mi\" sorusu beklenmeden devam ediliyor.")
+                    app.scope.launch { client.send(LiveProtocol.text(Narration.CONTINUE)) }
+                    return
+                }
                 lastReplyEnd = System.currentTimeMillis()
                 if (!player.playing && !player.pending) setState(LiveState.LISTENING)
             }
@@ -645,7 +687,7 @@ class VoiceSession(private val app: SariApp) {
             if (held.isNotEmpty()) { setState(LiveState.SPEAKING); held.forEach { player.enqueue(it) }; held.clear() }
             return true
         }
-        if (decided == false) { gate = false; held.clear(); heldSince = 0L; asstBuf.clear() }
+        if (decided == false) { gate = false; held.clear(); heldSince = 0L; asstBuf.clear(); app.logger.log("canli", "Telefonda medya çalıyor; ad söylenmediği için cevap sesi çalınmadı.") }
         return false
     }
 

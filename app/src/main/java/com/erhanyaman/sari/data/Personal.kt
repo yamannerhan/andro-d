@@ -60,7 +60,6 @@ object Personal {
             Field("sfx", "Ses efektleri", Kind.CHOICE, options = listOf("Bol bol!", "Arada bir", "Hiç")),
         )),
         Form("dayi", "Tanışalım Bakalım", "Hayırdır birader, kimsin sen? Anlat bakalım, tanıyalım seni!", listOf(
-            Field("nick", "Sana nasıl lakap takayım?", Kind.TEXT, hint = "Örn. Yeğen, Birader, Şampiyon"),
             Field("tease", "Laf sokma dozu", Kind.CHOICE, options = listOf("Bol bol", "Arada bir", "Hafif")),
             Field("sfx", "Geğirme ve kahkaha efektleri", Kind.CHOICE, options = listOf("Bol bol!", "Arada bir", "Hiç")),
         )),
@@ -122,7 +121,7 @@ object Personal {
     )
 
     val FORMS: Map<String, Form> = (BASE_FORMS + DOMAIN_FORMS).associate { f ->
-        f.chipId to f.copy(fields = listOf(hitapField(f.chipId), HITAP_CUSTOM) + f.fields)
+        f.chipId to (if (f.chipId == "dayi") f else f.copy(fields = listOf(hitapField(f.chipId), HITAP_CUSTOM) + f.fields))
     }
 
     // ---- saf yardimcilar (birim test edilir) ----
@@ -163,6 +162,7 @@ object Personal {
 
     /** Karakterin kullanacagi hitap: karakter formu > (cocuk icin otomatik) > profil. */
     fun addressFor(profile: Map<String, String>, chipForm: Map<String, String>, chipId: String, fallback: String): String {
+        if (chipId == "dayi") return "Gardaş"
         hitapText(chipForm["hitap"], chipForm["hitapCustom"], profile, fallback)?.let { return it }
         if (chipId == "cocuk") {
             val base = childAddress(profile)

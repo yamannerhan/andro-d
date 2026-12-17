@@ -35,6 +35,12 @@ object Narration {
         return !closed
     }
 
+    /** "Devam edeyim mi?" diye sorduysa soru sorulmadan devam ettirilir. */
+    fun asksContinue(said: String): Boolean {
+        val tail = TurkishText.normalize(said.takeLast(90))
+        return Regex("devam (edeyim|etmemi|edelim|ettireyim)[^?]{0,30}(mi|mı|ister)").containsMatchIn(tail) || tail.contains("devamini anlatayim mi") || tail.contains("devamini ister misin")
+    }
+
     fun wantsContinue(said: String): Boolean {
         val tail = TurkishText.normalize(said.takeLast(80))
         return tail.contains("devam ediyorum") || tail.contains("devam edecegim") || tail.contains("devami gelecek")

@@ -421,5 +421,20 @@ fun VoiceTuning(vm: MainViewModel) {
             androidx.compose.material3.TextButton(onClick = { s.setChipPitch(sel, 1f); s.setChipSpeed(sel, 1f) }) { Text("Sıfırla") }
         }
         Hint("Yalnızca seçtiğin karaktere uygulanır. Önizle'ye basınca karakter kendi sesiyle kısa bir cümle söyler.")
+        val sounds = remember(sel, tick) { com.erhanyaman.sari.data.Sounds.forChip(vm.app, sel) }
+        if (sounds.isNotEmpty()) {
+            Body("Karakterin efekt sesleri")
+            sounds.forEach { snd ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(snd.label.take(40) + if (snd.mood.isNotBlank()) " · ${snd.mood}" else "", color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    androidx.compose.material3.TextButton(onClick = { vm.app.clips.playFile(com.erhanyaman.sari.data.Sounds.local(vm.app, snd)) }) { Text("▶") }
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("kahkaha", "gegirme", "osurma", "sasirma").forEach { k ->
+                androidx.compose.material3.TextButton(onClick = { vm.app.voice.playEffect(k) }) { Text("▶ " + k.replaceFirstChar { it.uppercase() }.replace("Gegirme", "Geğirme").replace("Sasirma", "Şaşırma"), fontSize = 12.sp) }
+            }
+        }
     }
 }
