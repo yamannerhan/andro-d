@@ -1,0 +1,251 @@
+{
+ "w": 560,
+ "h": 900,
+ "nodes": [
+  {
+   "id": "body",
+   "role": "torso",
+   "img": "body",
+   "at": [
+    270,
+    890
+   ]
+  },
+  {
+   "id": "head",
+   "role": "head",
+   "img": "head_normal",
+   "parent": "body",
+   "at": [
+    117.0,
+    41.0
+   ]
+  }
+ ],
+ "draw": [
+  "head",
+  "body"
+ ],
+ "heads": {
+  "normal": "head_normal",
+  "look": "head_look",
+  "smug": "head_smug",
+  "laugh": "head_laugh",
+  "biglaugh": "head_biglaugh",
+  "surprise": "head_surprise",
+  "calm": "head_calm",
+  "serious": "head_serious",
+  "annoyed": "head_annoyed",
+  "smile": "head_smile",
+  "cry": "head_cry",
+  "love": "head_love",
+  "cool": "head_cool",
+  "think": "head_think"
+ },
+ "hands": {},
+ "poses": [
+  {
+   "img": "pose_point",
+   "at": [
+    280,
+    890
+   ],
+   "tag": "pose_point"
+  },
+  {
+   "img": "pose_open",
+   "at": [
+    280,
+    890
+   ],
+   "tag": "pose_open"
+  },
+  {
+   "img": "pose_tea",
+   "at": [
+    280,
+    890
+   ],
+   "tag": "pose_tea"
+  },
+  {
+   "img": "pose_book",
+   "at": [
+    280,
+    890
+   ],
+   "tag": "pose_book"
+  }
+ ],
+ "bubbles": {},
+ "gestures": [],
+ "quirk": "falci",
+ "pivots": {
+  "body": [
+   143,
+   680
+  ],
+  "head_normal": [
+   90,
+   216
+  ],
+  "head_look": [
+   85,
+   216
+  ],
+  "head_smug": [
+   85,
+   213
+  ],
+  "head_laugh": [
+   86,
+   215
+  ],
+  "head_biglaugh": [
+   88,
+   217
+  ],
+  "head_surprise": [
+   96,
+   216
+  ],
+  "head_calm": [
+   93,
+   218
+  ],
+  "head_serious": [
+   97,
+   219
+  ],
+  "head_annoyed": [
+   99,
+   223
+  ],
+  "head_smile": [
+   82,
+   223
+  ],
+  "head_cry": [
+   94,
+   225
+  ],
+  "head_love": [
+   89,
+   225
+  ],
+  "head_cool": [
+   90,
+   223
+  ],
+  "head_think": [
+   87,
+   225
+  ]
+ },
+ "id": "falci",
+ "sizes": {
+  "body": [
+   302,
+   681
+  ],
+  "head_normal": [
+   180,
+   223
+  ],
+  "head_look": [
+   169,
+   222
+  ],
+  "head_smug": [
+   166,
+   219
+  ],
+  "head_laugh": [
+   169,
+   222
+  ],
+  "head_biglaugh": [
+   174,
+   223
+  ],
+  "head_surprise": [
+   189,
+   223
+  ],
+  "head_calm": [
+   188,
+   225
+  ],
+  "head_serious": [
+   195,
+   226
+  ],
+  "head_annoyed": [
+   186,
+   228
+  ],
+  "head_smile": [
+   166,
+   228
+  ],
+  "head_cry": [
+   186,
+   232
+  ],
+  "head_love": [
+   175,
+   232
+  ],
+  "head_cool": [
+   178,
+   228
+  ],
+  "head_think": [
+   174,
+   232
+  ],
+  "pose_point": [
+   458,
+   618
+  ],
+  "pose_open": [
+   490,
+   614
+  ],
+  "pose_tea": [
+   368,
+   579
+  ],
+  "pose_book": [
+   400,
+   550
+  ]
+ },
+ "overlays": {
+  "head_normal__m_a": {
+   "head": "head_normal",
+   "x": 117,
+   "y": 146
+  },
+  "head_normal__m_e": {
+   "head": "head_normal",
+   "x": 114,
+   "y": 147
+  },
+  "head_normal__m_o": {
+   "head": "head_normal",
+   "x": 122,
+   "y": 149
+  },
+  "head_normal__m_s": {
+   "head": "head_normal",
+   "x": 119,
+   "y": 148
+  },
+  "head_normal__blink": {
+   "head": "head_normal",
+   "x": 79,
+   "y": 97
+  }
+ }
+}

@@ -1,0 +1,152 @@
+{
+ "w": 460,
+ "h": 620,
+ "nodes": [
+  {
+   "id": "body",
+   "role": "torso",
+   "img": "body",
+   "at": [
+    215,
+    612
+   ]
+  },
+  {
+   "id": "head",
+   "role": "head",
+   "img": "head_normal",
+   "parent": "body",
+   "at": [
+    148.0,
+    115.0
+   ]
+  }
+ ],
+ "draw": [
+  "head",
+  "body"
+ ],
+ "heads": {
+  "normal": "head_normal",
+  "look": "head_look",
+  "smile": "head_smile",
+  "laugh": "head_laugh",
+  "side": "head_side",
+  "think": "head_think",
+  "talk": "head_talk",
+  "surprise": "head_surprise",
+  "calm": "head_calm"
+ },
+ "hands": {},
+ "poses": [],
+ "bubbles": {},
+ "gestures": [],
+ "quirk": "dede",
+ "pivots": {
+  "body": [
+   170,
+   508
+  ],
+  "head_normal": [
+   130,
+   245
+  ],
+  "head_look": [
+   134,
+   245
+  ],
+  "head_smile": [
+   131,
+   245
+  ],
+  "head_laugh": [
+   130,
+   245
+  ],
+  "head_side": [
+   131,
+   245
+  ],
+  "head_think": [
+   118,
+   246
+  ],
+  "head_talk": [
+   132,
+   253
+  ],
+  "head_surprise": [
+   132,
+   261
+  ],
+  "head_calm": [
+   147,
+   261
+  ]
+ },
+ "id": "dede",
+ "sizes": {
+  "body": [
+   381,
+   509
+  ],
+  "head_normal": [
+   231,
+   254
+  ],
+  "head_look": [
+   236,
+   254
+  ],
+  "head_smile": [
+   234,
+   254
+  ],
+  "head_laugh": [
+   231,
+   254
+  ],
+  "head_side": [
+   234,
+   254
+  ],
+  "head_think": [
+   219,
+   254
+  ],
+  "head_talk": [
+   227,
+   262
+  ],
+  "head_surprise": [
+   224,
+   270
+  ],
+  "head_calm": [
+   228,
+   270
+  ]
+ },
+ "overlays": {
+  "head_normal__m_a": {
+   "head": "head_normal",
+   "x": 146,
+   "y": 168
+  },
+  "head_normal__m_e": {
+   "head": "head_normal",
+   "x": 144,
+   "y": 165
+  },
+  "head_normal__m_o": {
+   "head": "head_normal",
+   "x": 155,
+   "y": 170
+  },
+  "head_normal__m_s": {
+   "head": "head_normal",
+   "x": 146,
+   "y": 168
+  }
+ }
+}

@@ -1,0 +1,422 @@
+{
+ "w": 600,
+ "h": 920,
+ "nodes": [
+  {
+   "id": "legs",
+   "role": "legs",
+   "img": "legs",
+   "at": [
+    300,
+    900
+   ]
+  },
+  {
+   "id": "torso",
+   "role": "torso",
+   "img": "torso",
+   "at": [
+    300,
+    620
+   ]
+  },
+  {
+   "id": "armL",
+   "role": "armL",
+   "img": "armL",
+   "parent": "torso",
+   "at": [
+    50,
+    56
+   ]
+  },
+  {
+   "id": "handL",
+   "role": "handL",
+   "img": "hL_open",
+   "parent": "armL",
+   "at": [
+    42,
+    189
+   ],
+   "rot": 180,
+   "scale": 0.72
+  },
+  {
+   "id": "armR",
+   "role": "armR",
+   "img": "armR",
+   "parent": "torso",
+   "at": [
+    224,
+    56
+   ]
+  },
+  {
+   "id": "handR",
+   "role": "handR",
+   "img": "hR_open",
+   "parent": "armR",
+   "at": [
+    53,
+    189
+   ],
+   "rot": 180,
+   "scale": 0.72
+  },
+  {
+   "id": "head",
+   "role": "head",
+   "img": "head_normal",
+   "parent": "torso",
+   "at": [
+    136,
+    48
+   ]
+  }
+ ],
+ "draw": [
+  "legs",
+  "torso",
+  "head",
+  "armL",
+  "handL",
+  "armR",
+  "handR"
+ ],
+ "heads": {
+  "normal": "head_normal",
+  "smile": "head_smile",
+  "laugh": "head_laugh",
+  "biglaugh": "head_biglaugh",
+  "surprise": "head_surprise",
+  "shock": "head_shock",
+  "angry": "head_angry",
+  "annoyed": "head_annoyed",
+  "think": "head_think",
+  "wink": "head_wink",
+  "smug": "head_smug"
+ },
+ "hands": {
+  "L": {
+   "open": "hL_open",
+   "point": "hL_point",
+   "fist": "hL_fist",
+   "victory": "hL_victory",
+   "ok": "hL_ok",
+   "pen": "hL_pen"
+  },
+  "R": {
+   "open": "hR_open",
+   "point": "hR_point",
+   "fist": "hR_fist",
+   "victory": "hR_victory",
+   "ok": "hR_ok",
+   "pen": "hR_pen"
+  }
+ },
+ "poses": [
+  {
+   "img": "pose_chair",
+   "at": [
+    300,
+    900
+   ],
+   "tag": "rest"
+  }
+ ],
+ "bubbles": {
+  "dots": "b_dots",
+  "excl": "b_excl",
+  "q": "b_q",
+  "idea": "b_idea"
+ },
+ "bubbleAt": [
+  470,
+  130
+ ],
+ "gestures": [
+  "point",
+  "open",
+  "fist",
+  "point",
+  "open"
+ ],
+ "quirk": "avukat",
+ "pivots": {
+  "legs": [
+   121,
+   293
+  ],
+  "torso": [
+   123,
+   253
+  ],
+  "armR": [
+   48,
+   0
+  ],
+  "armL": [
+   46,
+   0
+  ],
+  "armR#end": [
+   53,
+   195
+  ],
+  "armL#end": [
+   42,
+   195
+  ],
+  "head_normal": [
+   161,
+   291
+  ],
+  "head_smile": [
+   151,
+   291
+  ],
+  "head_laugh": [
+   157,
+   291
+  ],
+  "head_biglaugh": [
+   159,
+   293
+  ],
+  "head_surprise": [
+   151,
+   286
+  ],
+  "head_shock": [
+   143,
+   297
+  ],
+  "head_angry": [
+   164,
+   299
+  ],
+  "head_annoyed": [
+   156,
+   291
+  ],
+  "head_think": [
+   149,
+   286
+  ],
+  "head_wink": [
+   158,
+   295
+  ],
+  "head_smug": [
+   159,
+   295
+  ],
+  "hR_open": [
+   64,
+   163
+  ],
+  "hL_open": [
+   64,
+   163
+  ],
+  "hR_point": [
+   30,
+   157
+  ],
+  "hL_point": [
+   65,
+   157
+  ],
+  "hR_fist": [
+   40,
+   141
+  ],
+  "hL_fist": [
+   62,
+   141
+  ],
+  "hR_victory": [
+   42,
+   149
+  ],
+  "hL_victory": [
+   41,
+   149
+  ],
+  "hR_ok": [
+   43,
+   141
+  ],
+  "hL_ok": [
+   58,
+   141
+  ],
+  "hR_pen": [
+   30,
+   161
+  ],
+  "hL_pen": [
+   97,
+   161
+  ]
+ },
+ "id": "avukat",
+ "sizes": {
+  "legs": [
+   244,
+   294
+  ],
+  "torso": [
+   248,
+   254
+  ],
+  "armR": [
+   96,
+   196
+  ],
+  "armL": [
+   96,
+   196
+  ],
+  "pose_chair": [
+   638,
+   804
+  ],
+  "b_dots": [
+   128,
+   98
+  ],
+  "b_excl": [
+   124,
+   102
+  ],
+  "b_q": [
+   122,
+   98
+  ],
+  "b_idea": [
+   72,
+   100
+  ],
+  "head_normal": [
+   280,
+   292
+  ],
+  "head_smile": [
+   264,
+   292
+  ],
+  "head_laugh": [
+   268,
+   292
+  ],
+  "head_biglaugh": [
+   272,
+   294
+  ],
+  "head_surprise": [
+   268,
+   288
+  ],
+  "head_shock": [
+   282,
+   298
+  ],
+  "head_angry": [
+   282,
+   300
+  ],
+  "head_annoyed": [
+   260,
+   292
+  ],
+  "head_think": [
+   266,
+   288
+  ],
+  "head_wink": [
+   266,
+   296
+  ],
+  "head_smug": [
+   262,
+   296
+  ],
+  "hR_open": [
+   130,
+   164
+  ],
+  "hL_open": [
+   130,
+   164
+  ],
+  "hR_point": [
+   96,
+   158
+  ],
+  "hL_point": [
+   96,
+   158
+  ],
+  "hR_fist": [
+   104,
+   142
+  ],
+  "hL_fist": [
+   104,
+   142
+  ],
+  "hR_victory": [
+   84,
+   150
+  ],
+  "hL_victory": [
+   84,
+   150
+  ],
+  "hR_ok": [
+   102,
+   142
+  ],
+  "hL_ok": [
+   102,
+   142
+  ],
+  "hR_pen": [
+   128,
+   162
+  ],
+  "hL_pen": [
+   128,
+   162
+  ]
+ },
+ "overlays": {
+  "head_normal__m_a": {
+   "head": "head_normal",
+   "x": 201,
+   "y": 212
+  },
+  "head_normal__m_e": {
+   "head": "head_normal",
+   "x": 202,
+   "y": 214
+  },
+  "head_normal__m_o": {
+   "head": "head_normal",
+   "x": 207,
+   "y": 218
+  },
+  "head_normal__m_s": {
+   "head": "head_normal",
+   "x": 204,
+   "y": 215
+  },
+  "head_normal__blink": {
+   "head": "head_normal",
+   "x": 143,
+   "y": 155
+  }
+ }
+}

@@ -1,0 +1,212 @@
+{
+ "w": 440,
+ "h": 800,
+ "nodes": [
+  {
+   "id": "body",
+   "role": "torso",
+   "img": "body",
+   "at": [
+    220,
+    790
+   ]
+  },
+  {
+   "id": "head",
+   "role": "head",
+   "img": "head_normal",
+   "parent": "body",
+   "at": [
+    169.0,
+    27.0
+   ]
+  }
+ ],
+ "draw": [
+  "head",
+  "body"
+ ],
+ "heads": {
+  "normal": "head_normal",
+  "smile": "head_smile",
+  "laugh": "head_laugh",
+  "biglaugh": "head_biglaugh",
+  "surprise": "head_surprise",
+  "annoyed": "head_annoyed",
+  "sad": "head_sad",
+  "wink": "head_wink",
+  "think": "head_think",
+  "tongue": "head_tongue",
+  "look": "head_look",
+  "smug": "head_smug"
+ },
+ "hands": {},
+ "poses": [],
+ "bubbles": {},
+ "gum": {
+  "imgs": [
+   "gum1",
+   "gum2",
+   "gum3",
+   "gum_pop"
+  ],
+  "at": [
+   218,
+   232
+  ]
+ },
+ "gestures": [],
+ "quirk": "ogretmen",
+ "pivots": {
+  "body": [
+   170,
+   514
+  ],
+  "head_normal": [
+   162,
+   304
+  ],
+  "head_smile": [
+   170,
+   309
+  ],
+  "head_laugh": [
+   170,
+   305
+  ],
+  "head_biglaugh": [
+   166,
+   305
+  ],
+  "head_surprise": [
+   162,
+   302
+  ],
+  "head_annoyed": [
+   157,
+   301
+  ],
+  "head_sad": [
+   153,
+   300
+  ],
+  "head_wink": [
+   165,
+   305
+  ],
+  "head_think": [
+   163,
+   306
+  ],
+  "head_tongue": [
+   158,
+   309
+  ],
+  "head_look": [
+   132,
+   251
+  ],
+  "head_smug": [
+   138,
+   253
+  ]
+ },
+ "id": "ogretmen",
+ "sizes": {
+  "body": [
+   302,
+   515
+  ],
+  "gum1": [
+   75,
+   74
+  ],
+  "gum2": [
+   101,
+   98
+  ],
+  "gum3": [
+   126,
+   125
+  ],
+  "gum_pop": [
+   124,
+   64
+  ],
+  "head_normal": [
+   290,
+   321
+  ],
+  "head_smile": [
+   288,
+   328
+  ],
+  "head_laugh": [
+   288,
+   323
+  ],
+  "head_biglaugh": [
+   290,
+   321
+  ],
+  "head_surprise": [
+   290,
+   319
+  ],
+  "head_annoyed": [
+   290,
+   317
+  ],
+  "head_sad": [
+   273,
+   317
+  ],
+  "head_wink": [
+   277,
+   323
+  ],
+  "head_think": [
+   273,
+   323
+  ],
+  "head_tongue": [
+   290,
+   326
+  ],
+  "head_look": [
+   251,
+   266
+  ],
+  "head_smug": [
+   256,
+   268
+  ]
+ },
+ "overlays": {
+  "head_normal__m_a": {
+   "head": "head_normal",
+   "x": 156,
+   "y": 208
+  },
+  "head_normal__m_e": {
+   "head": "head_normal",
+   "x": 153,
+   "y": 209
+  },
+  "head_normal__m_o": {
+   "head": "head_normal",
+   "x": 181,
+   "y": 212
+  },
+  "head_normal__m_s": {
+   "head": "head_normal",
+   "x": 155,
+   "y": 206
+  },
+  "head_normal__blink": {
+   "head": "head_normal",
+   "x": 97,
+   "y": 97
+  }
+ }
+}

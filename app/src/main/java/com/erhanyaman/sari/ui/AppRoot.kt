@@ -146,8 +146,9 @@ private fun Splash(vm: MainViewModel, onDone: () -> Unit) {
     val t = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(Unit) {
         // Ozel gun (Noel, bayram, 23 Nisan...) ise kisa acilis muzigi; degilse standart acilis sesi
-        if (com.erhanyaman.sari.data.Occasions.today(com.erhanyaman.sari.data.Occasions.parse(app.settings.storeConfig)) != null && app.settings.openingMusic)
-            com.erhanyaman.sari.data.Occasions.playOnLaunch(app) else app.sfx.intro()
+        // Yoneticinin yukledigi acilis sesi varsa o calar (yeni yuklendiyse once indirilir); yoksa ozel gun / standart acilis sesi
+        val played = kotlinx.coroutines.withTimeoutOrNull(3000) { com.erhanyaman.sari.data.Occasions.playOnLaunch(app) } == true
+        if (!played) app.sfx.intro()
         t.animateTo(1f, androidx.compose.animation.core.tween(3400, easing = androidx.compose.animation.core.FastOutSlowInEasing))
         delay(250); onDone()
         // Acilista ERHAN kendini tanitir (ses acik ve anahtar varsa)

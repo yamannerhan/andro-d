@@ -4,6 +4,7 @@ import com.erhanyaman.sari.SariApp
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
+import kotlinx.coroutines.async
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
@@ -66,14 +67,41 @@ object Occasions {
 
     @Volatile private var playedThisRun = false
 
-    /** Uygulama acilirken bir kez: o gunun muzigini kisa calar. */
-    fun playOnLaunch(app: SariApp) {
-        if (playedThisRun || !app.settings.sfxOn || !app.settings.openingMusic) return
-        playedThisRun = true
-        val item = today(parse(app.settings.storeConfig)) ?: return
+    /** Yoneticinin yukledigi acilis sesi: once aktif ozel gunun sectigi, yoksa en son yuklenen "acilis" sesi. */
+    fun uploadedItem(app: SariApp): Sounds.Item? {
+        val cfg = parse(app.settings.storeConfig)
+        if (!cfg.on) return null
+        val all = Sounds.list(app).filter { it.kind == "acilis" }
+        val day = today(cfg)
+        return day?.music?.takeIf { !it.startsWith("builtin:") }?.let { id -> all.firstOrNull { it.id == id } } ?: all.lastOrNull()
+    }
+
+    /**
+     * Uygulama acilirken bir kez: yoneticinin yukledigi acilis sesi (dosya henuz inmediyse en fazla ~2,5 sn indirilmesi beklenir),
+     * yoksa o gunun gomulu muzigi calar. Hicbiri calamazsa false doner (cagiran standart acilis sesini calar).
+     */
+    suspend fun playOnLaunch(app: SariApp): Boolean {
+        if (playedThisRun || !app.settings.sfxOn || !app.settings.openingMusic) return false
         val vol = app.settings.introVolume
-        if (item.music.startsWith("builtin:")) OpeningMusic.pcm(item.music.removePrefix("builtin:"))?.let { app.sfx.playPcm24(it, vol) }
-        else Sounds.list(app).firstOrNull { it.id == item.music }?.let { Sounds.local(app, it) }?.takeIf { it.exists() }?.let { app.clips.playFile(it, volume = vol) }
+        var item = uploadedItem(app)
+        if (item == null) {
+            // Ses listesi henuz inmemis olabilir (ilk acilis ya da yeni yukleme): arka planda indir, en fazla 2,5 sn bekle
+            val job = app.scope.async { runCatching { app.feed.syncStore() }; runCatching { Sounds.sync(app) } }
+            kotlinx.coroutines.withTimeoutOrNull(2500) { job.await() }
+            item = uploadedItem(app)
+        }
+        if (item != null && !Sounds.local(app, item).exists()) {
+            val it0 = item
+            val job = app.scope.async { Sounds.fetchOne(app, it0) }
+            kotlinx.coroutines.withTimeoutOrNull(2500) { job.await() }
+        }
+        if (item != null) {
+            val f = Sounds.local(app, item)
+            if (f.exists() && app.clips.playFile(f, volume = vol)) { playedThisRun = true; return true }
+        }
+        val day = today(parse(app.settings.storeConfig)) ?: return false
+        if (day.music.startsWith("builtin:")) OpeningMusic.pcm(day.music.removePrefix("builtin:"))?.let { app.sfx.playPcm24(it, vol); playedThisRun = true; return true }
+        return false
     }
 }
 

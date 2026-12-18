@@ -1,0 +1,301 @@
+{
+ "w": 560,
+ "h": 800,
+ "nodes": [
+  {
+   "id": "body",
+   "role": "torso",
+   "img": "body",
+   "at": [
+    280,
+    790
+   ]
+  },
+  {
+   "id": "head",
+   "role": "head",
+   "img": "head_normal",
+   "parent": "body",
+   "at": [
+    140,
+    -30
+   ]
+  }
+ ],
+ "draw": [
+  "body",
+  "head"
+ ],
+ "heads": {
+  "normal": "head_normal",
+  "laugh": "head_laugh",
+  "biglaugh": "head_biglaugh",
+  "smile": "head_smile",
+  "surprise": "head_surprise",
+  "look": "head_look",
+  "tongue": "head_tongue",
+  "wink": "head_wink",
+  "love": "head_love",
+  "crazy": "head_crazy",
+  "dizzy": "head_dizzy"
+ },
+ "hands": {},
+ "poses": [
+  {
+   "img": "pose_point",
+   "at": [
+    280,
+    790
+   ],
+   "tag": "pose_point"
+  },
+  {
+   "img": "pose_lab",
+   "at": [
+    280,
+    790
+   ],
+   "tag": "pose_lab"
+  },
+  {
+   "img": "pose_mega",
+   "at": [
+    280,
+    790
+   ],
+   "tag": "pose_mega"
+  },
+  {
+   "img": "pose_read",
+   "at": [
+    280,
+    790
+   ],
+   "tag": "pose_read"
+  },
+  {
+   "img": "pose_dance",
+   "at": [
+    280,
+    790
+   ],
+   "tag": "pose_dance"
+  },
+  {
+   "img": "pose_shock",
+   "at": [
+    280,
+    790
+   ],
+   "tag": "pose_shock"
+  },
+  {
+   "img": "pose_laptop",
+   "at": [
+    280,
+    790
+   ],
+   "tag": "pose_laptop"
+  },
+  {
+   "img": "pose_wave",
+   "at": [
+    280,
+    790
+   ],
+   "tag": "pose_wave"
+  }
+ ],
+ "bubbles": {
+  "zzz": "b_zzz",
+  "excl": "b_excl",
+  "q": "b_q",
+  "idea": "b_idea",
+  "dots": "b_dots"
+ },
+ "bubbleAt": [
+  450,
+  90
+ ],
+ "gestures": [],
+ "quirk": "deli",
+ "pivots": {
+  "body": [
+   124,
+   402
+  ],
+  "head_normal": [
+   132,
+   207
+  ],
+  "head_laugh": [
+   120,
+   210
+  ],
+  "head_biglaugh": [
+   120,
+   211
+  ],
+  "head_smile": [
+   136,
+   212
+  ],
+  "head_surprise": [
+   138,
+   207
+  ],
+  "head_look": [
+   118,
+   198
+  ],
+  "head_tongue": [
+   122,
+   207
+  ],
+  "head_wink": [
+   126,
+   210
+  ],
+  "head_love": [
+   128,
+   211
+  ],
+  "head_crazy": [
+   123,
+   205
+  ],
+  "head_dizzy": [
+   130,
+   210
+  ]
+ },
+ "id": "deli",
+ "sizes": {
+  "body": [
+   250,
+   404
+  ],
+  "b_zzz": [
+   108,
+   118
+  ],
+  "b_excl": [
+   96,
+   114
+  ],
+  "b_q": [
+   98,
+   118
+  ],
+  "b_idea": [
+   92,
+   144
+  ],
+  "b_dots": [
+   128,
+   134
+  ],
+  "b_zap": [
+   66,
+   122
+  ],
+  "head_normal": [
+   260,
+   298
+  ],
+  "head_laugh": [
+   258,
+   302
+  ],
+  "head_biglaugh": [
+   260,
+   302
+  ],
+  "head_smile": [
+   258,
+   302
+  ],
+  "head_surprise": [
+   258,
+   298
+  ],
+  "head_look": [
+   227,
+   281
+  ],
+  "head_tongue": [
+   258,
+   298
+  ],
+  "head_wink": [
+   258,
+   302
+  ],
+  "head_love": [
+   258,
+   302
+  ],
+  "head_crazy": [
+   258,
+   298
+  ],
+  "head_dizzy": [
+   258,
+   302
+  ],
+  "pose_point": [
+   429,
+   614
+  ],
+  "pose_lab": [
+   485,
+   618
+  ],
+  "pose_mega": [
+   503,
+   666
+  ],
+  "pose_read": [
+   392,
+   581
+  ],
+  "pose_dance": [
+   448,
+   622
+  ],
+  "pose_shock": [
+   559,
+   636
+  ],
+  "pose_laptop": [
+   518,
+   470
+  ],
+  "pose_wave": [
+   477,
+   614
+  ]
+ },
+ "overlays": {
+  "head_normal__m_a": {
+   "head": "head_normal",
+   "x": 130,
+   "y": 173
+  },
+  "head_normal__m_e": {
+   "head": "head_normal",
+   "x": 127,
+   "y": 171
+  },
+  "head_normal__m_o": {
+   "head": "head_normal",
+   "x": 150,
+   "y": 185
+  },
+  "head_normal__m_s": {
+   "head": "head_normal",
+   "x": 128,
+   "y": 170
+  }
+ }
+}

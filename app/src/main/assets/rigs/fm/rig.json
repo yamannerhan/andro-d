@@ -1,0 +1,275 @@
+{
+ "w": 520,
+ "h": 1040,
+ "nodes": [
+  {
+   "id": "body",
+   "role": "torso",
+   "img": "body",
+   "at": [
+    230,
+    1030
+   ]
+  },
+  {
+   "id": "head",
+   "role": "head",
+   "img": "head_normal",
+   "parent": "body",
+   "at": [
+    104.0,
+    14.0
+   ]
+  }
+ ],
+ "draw": [
+  "head",
+  "body"
+ ],
+ "heads": {
+  "normal": "head_normal",
+  "serious": "head_serious",
+  "look": "head_look",
+  "side": "head_side",
+  "smug": "head_smug",
+  "laugh": "head_laugh",
+  "biglaugh": "head_biglaugh",
+  "wink": "head_wink",
+  "annoyed": "head_annoyed",
+  "angry": "head_angry",
+  "surprise": "head_surprise",
+  "shock": "head_shock",
+  "think": "head_think",
+  "sad": "head_sad"
+ },
+ "hands": {},
+ "poses": [
+  {
+   "img": "pose_point",
+   "at": [
+    260,
+    1030
+   ],
+   "tag": "pose_point"
+  },
+  {
+   "img": "pose_smug",
+   "at": [
+    260,
+    1030
+   ],
+   "tag": "pose_smug"
+  },
+  {
+   "img": "pose_think",
+   "at": [
+    260,
+    1030
+   ],
+   "tag": "pose_think"
+  },
+  {
+   "img": "pose_laugh",
+   "at": [
+    260,
+    1030
+   ],
+   "tag": "pose_laugh"
+  },
+  {
+   "img": "pose_listen",
+   "at": [
+    260,
+    1030
+   ],
+   "tag": "pose_listen"
+  },
+  {
+   "img": "pose_mic",
+   "at": [
+    260,
+    1030
+   ],
+   "tag": "pose_mic"
+  }
+ ],
+ "bubbles": {},
+ "gestures": [],
+ "quirk": "fm",
+ "pivots": {
+  "body": [
+   111,
+   803
+  ],
+  "head_normal": [
+   134,
+   232
+  ],
+  "head_serious": [
+   126,
+   237
+  ],
+  "head_look": [
+   140,
+   237
+  ],
+  "head_side": [
+   132,
+   236
+  ],
+  "head_smug": [
+   130,
+   237
+  ],
+  "head_laugh": [
+   136,
+   231
+  ],
+  "head_biglaugh": [
+   133,
+   231
+  ],
+  "head_wink": [
+   133,
+   237
+  ],
+  "head_annoyed": [
+   135,
+   233
+  ],
+  "head_angry": [
+   134,
+   237
+  ],
+  "head_surprise": [
+   136,
+   237
+  ],
+  "head_shock": [
+   131,
+   237
+  ],
+  "head_think": [
+   136,
+   237
+  ],
+  "head_sad": [
+   124,
+   237
+  ]
+ },
+ "id": "fm",
+ "sizes": {
+  "body": [
+   250,
+   804
+  ],
+  "head_normal": [
+   229,
+   241
+  ],
+  "head_serious": [
+   220,
+   247
+  ],
+  "head_look": [
+   225,
+   247
+  ],
+  "head_side": [
+   225,
+   245
+  ],
+  "head_smug": [
+   218,
+   247
+  ],
+  "head_laugh": [
+   230,
+   241
+  ],
+  "head_biglaugh": [
+   221,
+   241
+  ],
+  "head_wink": [
+   218,
+   247
+  ],
+  "head_annoyed": [
+   229,
+   243
+  ],
+  "head_angry": [
+   225,
+   247
+  ],
+  "head_surprise": [
+   230,
+   247
+  ],
+  "head_shock": [
+   218,
+   247
+  ],
+  "head_think": [
+   230,
+   247
+  ],
+  "head_sad": [
+   207,
+   247
+  ],
+  "pose_point": [
+   405,
+   556
+  ],
+  "pose_smug": [
+   405,
+   545
+  ],
+  "pose_think": [
+   405,
+   551
+  ],
+  "pose_laugh": [
+   405,
+   548
+  ],
+  "pose_listen": [
+   443,
+   578
+  ],
+  "pose_mic": [
+   405,
+   554
+  ]
+ },
+ "overlays": {
+  "head_normal__m_a": {
+   "head": "head_normal",
+   "x": 152,
+   "y": 126
+  },
+  "head_normal__m_e": {
+   "head": "head_normal",
+   "x": 146,
+   "y": 124
+  },
+  "head_normal__m_o": {
+   "head": "head_normal",
+   "x": 163,
+   "y": 136
+  },
+  "head_normal__m_s": {
+   "head": "head_normal",
+   "x": 149,
+   "y": 128
+  },
+  "head_normal__blink": {
+   "head": "head_normal",
+   "x": 93,
+   "y": 67
+  }
+ }
+}
