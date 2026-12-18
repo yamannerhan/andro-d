@@ -23,21 +23,6 @@ object Crypto {
 
     /** Dosyadan/metinden ozel anahtar: 64 hex karakter veya 32 baytlik ikili dosya. */
     fun parseSeed(bytes: ByteArray): String? {
-        // Gizli dosyalar zip'i secildiyse icindeki ozel anahtar dosyasini bul (mobil_ozel_anahtar.txt / ..._yonetici_anahtari.txt)
-        if (bytes.size > 4 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()) {
-            return runCatching {
-                java.util.zip.ZipInputStream(bytes.inputStream()).use { z ->
-                    var found: String? = null
-                    while (found == null) {
-                        val e = z.nextEntry ?: break
-                        val n = e.name.lowercase()
-                        if (!e.isDirectory && (n.contains("ozel_anahtar") || n.contains("yonetici_anahtari")) && !n.contains("acik"))
-                            found = parseSeed(z.readBytes().take(4096).toByteArray())
-                    }
-                    found
-                }
-            }.getOrNull()
-        }
         val txt = String(bytes, Charsets.UTF_8).lowercase().filter { it in '0'..'9' || it in 'a'..'f' }
         if (txt.length == 64) return txt
         if (bytes.size == 32) return hex(bytes)

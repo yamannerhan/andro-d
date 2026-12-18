@@ -42,7 +42,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -295,9 +294,7 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
                     }
                     if (chip.id == "fm") FmRings(app, Modifier.size(d * 0.62f))
                     Box(Modifier.size(d * 0.62f).then(anim).shadow(30.dp, CircleShape, spotColor = ring, ambientColor = ring), contentAlignment = Alignment.Center) {
-                        val hasRig = remember(chip.id) { com.erhanyaman.sari.ui.rig.RigStore.has(ctx, chip.id) }
                         if (chip.id == "dayi") { val said by app.voice.spoken.collectAsState(); DayiAvatar(level, speaking, said, Modifier.fillMaxSize().clickable { nav.go("profiles") }) }
-                        else if (hasRig) { val said by app.voice.spoken.collectAsState(); com.erhanyaman.sari.ui.rig.RigAvatar(chip.id, level, speaking, said, Modifier.requiredSize(d * 0.78f, d * 0.9f).clickable { nav.go("profiles") }) }
                         else if (chip.id == "deli") DeliFace(level, speaking, Modifier.fillMaxSize().clip(CircleShape).clickable { nav.go("profiles") })
                         else Portrait(chip, Modifier.fillMaxSize().clip(CircleShape).clickable { nav.go("profiles") })
                     }

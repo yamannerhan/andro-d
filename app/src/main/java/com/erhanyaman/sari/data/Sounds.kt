@@ -40,18 +40,6 @@ object Sounds {
     }
     fun local(app: SariApp, it: Item) = File(File(app.filesDir, "sounds"), it.file.substringAfterLast('/'))
 
-    /** Tek bir sesi (ornegin acilis sesi) hemen indirir; basariliysa dosyayi doner. */
-    suspend fun fetchOne(app: SariApp, it: Item): File? = withContext(Dispatchers.IO) {
-        val f = local(app, it).apply { parentFile?.mkdirs() }
-        if (f.exists() && (it.size == 0L || f.length() == it.size)) return@withContext f
-        runCatching {
-            app.http.newCall(Request.Builder().url("https://raw.githubusercontent.com/${BuildConfig.LICENSE_REPO}/main/${it.file}").build()).execute().use { r ->
-                if (r.isSuccessful) r.body?.bytes()?.takeIf { b -> b.size < 12_000_000 }?.let { b -> val tmp = File(f.path + ".part"); tmp.writeBytes(b); tmp.renameTo(f) }
-            }
-        }
-        f.takeIf { it.exists() }
-    }
-
     suspend fun sync(app: SariApp) = withContext(Dispatchers.IO) {
         val repo = BuildConfig.LICENSE_REPO
         // Once raw (GitHub API'nin saatlik 60 istek siniri yok), olmazsa API
@@ -71,7 +59,7 @@ object Sounds {
             if (f.exists() && (it.size == 0L || f.length() == it.size)) continue
             runCatching {
                 app.http.newCall(Request.Builder().url("https://raw.githubusercontent.com/$repo/main/${it.file}").build()).execute().use { r ->
-                    if (r.isSuccessful) r.body?.bytes()?.takeIf { b -> b.size < (if (it.kind == "fon" || it.kind == "acilis" || it.kind == "giris") 12_000_000 else 3_000_000) }?.let { b -> f.writeBytes(b) }
+                    if (r.isSuccessful) r.body?.bytes()?.takeIf { b -> b.size < (if (it.kind == "fon") 12_000_000 else 3_000_000) }?.let { b -> f.writeBytes(b) }
                 }
             }
         }
