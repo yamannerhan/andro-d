@@ -149,7 +149,7 @@ private fun UpdateBanner() {
 @Composable
 private fun Home(admin: Admin) {
     val settingsTab = 8
-    var tab by remember { mutableIntStateOf(if (admin.hasKey) 0 else settingsTab) }
+    var tab by remember { mutableIntStateOf(0) }
     val tabs = listOf("🔑 Kod", "📱 Cihazlar", "🔔 Bildirim", "🎭 Karakter", "🔊 Sesler", "🛒 Mağaza", "🎄 Mod", "📋 Kayıt", "⚙ Ayarlar")
     Column(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF051733), Bg, Bg))).systemBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -166,7 +166,8 @@ private fun Home(admin: Admin) {
             tabs.forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t, fontSize = 13.sp, maxLines = 1, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal) }) }
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (tab != settingsTab && !admin.hasKey) Text("Önce ⚙ Ayarlar sekmesinden anahtar dosyasını seç.", color = Red)
+            // Imza anahtari yalnizca kod uretmek ve bildirim gondermek icin gerekir; diger sekmeler onsuz calisir
+            if ((tab == 0 || tab == 2) && !admin.hasKey) Text("Bu sekme için bir kerelik imza anahtarı gerekir: ⚙ Ayarlar > \"Anahtar dosyası seç\" ile EROAI-gizli-dosyalar.zip ya da mobil_ozel_anahtar.txt dosyasını seç.", color = Red)
             when (tab) {
                 0 -> CodeTab(admin)
                 1 -> DevicesTab(admin)
@@ -819,7 +820,7 @@ private fun SettingsTab(admin: Admin) {
         Box2 {
             Text("Özel imza anahtarı", color = Gold, fontWeight = FontWeight.Bold)
             Text(if (admin.hasKey) "Kayıtlı ✓ (şifreli)" else "Kayıtlı değil", color = if (admin.hasKey) Color(0xFF6BE38A) else Red)
-            Text("Sana verilen \"ERHAN_yonetici_anahtari.txt\" dosyasını seç (ya da masaüstü sari_yonetici gizli anahtarını). EROAİ'nin tanıdığı anahtarla eşleşmezse kabul edilmez. Bu dosyayı kimseyle paylaşma.", color = Dim, fontSize = 13.sp)
+            Text("Bir kerelik: \"Anahtar dosyası seç\"e bas, \"EROAI-gizli-dosyalar.zip\" ya da \"mobil_ozel_anahtar.txt\" dosyasını seç. Elle bir şey yazman gerekmez. Anahtar telefonda şifreli saklanır, sonra girişte yalnızca şifren sorulur. Bu dosyayı kimseyle paylaşma.", color = Dim, fontSize = 13.sp)
             if (admin.hasKey) Text("Tür: ${admin.keyKind}", color = Dim, fontSize = 12.sp)
             val ctx = LocalContext.current
             val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
@@ -830,7 +831,7 @@ private fun SettingsTab(admin: Admin) {
                 refresh++
             }
             Button(onClick = { pick.launch(arrayOf("*/*")) }) { Text("Anahtar dosyası seç") }
-            Field(seed, "veya anahtarı yapıştır (64 hex)", { seed = it }, secret = true)
+            Field(seed, "(isteğe bağlı) anahtarı elle yapıştır", { seed = it }, secret = true)
             OutlinedButton(onClick = { msg = admin.setSeed(seed); seed = ""; refresh++ }) { Text("Doğrula ve kaydet") }
         }
         Box2 {
