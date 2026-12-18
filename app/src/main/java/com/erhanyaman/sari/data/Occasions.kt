@@ -64,9 +64,6 @@ object Occasions {
         return if (a.second <= b.second) md in a.second..b.second else md >= a.second || md <= b.second // yil donumu (27 Ara - 2 Oca)
     }
 
-    /** Yoneticinin config.json kok seviyesindeki "introSfxOn" alani: standart (ozel gun disi) acilis sesini acar/kapar. */
-    fun introSfxOn(json: String?): Boolean = runCatching { JSONObject(json?.ifBlank { "{}" } ?: "{}").optBoolean("introSfxOn", true) }.getOrDefault(true)
-
     @Volatile private var playedThisRun = false
 
     /** Uygulama acilirken bir kez: o gunun muzigini kisa calar. */
