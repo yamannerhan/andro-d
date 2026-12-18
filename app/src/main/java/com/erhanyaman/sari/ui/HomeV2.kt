@@ -295,7 +295,11 @@ fun HomeScreenV2(vm: MainViewModel, nav: Nav, activity: MainActivity) {
                     if (chip.id == "fm") FmRings(app, Modifier.size(d * 0.62f))
                     Box(Modifier.size(d * 0.62f).then(anim).shadow(30.dp, CircleShape, spotColor = ring, ambientColor = ring), contentAlignment = Alignment.Center) {
                         if (chip.id == "dayi") { val said by app.voice.spoken.collectAsState(); DayiAvatar(level, speaking, said, Modifier.fillMaxSize().clickable { nav.go("profiles") }) }
-                        else if (chip.id == "deli") DeliFace(level, speaking, Modifier.fillMaxSize().clip(CircleShape).clickable { nav.go("profiles") })
+                        else if (chip.id in AnimatedFaceIds) {
+                            val faceRes = portraitRes(chip.id)
+                            if (faceRes != null) PortraitFace(faceRes, FaceRigs.forId(chip.id), level, speaking, Modifier.fillMaxSize().clickable { nav.go("profiles") })
+                            else Portrait(chip, Modifier.fillMaxSize().clip(CircleShape).clickable { nav.go("profiles") })
+                        }
                         else Portrait(chip, Modifier.fillMaxSize().clip(CircleShape).clickable { nav.go("profiles") })
                     }
                 }
